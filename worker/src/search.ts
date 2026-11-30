@@ -183,7 +183,7 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
   const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
   const filter = keep(q, rest);
 
-  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。種類ごとの上位も持つので、種類で絞っても読める
+  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
   if (matches > mode.maxRangeRows) {
     const top = await readAll<Place & { score: number }>(index.top, "prefix", head, [
       ...PLACE_COLUMNS,
