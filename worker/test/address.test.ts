@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+
+import { addresses, withAddresses } from "../src/address";
+import { makeApp } from "../src/index";
+import { fixture } from "./fixture";
+
+/** ジオコーダーの代わり。/v1/autocomplete の形で候補を返す */
+const geocoder = (results: object[], status = 200) =>
+  ({
+    fetch: async (url: string) => {
+      geocoder.calls.push(url);
+      return Response.json({ results }, { status });
+    },
+  }) as unknown as Fetcher;
+geocoder.calls = [] as string[];
+
+const KIOI = [
+  {
+    address: "東京都千代田区",
+    level: "city",
+    prefecture_code: "13",
+    lg_code: "131016",
+    machiaza_id: null,
+    lat: 35.69,
+    lng: 139.75,
+  },
+  {
+    address: "東京都千代田区紀尾井町",
+    level: "machiaza",
+    prefecture_code: "13",
+    lg_code: "131016",
+    machiaza_id: "0001000",
+    lat: 35.68,
+    lng: 139.73,
+  },
+  {
+    address: "東京都千代田区紀尾井町1番",
+    level: "block",
+    prefecture_code: "13",
+    lg_code: "131016",
+    machiaza_id: "0001000",
+    lat: 35.68,
+    lng: 139.73,
+  },
+  {
+    address: "東京都千代田区紀尾井町2番",
+    level: "block",
+    prefecture_code: "13",
+    lg_code: "131016",
+    machiaza_id: "0001000",
+    lat: null,
+    lng: null,
+  },
+];
+
+describe("addresses", () => {
+  it("ジオコーダーの候補を場所の ID と種類つきの形にする。座標の無いものは除く", async () => {
+    const found = await addresses(geocoder(KIOI), "千代田区紀尾井町", 10);
+    expect(found.map((a) => [a.place_id, a.primary_type])).toEqual([
+      ["city-131016", "locality"],
+      ["town-131016-0001", "sublocality"],
+      [null, "street_address"],
+    ]);
+  });
+
+  it("住所の種類を含まない絞り込みでは問い合わせない", async () => {
+    const g = geocoder(KIOI);
+    geocoder.calls = [];
+    expect(await addresses(g, "千代田", 10, ["train_station"])).toEqual([]);
+    expect(geocoder.calls).toEqual([]);
+  });
+
+  it("ジオコーダーが誤りを返しても空にする", async () => {
+    expect(await addresses(geocoder([], 500), "千代田", 10)).toEqual([]);
+  });
+
+  it("場所の候補と同じ ID の住所は足さない", async () => {
+    const found = await addresses(geocoder(KIOI), "千代田区紀尾井町", 10);
+    const city = {
+      place_id: "city-131016",
+      kind: "city" as const,
+      name: "千代田区",
+      address: "東京都",
+      lng: 139.75,
+      lat: 35.69,
+      primary_type: "locality",
+      importance: 4.8,
+    };
+    expect(withAddresses([city], found, 10).map((p) => p.name)).toEqual([
+      "千代田区",
+      "東京都千代田区紀尾井町",
+      "東京都千代田区紀尾井町1番",
+    ]);
+  });
+});
+
+describe("GET /v1/autocomplete の住所の候補", () => {
+  it("場所の候補の後ろに kind が address の候補を足し、出典にアドレス・ベース・レジストリを入れる", async () => {
+    const tables = await fixture();
+    const app = makeApp(async () => ({ version: "test", tables }));
+    const env = { DATA: {} as R2Bucket, DATA_SOURCE: "", GEOCODER: geocoder(KIOI.slice(2, 3)) };
+    const res = await app.request("/v1/autocomplete?q=スターバックス", {}, env);
+    const body = (await res.json()) as {
+      suggestions: { place_id: string | null; kind: string }[];
+      source: { attribution: string[] };
+    };
+    expect(body.suggestions.at(-1)).toMatchObject({ place_id: null, kind: "address" });
+    expect(body.source.attribution.some((a) => a.includes("アドレス・ベース・レジストリ"))).toBe(
+      true,
+    );
+  });
+});

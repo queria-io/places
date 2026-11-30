@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "queria-places-search",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-01",
+  "account_id": "57c6a116efc637fc3f21d0affea15508",
+  // places-search.queria.io で出す。workers.dev は計測用に残す
+  "workers_dev": true,
+  "routes": [{ "pattern": "places-search.queria.io", "custom_domain": true }],
+  "preview_urls": true,
+  // data.queria.io の中身。places_search データセットの表を読む
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "queria" }],
+  "vars": {
+    // 索引の置き場 (FDL のリポジトリ)。refs/heads/main が指すバージョンを読む (src/source.ts)。
+    // データセットを作ったら、その R2 のプレフィックスを書く
+    "DATA_SOURCE": "",
+  },
+  // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、1 文字ごとに呼ぶ使い方では当たらない高さ
+  // 住所の候補は Queria Geocoder の /v1/autocomplete で引く (src/address.ts)
+  "services": [{ "binding": "GEOCODER", "service": "queria-geocoder" }],
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "4001", "simple": { "limit": 600, "period": 60 } },
+  ],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+}

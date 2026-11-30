@@ -1,0 +1,27 @@
+name: Apply
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "worker/**" # Worker の変更ではデータを作り直さない
+  schedule:
+    - cron: "0 22 2 * *" # address_br の Sync（0 19 1 * *）と月次の上流の更新を受けて作り直す
+  workflow_dispatch:
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  # Worker は refs/heads/main が指すバージョンを読むので、Sync のあとにデプロイは要らない
+  sync:
+    # Queria への書き込みは GitHub Actions の OIDC で 1 時間のトークンを取って行う
+    permissions:
+      contents: read
+      id-token: write
+    uses: queria-io/dataset-shared/.github/workflows/sync.yml@main
+    with:
+      dataset_name: places_search
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

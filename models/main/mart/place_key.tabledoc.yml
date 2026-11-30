@@ -1,0 +1,12 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 場所の検索キー
+description: |-
+  入力の途中から場所を引くための索引です。1 行が 1 件の場所の 1 つのキーで、key の順に並べています。キーは名前、よく使う短い形（新宿区 → 新宿、新宿駅 → 新宿）、それらの読み、名前の 2 語目以降からの部分を、正規化（places_search/fold.py）したものです。
+sources: [address-br, nlftp, census, gsi, geoshape, overture]
+columns:
+  - name: key
+    title: 検索キー
+    description: "正規化した文字列。60 文字で切ります"
+  - name: whole
+    title: 名前の頭からのキーか
+    description: "名前か短い形か読みなら true、2 語目以降からの部分なら false"

@@ -1,0 +1,49 @@
+$schema: https://tabledoc.queria.io/schemas/dataset/v1.json
+name: places_search
+title: 場所検索用 索引
+description: |-
+  地名（都道府県・市区町村・旧市町村・町字）、駅、施設を、入力の途中・読み・座標から引くための索引です。Queria Places Search（places-search.queria.io）がこのテーブルを読みます。
+
+  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国土数値情報」（国土交通省）、「国勢調査」（総務省統計局）、「指定緊急避難場所データ」（国土地理院）、「歴史的行政区域データセットβ版」（ROIS-DS人文学オープンデータ共同利用センター）、Overture Maps Foundation の Places。Queria が加工したものです。
+topics:
+  - 地名
+  - 駅
+  - 施設
+  - 場所検索
+  - オートコンプリート
+language: ja
+licenses:
+  - JP-DIGITAL-ADDRESS-BR
+  - JP-MLIT-NLFTP
+  - JP-GOV-STD-2.0
+  - JP-GSI-PDL-1.0
+  - CC-BY-4.0
+  - CDLA-Permissive-2.0
+
+sources:
+  - id: address-br
+    title: アドレス・ベース・レジストリ（デジタル庁）
+    url: https://dataset.address-br.digital.go.jp/
+  - id: nlftp
+    title: 国土数値情報（国土交通省）
+    url: https://nlftp.mlit.go.jp/
+  - id: census
+    title: 国勢調査（総務省統計局）
+    url: https://www.e-stat.go.jp/
+  - id: gsi
+    title: 指定緊急避難場所データ（国土地理院）
+    url: https://www.gsi.go.jp/bousaichiri/hinanbasho.html
+  - id: geoshape
+    title: 歴史的行政区域データセットβ版（ROIS-DS人文学オープンデータ共同利用センター）
+    url: https://geoshape.ex.nii.ac.jp/city/
+  - id: overture
+    title: Overture Maps Foundation Places
+    url: https://docs.overturemaps.org/guides/places/
+
+spatial_coverage: [JP]
+update_frequency: monthly
+schemas:
+  - name: main
+    title: メイン
+
+synonyms: [場所検索, 地名検索, Places Search]

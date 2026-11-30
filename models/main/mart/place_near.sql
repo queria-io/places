@@ -1,0 +1,22 @@
+-- 座標の周りの場所を引くための表。1 行が 1 件の場所で、cell の順に並べる。
+-- cell はズーム 14 のタイル (約 2km 四方) の x と y をビットごとに交互に並べた値 (Z 順)。近いタイルは近い行に入る。
+-- Overture の POI は数が多い (東京駅のタイルで 4,405 件、公的な一覧の場所は 189 件) ので、POI の cell には 2^28 を足して
+-- 後ろにまとめる。種類を公的な一覧の場所 (駅・避難場所・病院など) に絞った問い合わせは、POI を読まずに済む。
+-- 別の出典が同じ場所を持つもの (place_same) は除く。
+-- Worker (worker/src/nearby.ts) は同じ式で cell を作って読む
+SELECT
+    ((CASE WHEN starts_with(place_id, 'poi-') THEN 268435456 ELSE 0 END)
+        + list_sum(list_transform(range(14), lambda i:
+            (((tx >> i) & 1) << (2 * i)) + (((ty >> i) & 1) << (2 * i + 1))
+        )))::INTEGER AS cell,
+    place_id, kind, name, address, lng, lat, primary_type, importance
+FROM (
+    SELECT
+        *,
+        floor((lng + 180) / 360 * 16384)::BIGINT AS tx,
+        floor((1 - ln(tan(radians(lat)) + 1 / cos(radians(lat))) / pi()) / 2 * 16384)::BIGINT AS ty
+    FROM {{ ref('place') }}
+    WHERE lat BETWEEN -85 AND 85
+        AND place_id NOT IN (SELECT place_id FROM {{ ref('place_same') }})
+)
+ORDER BY cell, place_id

@@ -1,0 +1,40 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 場所
+description: |-
+  検索の対象にする場所です。1 行が 1 件の場所で、place_id の順に並べています。都道府県・市区町村・町字はアドレス・ベース・レジストリ、旧市町村は歴史的行政区域データセット、駅と公的な一覧の施設は国土数値情報と指定緊急避難場所データ、そのほかの施設は Overture の Places から作ります。
+sources: [address-br, nlftp, census, gsi, geoshape, overture]
+primary_key: [place_id]
+columns:
+  - name: place_id
+    title: 場所の ID
+    description: |-
+      種類と元のデータのコードから作ります（pref-13、city-131041、town-131041-0024、station-<駅のグループコード>、school-<学校コード>、evacuation-<共通 ID>、poi-<Overture の ID>、former-<歴史的行政区域の ID>）。元のデータにコードの無いバス停・医療機関・公共施設・福祉施設・湖沼は、種類・市区町村コード・名前のハッシュから作ります。データを作り直しても同じ場所は同じ ID です。名前か市区町村が変わると ID も変わります。
+  - name: kind
+    title: 大きな種類
+    description: "prefecture・city・former_city・town・station・poi のどれか"
+  - name: name
+    title: 名前
+  - name: address
+    title: 所在地
+    description: "都道府県から市区町村まで。旧市町村は当時の都道府県と郡に今の市区町村を添えます"
+  - name: reading
+    title: 読み
+    description: "アドレス・ベース・レジストリにある読み (カタカナ)。ほかの場所は NULL"
+  - name: lg_code
+    title: 地方公共団体コード
+    description: "所在する市区町村の 6 桁のコード"
+  - name: lng
+    title: 経度
+  - name: lat
+    title: 緯度
+  - name: primary_type
+    title: 種類
+    description: "train_station・bus_stop・hospital・evacuation_site など。Overture の施設は basic_category"
+  - name: lines
+    title: 路線
+    description: "駅に乗り入れる路線を「・」でつないだもの。駅以外は NULL"
+  - name: importance
+    title: 重要度
+    description: "候補を並べる重み。人口・乗降客数の常用対数、施設は種類ごとの値、Overture の施設は confidence"
+  - name: source_url
+    title: 出典の URL
