@@ -14,7 +14,7 @@ import { loadTables, type Tables } from "./source";
 export type Env = {
   /** data.queria.io の中身 */
   DATA: R2Bucket;
-  /** 索引の置き場。Queria の places_search データセット (FDL のリポジトリ) の R2 のプレフィックス */
+  /** 索引の置き場。places_search データセット (FDL のリポジトリ) の id に "/" を付けた R2 のプレフィックス。pnpm deploy が渡す (scripts/wrangler.ts) */
   DATA_SOURCE: string;
   /** IP ごとの回数の上限。テストでは無い */
   LIMITER?: RateLimit;

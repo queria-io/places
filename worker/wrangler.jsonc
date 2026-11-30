@@ -10,10 +10,7 @@
   "preview_urls": true,
   // data.queria.io の中身。places_search データセットの表を読む
   "r2_buckets": [{ "binding": "DATA", "bucket_name": "queria" }],
-  "vars": {
-    // 索引の置き場 (queria/places_search の FDL のリポジトリ、fdl.json の id)。refs/heads/main が指すバージョンを読む (src/source.ts)
-    "DATA_SOURCE": "febceae7-ec44-4782-b5fc-43dfc3b64c5b/",
-  },
+  // 索引の置き場 (DATA_SOURCE) は書かない。pnpm deploy が queria/places_search の名前から引いて渡す (scripts/wrangler.ts)
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、1 文字ごとに呼ぶ使い方では当たらない高さ
   // 住所の候補は Queria Geocoder の /v1/autocomplete で引く (src/address.ts)
   "services": [{ "binding": "GEOCODER", "service": "queria-geocoder" }],
