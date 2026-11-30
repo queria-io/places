@@ -66,8 +66,27 @@ export const distanceKm = (
  * 並べる点。importance (人口・乗降客数の常用対数など) に、名前が入力と完全に一致すれば 1 を足す。
  * 中心があれば、距離 1 km・10 km・100 km ごとに 0.5 ずつ引く
  */
-export const score = (importance: number, exact: boolean, km?: number): number =>
-  importance + (exact ? 1 : 0) - (km === undefined ? 0 : 0.5 * Math.log10(1 + km));
+export const score = (importance: number, exact: boolean, km?: number, weight = 0.5): number =>
+  importance + (exact ? 1 : 0) - (km === undefined ? 0 : weight * Math.log10(1 + km));
+
+/** 引き方。autocomplete と search で、読む量の上限と距離の重みだけが違う */
+export type Mode = {
+  /** place_key を範囲で読む行数の上限。超える入力は place_top を読む */
+  maxRangeRows: number;
+  /** 距離 10 倍ごとに引く点 */
+  distanceWeight: number;
+};
+
+export const AUTOCOMPLETE: Mode = { maxRangeRows: MAX_RANGE_ROWS, distanceWeight: 0.5 };
+
+/**
+ * search は近さを強く効かせる (距離 10 倍ごとに 2)。place_top は中心を見ずに並べた上位なので、中心があるときは
+ * place_key を行グループ 10 個分まで読み、中心の近くの候補を落とさないようにする
+ */
+export const searchMode = (near: boolean): Mode => ({
+  maxRangeRows: near ? 10 * 4096 : MAX_RANGE_ROWS,
+  distanceWeight: 2,
+});
 
 /** 入力を語に分けて正規化する。1 語目は検索キーの前方一致、2 語目以降は名前と所在地に含まれるかで絞る */
 export const terms = (input: string): string[] =>
@@ -150,8 +169,26 @@ const placeOf = (r: Place): Place => ({
   importance: r.importance,
 });
 
+/** 入力の 1 語目で前方一致する place_key の行が、mode の上限を超えるか */
+export const tooBroad = (index: Index, input: string, mode: Mode): boolean => {
+  const [first] = terms(input);
+  return (
+    first !== undefined &&
+    rangeRows(index.key, { prefix: Array.from(first).slice(0, KEY_LENGTH).join("") }) >
+      mode.maxRangeRows
+  );
+};
+
+/** 名前か所在地に入力の語がすべて含まれる */
+export const containsAll = (place: Place, input: string): boolean =>
+  matchesRest(place, terms(input));
+
 /** 候補を点の高い順に返す */
-export const autocomplete = async (index: Index, q: Query): Promise<Place[]> => {
+export const autocomplete = async (
+  index: Index,
+  q: Query,
+  mode: Mode = AUTOCOMPLETE,
+): Promise<Place[]> => {
   const [first, ...rest] = terms(q.input);
   if (first === undefined) return [];
   const head = Array.from(first).slice(0, KEY_LENGTH).join("");
@@ -159,7 +196,7 @@ export const autocomplete = async (index: Index, q: Query): Promise<Place[]> => 
   const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
   const filter = keep(q, rest);
 
-  if (rangeRows(index.key, condition) > MAX_RANGE_ROWS) {
+  if (rangeRows(index.key, condition) > mode.maxRangeRows) {
     const top = await readAll<Place & { score: number }>(index.top, "prefix", head, [
       ...PLACE_COLUMNS,
       "score",
@@ -169,7 +206,10 @@ export const autocomplete = async (index: Index, q: Query): Promise<Place[]> => 
         top
           .filter(filter)
           // place_top の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
-          .map((r) => ({ place: placeOf(r), score: score(r.score, false, km(r)) })),
+          .map((r) => ({
+            place: placeOf(r),
+            score: score(r.score, false, km(r), mode.distanceWeight),
+          })),
         q.limit,
       );
     }
@@ -185,7 +225,7 @@ export const autocomplete = async (index: Index, q: Query): Promise<Place[]> => 
       .filter((r) => filter(r))
       .map((r) => ({
         place: placeOf(r),
-        score: score(r.importance, r.whole && r.key === head, km(r)),
+        score: score(r.importance, r.whole && r.key === head, km(r), mode.distanceWeight),
       })),
     q.limit,
   );

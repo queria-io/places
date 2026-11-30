@@ -82,6 +82,7 @@ it("仕様書を出す", async () => {
     "/v1/nearby",
     "/v1/places/batch",
     "/v1/places/{place_id}",
+    "/v1/search",
   ]);
 });
 
@@ -111,5 +112,17 @@ describe("GET /v1/nearby", () => {
     expect(
       (await get("/v1/nearby?lat=35.69&lng=139.70&radius=5001&type=train_station")).status,
     ).toBe(400);
+  });
+});
+
+describe("GET /v1/search", () => {
+  it("名前の途中の語の頭からも引く", async () => {
+    const res = await get("/v1/search?query=新宿南口");
+    const body = (await res.json()) as { places: { name: string }[] };
+    expect(body.places.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
+  });
+
+  it("query は必須", async () => {
+    expect((await get("/v1/search")).status).toBe(400);
   });
 });

@@ -7,7 +7,7 @@ import { cors } from "hono/cors";
 
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
-import { autocomplete } from "./search";
+import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
 import { loadTables, type Tables } from "./source";
 
 export type Env = {
@@ -228,6 +228,77 @@ export const makeApp = (tables: Load) => {
     );
   });
 
+  const searchRoute = createRoute({
+    method: "get",
+    path: "/v1/search",
+    summary: "文字で場所を検索し、近い順に寄せて返す",
+    description:
+      "/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、件数を多く返す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)",
+    request: {
+      query: z.object({
+        query: z
+          .string()
+          .trim()
+          .min(1)
+          .max(MAX_INPUT_LENGTH)
+          .openapi({
+            example: "附属病院",
+            description: `検索する文字。${MAX_INPUT_LENGTH} 文字まで`,
+          }),
+        lat: number("lat", -90, 90),
+        lng: number("lng", -180, 180),
+        type: typeParam,
+        limit: limitParam(10),
+      }),
+    },
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            schema: z
+              .object({ places: z.array(Suggestion), source: Source })
+              .openapi("SearchResponse"),
+          },
+        },
+        description: "並べた順",
+      },
+      ...errors([400, 429, 502]),
+    },
+  });
+
+  app.openapi(searchRoute, async (c) => {
+    const { query, lat, lng, type, limit } = c.req.valid("query");
+    if ((lat === undefined) !== (lng === undefined)) {
+      return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
+    }
+    const near = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
+    const { version, tables: t } = await tables(c.env);
+    const mode = searchMode(near !== undefined);
+    // 「公園」のようによくある語は、中心があれば周りの場所から名前に含むものを近い順に返す
+    // (前もって並べた上位の候補は中心を見ていないため)
+    const places =
+      near && tooBroad(t, query, mode)
+        ? await nearby(t.near, {
+            center: near,
+            radius: MAX_RADIUS_WITH_POI,
+            types: type,
+            match: (p) => containsAll(p, query),
+            limit: limit ?? 10,
+          })
+        : await autocomplete(t, { input: query, near, types: type, limit: limit ?? 10 }, mode);
+    return c.json(
+      {
+        places: places.map(suggestion),
+        source: sourceOf(
+          version,
+          places.map((p) => p.place_id),
+        ),
+      },
+      200,
+      { "Cache-Control": "public, max-age=300" },
+    );
+  });
+
   const nearbyRoute = createRoute({
     method: "get",
     path: "/v1/nearby",
@@ -409,6 +480,7 @@ export const makeApp = (tables: Load) => {
         "日本の地名 (都道府県・市区町村・旧市町村・町字)・駅・施設を引く無料の API。API キーは不要。",
         [
           "- `GET /v1/autocomplete`: 入力の途中から候補を返す",
+          "- `GET /v1/search`: 文字で場所を検索し、近い順に寄せて返す",
           "- `GET /v1/nearby`: 座標の周りの場所を近い順に返す",
           "- `GET /v1/places/{place_id}`: ID から詳細を返す",
           `- \`POST /v1/places/batch\`: ID から詳細を ${BATCH_MAX} 件までまとめて返す`,

@@ -37,6 +37,8 @@ export type NearbyQuery = {
   center: { lng: number; lat: number };
   radius: number;
   types?: readonly string[];
+  /** 名前などで絞るとき */
+  match?: (place: Place) => boolean;
   limit: number;
 };
 
@@ -79,6 +81,7 @@ export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near
   ).flat();
   const sorted = rows
     .filter((p) => q.types === undefined || q.types.includes(p.primary_type))
+    .filter((p) => q.match === undefined || q.match(p))
     .map((p) => ({ ...p, distance_m: Math.round(distanceKm(q.center, p) * 1000) }))
     .filter((p) => p.distance_m <= q.radius)
     .toSorted((a, b) => a.distance_m - b.distance_m || a.place_id.localeCompare(b.place_id));

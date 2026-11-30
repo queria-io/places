@@ -48,6 +48,8 @@ describe("score", () => {
   it("名前と一致すれば 1 足し、距離 10 倍ごとに 0.5 引く", () => {
     expect(score(5, true)).toBe(6);
     expect(score(5, false, 9)).toBeCloseTo(4.5);
+    // search は距離 10 倍ごとに 1 点
+    expect(score(5, false, 9, 1)).toBeCloseTo(4);
   });
 });
 
