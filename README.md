@@ -2,6 +2,8 @@
 
 日本の地名（都道府県・市区町村・旧市町村・町字）、駅、施設を、入力の途中から引く無料の API です。地図の検索欄の候補と、座標の周りの場所（最寄りの駅・避難場所など）を返します。登録はいりません。
 
+このリポジトリは、Queria が運用する API（places-search.queria.io）のソースです。
+
 - API の説明: https://places-search.queria.io/docs
 - API 仕様（OpenAPI）: https://places-search.queria.io/openapi.json
 - 設計方針: [DESIGN.md](DESIGN.md)
