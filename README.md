@@ -1,0 +1,64 @@
+# Queria Places Search
+
+日本の地名（都道府県・市区町村・旧市町村・町字）、駅、施設を、入力の途中から引く無料の API です。地図の検索欄の候補と、座標の周りの場所（最寄りの駅・避難場所など）を返します。登録はいりません。
+
+- API の説明: https://places-search.queria.io/docs
+- API 仕様（OpenAPI）: https://places-search.queria.io/openapi.json
+- 設計方針: [DESIGN.md](DESIGN.md)
+
+```bash
+curl -s -G https://places-search.queria.io/v1/autocomplete --data-urlencode "input=しんじゅく"
+curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station"
+```
+
+| パス | 内容 |
+| --- | --- |
+| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）からも引く。`lat`・`lng` を渡すと近い候補を先に並べる |
+| `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`type` で種類を絞る |
+| `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典）を返す |
+| `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
+
+住所の途中入力（番地まで）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` が扱います。
+
+## 利用条件
+
+- 無料で提供しています
+- 負荷を抑えるため、1 つの IP アドレスから 1 分に 600 回までに制限しています。超えると 429 を返します
+- 結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示してください
+
+## 場所の ID
+
+`place_id` は保存して後から `/v1/places/{place_id}` で引けます。
+
+- 元のデータにコードがある場所は、そのコードから作ります（`pref-13`、`city-131041`、`town-131041-0024`、`station-<駅のグループコード>`、`school-<学校コード>`、`evacuation-<共通 ID>`、`former-<歴史的行政区域の ID>`、`poi-<Overture の ID>`）
+- コードの無いバス停・医療機関・公共施設・福祉施設・湖沼は、種類・市区町村コード・名前から作ります。同じ市区町村の同じ名前のバス停（上りと下りなど）は 1 件にまとめます
+- データを作り直しても、同じ場所は同じ ID になります。名前か市区町村（合併など）が変わると ID も変わり、古い ID は 404 になります。ID と一緒に名前と座標も保存してください
+
+## API の互換性
+
+API のバージョンは仕様書の `info.version` に出しています（今は `0.1.0`）。1.0.0 より前は互換性を約束しません。互換性の決まりは [Queria Geocoder](https://github.com/queria-io/geocoder#api-の互換性) と同じです。候補とその順は、データの毎月の更新と並べ方の改善で変わります。結果に使ったデータのバージョンは `source.version` に出します。
+
+## 構成
+
+- 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places_search`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
+- `worker/`: Cloudflare Workers の API。FDL の `refs/heads/main` が指すバージョンの Parquet を、R2 から HTTP の Range で読みます
+
+```bash
+# データセット
+uv sync
+uv run pytest
+scripts/build.sh            # dbt で作って fdl commit
+
+# API
+cd worker
+pnpm install
+pnpm test
+pnpm typecheck
+pnpm check
+```
+
+`worker/test/fixture/` の小さな索引は `uv run python worker/test/make-fixture.py` で作り直します。
+
+## ライセンス
+
+コードは MIT License です。データの利用条件は各出典に従います。

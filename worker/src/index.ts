@@ -1,0 +1,444 @@
+// 場所検索 API。地名 (都道府県・市区町村・旧市町村・町字)・駅・施設を、入力の途中から引く (README.md)。
+// 応答は Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}})
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl-js";
+import type { Context } from "hono";
+import { cors } from "hono/cors";
+
+import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
+import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
+import { autocomplete } from "./search";
+import { loadTables, type Tables } from "./source";
+
+export type Env = {
+  /** data.queria.io の中身 */
+  DATA: R2Bucket;
+  /** 索引の置き場。Queria の places_search データセット (FDL のリポジトリ) の R2 のプレフィックス */
+  DATA_SOURCE: string;
+  /** IP ごとの回数の上限。テストでは無い */
+  LIMITER?: RateLimit;
+};
+
+const API_VERSION = "0.1.0";
+const MAX_INPUT_LENGTH = 100;
+const MAX_LIMIT = 20;
+const BATCH_MAX = 100;
+const RATE_LIMIT = "1 つの IP アドレスから 1 分に 600 回まで";
+
+const STATUS: Record<ErrorCode, 400 | 404 | 429 | 502 | 500> = {
+  invalid_request: 400,
+  not_found: 404,
+  rate_limited: 429,
+  unavailable: 502,
+  internal: 500,
+};
+
+const fail = (c: Context, code: ErrorCode, message: string) =>
+  c.json(errorBody(code, message), STATUS[code], { "Cache-Control": "no-store" });
+
+/** 索引を読む。テストでは手元の Parquet を渡す */
+export type Load = (env: Env) => Promise<{ version: string; tables: Tables }>;
+
+/** フッターは拠点のキャッシュに置く。キーは置き場からのパスなので、置き場をキャッシュのキーに含める */
+const fromR2: Load = (env) =>
+  loadTables(
+    env.DATA,
+    env.DATA_SOURCE,
+    cacheApiFooterCache(
+      caches.default,
+      `https://fdl.invalid/footer/${encodeURIComponent(env.DATA_SOURCE)}/`,
+    ),
+  );
+
+export const makeApp = (tables: Load) => {
+  const app = new OpenAPIHono<{ Bindings: Env }>({
+    defaultHook: (result, c) => {
+      if (result.success) return undefined;
+      const issue = result.error.issues[0];
+      return fail(c, "invalid_request", `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}`);
+    },
+  });
+
+  app.onError((err, c) => {
+    console.error(err);
+    return fail(c, "internal", "サーバーで問題が起きました");
+  });
+
+  app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"] }));
+
+  // 鍵は呼んだ元の IP。上限は Cloudflare の拠点ごとに数えるので目安
+  app.use("/v1/*", async (c, next) => {
+    const ip = c.req.header("cf-connecting-ip");
+    if (c.env.LIMITER && ip && !(await c.env.LIMITER.limit({ key: ip })).success) {
+      return fail(c, "rate_limited", "呼び出しが多すぎます。少し待ってから呼んでください");
+    }
+    return next();
+  });
+
+  const ErrorSchema = z
+    .object({ error: z.object({ code: z.string(), message: z.string() }) })
+    .openapi("Error");
+
+  const Source = z
+    .object({
+      dataset: z.string(),
+      version: z.string().openapi({ description: "答えに使ったデータのバージョン" }),
+      attribution: z
+        .array(z.string())
+        .openapi({ description: "出典の表示。結果を公開するときは一緒に表示する" }),
+    })
+    .openapi("Source");
+
+  const Location = z.object({ lat: z.number(), lng: z.number() });
+
+  const Kind = z.enum(["prefecture", "city", "former_city", "town", "station", "poi"]);
+
+  const Suggestion = z
+    .object({
+      place_id: z
+        .string()
+        .openapi({ description: "場所の ID。/v1/places/{place_id} で詳細を引ける" }),
+      name: z.string(),
+      address: z.string().nullable().openapi({ description: "所在地 (都道府県から市区町村まで)" }),
+      kind: Kind,
+      type: z
+        .string()
+        .openapi({ description: "場所の種類 (train_station・bus_stop・hospital など)" }),
+      location: Location,
+    })
+    .openapi("Suggestion");
+
+  const Place = Suggestion.extend({
+    reading: z.string().nullable().openapi({ description: "読み (カタカナ)" }),
+    lg_code: z.string().nullable().openapi({ description: "所在する市区町村の地方公共団体コード" }),
+    lines: z.array(z.string()).nullable().openapi({ description: "駅の路線" }),
+    source_url: z.string().openapi({ description: "元のデータの説明のページ" }),
+  }).openapi("Place");
+
+  const errors = (codes: (400 | 404 | 429 | 502)[]) =>
+    Object.fromEntries(
+      codes.map((code) => [
+        code,
+        {
+          content: { "application/json": { schema: ErrorSchema } },
+          description: {
+            400: "パラメータが不正",
+            404: "その ID の場所が無い",
+            429: `リクエストの回数が上限 (${RATE_LIMIT}) を超えた`,
+            502: "索引を読めない",
+          }[code],
+        },
+      ]),
+    );
+
+  const number = (name: string, min: number, max: number) =>
+    z
+      .string()
+      .regex(/^-?\d+(\.\d+)?$/)
+      .transform(Number)
+      .pipe(z.number().min(min).max(max))
+      .optional()
+      .openapi({ param: { name, in: "query" }, type: "number" } as never);
+
+  const typeParam = z
+    .preprocess(
+      (v) => (v === undefined || Array.isArray(v) ? v : [v]),
+      z.array(z.string()).optional(),
+    )
+    .openapi({
+      param: { name: "type", in: "query", style: "form", explode: true },
+      type: "array",
+      items: { type: "string" },
+      description: "この種類の場所だけを返す。type=train_station&type=bus_stop のように繰り返す",
+    } as never);
+
+  const limitParam = (fallback: number) =>
+    z
+      .string()
+      .regex(/^\d+$/)
+      .transform(Number)
+      .pipe(z.number().int().min(1).max(MAX_LIMIT))
+      .optional()
+      .openapi({
+        param: { name: "limit", in: "query" },
+        type: "integer",
+        description: `1〜${MAX_LIMIT}。既定は ${fallback}`,
+      } as never);
+
+  const autocompleteRoute = createRoute({
+    method: "get",
+    path: "/v1/autocomplete",
+    summary: "入力の途中から場所の候補を返す",
+    description:
+      "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った 2 語目からは、名前か所在地に含まれる候補に絞る。lat と lng を渡すと、近い候補を先に並べる",
+    request: {
+      query: z.object({
+        input: z
+          .string()
+          .trim()
+          .min(1)
+          .max(MAX_INPUT_LENGTH)
+          .openapi({
+            example: "しんじゅく",
+            description: `入力の途中。${MAX_INPUT_LENGTH} 文字まで`,
+          }),
+        lat: number("lat", -90, 90),
+        lng: number("lng", -180, 180),
+        type: typeParam,
+        limit: limitParam(5),
+      }),
+    },
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            schema: z
+              .object({ suggestions: z.array(Suggestion), source: Source })
+              .openapi("AutocompleteResponse"),
+          },
+        },
+        description: "候補を並べた順に返す",
+      },
+      ...errors([400, 429, 502]),
+    },
+  });
+
+  app.openapi(autocompleteRoute, async (c) => {
+    const { input, lat, lng, type, limit } = c.req.valid("query");
+    if ((lat === undefined) !== (lng === undefined)) {
+      return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
+    }
+    const { version, tables: t } = await tables(c.env);
+    const places = await autocomplete(t, {
+      input,
+      near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+      types: type,
+      limit: limit ?? 5,
+    });
+    return c.json(
+      {
+        suggestions: places.map(suggestion),
+        source: sourceOf(
+          version,
+          places.map((p) => p.place_id),
+        ),
+      },
+      200,
+      { "Cache-Control": "public, max-age=300" },
+    );
+  });
+
+  const nearbyRoute = createRoute({
+    method: "get",
+    path: "/v1/nearby",
+    summary: "座標の周りの場所を近い順に返す",
+    description: `中心から半径 radius (m) の中の場所を近い順に返す。最寄りの駅は type=train_station、避難場所は type=evacuation_site のように種類で絞る。半径は ${MAX_RADIUS} m まで。公的な一覧に無い種類 (飲食店など) を含むとき (type を渡さないときも) は ${MAX_RADIUS_WITH_POI} m まで`,
+    request: {
+      query: z.object({
+        lat: number("lat", -90, 90),
+        lng: number("lng", -180, 180),
+        radius: z
+          .string()
+          .regex(/^\d+$/)
+          .transform(Number)
+          .pipe(z.number().int().min(1).max(MAX_RADIUS))
+          .optional()
+          .openapi({
+            param: { name: "radius", in: "query" },
+            type: "integer",
+            description: "半径 (m)。既定は 500",
+          } as never),
+        type: typeParam,
+        limit: limitParam(10),
+      }),
+    },
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            schema: z
+              .object({
+                places: z.array(
+                  Suggestion.extend({
+                    distance_m: z.number().int().openapi({ description: "中心からの距離 (m)" }),
+                  }),
+                ),
+                source: Source,
+              })
+              .openapi("NearbyResponse"),
+          },
+        },
+        description: "近い順",
+      },
+      ...errors([400, 429, 502]),
+    },
+  });
+
+  app.openapi(nearbyRoute, async (c) => {
+    const { lat, lng, radius = 500, type, limit } = c.req.valid("query");
+    if (lat === undefined || lng === undefined) {
+      return fail(c, "invalid_request", "lat と lng を渡してください") as never;
+    }
+    if (withPoi(type) && radius > MAX_RADIUS_WITH_POI) {
+      return fail(
+        c,
+        "invalid_request",
+        `公的な一覧に無い種類を含むときの radius は ${MAX_RADIUS_WITH_POI} m までです`,
+      ) as never;
+    }
+    const { version, tables: t } = await tables(c.env);
+    const places = await nearby(t.near, {
+      center: { lat, lng },
+      radius,
+      types: type,
+      limit: limit ?? 10,
+    });
+    return c.json(
+      {
+        places: places.map((p) => ({ ...suggestion(p), distance_m: p.distance_m })),
+        source: sourceOf(
+          version,
+          places.map((p) => p.place_id),
+        ),
+      },
+      200,
+      { "Cache-Control": "public, max-age=300" },
+    );
+  });
+
+  const readPlaces = async (files: ParquetFile[], ids: string[]): Promise<Map<string, PlaceRow>> =>
+    new Map(
+      (await Promise.all(files.map((f) => readWhere<PlaceRow>(f, "place_id", { in: ids }))))
+        .flat()
+        .map((p) => [p.place_id, p]),
+    );
+
+  const placeRoute = createRoute({
+    method: "get",
+    path: "/v1/places/{place_id}",
+    summary: "ID から場所の詳細を返す",
+    request: {
+      params: z.object({
+        place_id: z
+          .string()
+          .min(1)
+          .max(100)
+          .openapi({ param: { name: "place_id", in: "path" }, example: "station-003986" } as never),
+      }),
+    },
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            schema: z.object({ place: Place, source: Source }).openapi("PlaceResponse"),
+          },
+        },
+        description: "場所の詳細",
+      },
+      ...errors([404, 429, 502]),
+    },
+  });
+
+  app.openapi(placeRoute, async (c) => {
+    const { place_id: id } = c.req.valid("param");
+    const { version, tables: t } = await tables(c.env);
+    const p = (await readPlaces(t.place, [id])).get(id);
+    if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
+    return c.json({ place: detail(p), source: sourceOf(version, [id]) }, 200, {
+      "Cache-Control": "public, max-age=300",
+    });
+  });
+
+  const batchRoute = createRoute({
+    method: "post",
+    path: "/v1/places/batch",
+    summary: "ID から場所の詳細をまとめて返す",
+    description: `ID を 1 回に ${BATCH_MAX} 件まで JSON の place_ids で渡す。結果は渡した ID と同じ順・同じ数で返し、無い ID はその要素を error にする`,
+    request: {
+      body: {
+        content: {
+          "application/json": {
+            schema: z
+              .object({ place_ids: z.array(z.string().min(1).max(100)).min(1).max(BATCH_MAX) })
+              .openapi("PlacesBatchRequest"),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            schema: z
+              .object({
+                results: z.array(z.union([z.object({ place: Place }), ErrorSchema])),
+                source: Source,
+              })
+              .openapi("PlacesBatchResponse"),
+          },
+        },
+        description: "渡した ID と同じ順・同じ数",
+      },
+      ...errors([400, 429, 502]),
+    },
+  });
+
+  app.openapi(batchRoute, async (c) => {
+    const { place_ids: ids } = c.req.valid("json");
+    const { version, tables: t } = await tables(c.env);
+    const found = await readPlaces(t.place, [...new Set(ids)]);
+    return c.json(
+      {
+        results: ids.map((id) => {
+          const p = found.get(id);
+          return p ? { place: detail(p) } : errorBody("not_found", "その ID の場所はありません");
+        }),
+        source: sourceOf(version, [...found.keys()]),
+      },
+      200,
+      { "Cache-Control": "no-store" },
+    );
+  });
+
+  app.doc31("/openapi.json", {
+    openapi: "3.1.0",
+    info: {
+      title: "Queria Places Search",
+      version: API_VERSION,
+      description: [
+        "日本の地名 (都道府県・市区町村・旧市町村・町字)・駅・施設を引く無料の API。API キーは不要。",
+        [
+          "- `GET /v1/autocomplete`: 入力の途中から候補を返す",
+          "- `GET /v1/nearby`: 座標の周りの場所を近い順に返す",
+          "- `GET /v1/places/{place_id}`: ID から詳細を返す",
+          `- \`POST /v1/places/batch\`: ID から詳細を ${BATCH_MAX} 件までまとめて返す`,
+        ].join("\n"),
+        `${RATE_LIMIT}。結果を公開するときは \`source.attribution\` の出典も表示する。`,
+        "場所の ID は、元のデータのコード (駅・町字・学校・避難場所・Overture の ID) か、市区町村コードと名前から作る。データを更新しても同じ場所は同じ ID のままで、名前か市区町村が変わったときだけ変わる。",
+        "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。",
+      ].join("\n\n"),
+    },
+  });
+
+  // 仕様書 (/openapi.json) を人が読める形で出す。項目の説明は手で書かず、仕様書から作る
+  const DOCS_HTML = `<!doctype html>
+  <html lang="ja">
+  <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Queria Places Search API</title>
+  </head>
+  <body>
+  <script id="api-reference" data-url="/openapi.json"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.74.0"></script>
+  </body>
+  </html>`;
+
+  app.get("/", (c) => c.redirect("/docs", 302));
+  app.get("/docs", (c) => c.html(DOCS_HTML, 200, { "Cache-Control": "public, max-age=3600" }));
+
+  app.notFound((c) => fail(c, "not_found", "見つかりません"));
+  return app;
+};
+
+export default makeApp(fromR2);

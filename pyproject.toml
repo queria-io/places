@@ -1,0 +1,28 @@
+[project]
+name = "places-search"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "fdl-cli>=0.19.0",
+    "dbt-core>=1.11.2",
+    "dbt-duckdb>=1.10.0",
+    "pyarrow>=21",
+    "sudachipy>=0.6.10",
+    "sudachidict-full>=20250825",
+]
+
+[dependency-groups]
+dev = [
+    "duckdb>=2.0.1",
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["places_search"]

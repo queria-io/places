@@ -1,0 +1,53 @@
+import importlib.util
+import json
+from pathlib import Path
+
+from places_search.fold import fold
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _place_key():
+    spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/main/mart/place_key.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_fold_cases():
+    for text, want in json.loads((ROOT / "cases/fold.json").read_text()):
+        assert fold(text) == want, text
+
+
+def read(text: str) -> str:
+    return {"新宿": "シンジュク", "スターバックス 新宿南口店": "スターバックスシンジュクミナミグチテン"}.get(text, "")
+
+
+def test_keys_of_short_forms():
+    keys_of = _place_key().keys_of
+    assert keys_of("city", "新宿区", "シンジュクク", read) == [
+        ("新宿区", True),
+        ("シンシユクク", True),
+        ("新宿", True),
+        ("シンシユク", True),
+    ]
+    assert dict(keys_of("town", "大字三沢", "ミサワ", read)) == {"大字三沢": True, "ミサワ": True, "三沢": True}
+    assert dict(keys_of("station", "新宿駅", None, read)) == {"新宿": True, "シンシユク": True, "新宿駅": True}
+
+
+def test_keys_of_later_words_of_a_facility():
+    keys = dict(_place_key().keys_of("poi", "スターバックス 新宿南口店", None, read))
+    assert keys["新宿南口店"] is False
+    assert keys["スタハツクス新宿南口店"] is True
+
+
+def test_keys_of_former_city_without_reading():
+    keys = dict(_place_key().keys_of("former_city", "新宿町", None, read))
+    assert keys == {"新宿": True, "シンシユク": True, "新宿町": True}
+
+
+def test_keys_of_later_words_by_sudachi():
+    module = _place_key()
+    keys = dict(module.keys_of("poi", "東京大学医学部附属病院", None, read, module._splitter()))
+    assert keys["病院"] is False
+    assert keys["附属病院"] is False

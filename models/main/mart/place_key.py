@@ -1,0 +1,108 @@
+"""Search keys of the places. One row is one key of one place, sorted by key.
+
+The Worker reads the rows whose key starts with the folded input (places_search/fold.py and
+worker/src/fold.ts). Each place gets keys for its name, for the usual short forms of the name
+(新宿区 → 新宿, 大字三沢 → 三沢, 新宿駅 → 新宿), and for the readings of those. Readings come from the
+address base registry for prefectures, cities and towns, and from Sudachi for the others
+(stations, former municipalities and facilities). Each place also gets keys from each later word of its name
+(split by Sudachi), so that a word in the middle of a name finds it. Each row also carries what an autocomplete answer shows, so one read answers a query.
+"""
+
+import re
+
+import pyarrow as pa
+from sudachipy import Dictionary, SplitMode
+
+from places_search.fold import fold
+
+COLUMNS = ["place_id", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
+
+_PREF_SUFFIX = re.compile(r"(都|府|県)$")
+_PREF_READING_SUFFIX = re.compile(r"(ト|フ|ケン)$")
+_CITY_SUFFIX = re.compile(r"(市|区|町|村)$")
+_CITY_READING_SUFFIX = re.compile(r"(シ|ク|チョウ|マチ|ソン|ムラ)$")
+_AZA = re.compile(r"^大?字")
+_STATION = re.compile(r"駅$")
+_WORDS = re.compile(r"[\s　]+")
+# Keys are cut to this many characters. DuckDB leaves out the min/max of a row group when a string in
+# it is longer than 256 bytes, and the Worker could then no longer skip that row group.
+# Keep in sync with KEY_LENGTH in worker/src/search.ts
+KEY_LENGTH = 60
+
+
+def _reader():
+    tokenizer = Dictionary(dict="full").create()
+
+    def read(text: str) -> str:
+        return "".join(
+            m.reading_form() for m in tokenizer.tokenize(text) if m.part_of_speech()[0] != "補助記号"
+        )
+
+    return read
+
+
+def _splitter():
+    tokenizer = Dictionary(dict="full").create(SplitMode.B)
+
+    def later_words(text: str) -> list[str]:
+        words = [m for m in tokenizer.tokenize(text) if m.part_of_speech()[0] not in ("補助記号", "空白")]
+        return [text[m.begin():] for m in words[1:]]
+
+    return later_words
+
+
+def _later_words_by_space(text: str) -> list[str]:
+    words = _WORDS.split(text.strip())
+    return [" ".join(words[i:]) for i in range(1, len(words))]
+
+
+def _short_forms(kind: str, name: str, reading: str | None) -> list[tuple[str, str | None]]:
+    """The name and its short forms, each with its reading when known."""
+    if kind == "prefecture" and name != "北海道":
+        return [(name, reading), (_PREF_SUFFIX.sub("", name), reading and _PREF_READING_SUFFIX.sub("", reading))]
+    if kind in ("city", "former_city"):
+        short = _CITY_SUFFIX.sub("", name)
+        return [(name, reading)] + (
+            [(short, reading and _CITY_READING_SUFFIX.sub("", reading))] if len(short) >= 2 else []
+        )
+    if kind == "town":
+        return [(name, reading), (_AZA.sub("", name), reading)]
+    if kind == "station":
+        return [(name, reading), (_STATION.sub("", name), reading)]
+    return [(name, reading)]
+
+
+def keys_of(kind: str, name: str, reading: str | None, read, later_words=_later_words_by_space) -> list[tuple[str, bool]]:
+    """Keys of one place. whole is false for a key that starts at a later word of the name."""
+    forms = _short_forms(kind, name, reading)
+    if reading is None:
+        # Without a reading from the registry, read the shortest form (新宿駅 → 新宿 → シンジュク)
+        forms = [(text, read(text)) for text, _ in forms[-1:]] + forms[:-1]
+    keys = {}
+    for text, yomi in forms:
+        for k in (fold(text)[:KEY_LENGTH], fold(yomi)[:KEY_LENGTH] if yomi else ""):
+            if k:
+                keys[k] = True
+    # The name from a later word on (スターバックス 新宿南口店 → 新宿南口店, 東京大学医学部附属病院 → 附属病院),
+    # so that a word in the middle of a name also finds it
+    for rest in later_words(name):
+        k = fold(rest)[:KEY_LENGTH]
+        if len(k) >= 2:
+            keys.setdefault(k, False)
+    return list(keys.items())
+
+
+def model(dbt, session):
+    dbt.config(materialized="table")
+    places = dbt.ref("place").to_arrow_table().select(COLUMNS)
+    read, later_words = _reader(), _splitter()
+    index, keys, wholes = [], [], []
+    columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading")))
+    for i, (kind, name, reading) in enumerate(columns):
+        for key, whole in keys_of(kind, name, reading, read, later_words):
+            index.append(i)
+            keys.append(key)
+            wholes.append(whole)
+    rows = places.take(pa.array(index, pa.int64()))
+    rows = rows.add_column(0, "key", pa.array(keys, pa.string())).add_column(1, "whole", pa.array(wholes))
+    return rows.sort_by([("key", "ascending"), ("importance", "descending"), ("place_id", "ascending")])

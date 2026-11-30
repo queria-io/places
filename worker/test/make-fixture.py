@@ -1,0 +1,102 @@
+"""テスト用の小さな索引を test/fixture/ に作る。
+
+usage (リポジトリの直下で): uv run python worker/test/make-fixture.py
+
+本番と同じ place_key.py の keys_of でキーを作り、本番と同じく key の順に並べて行グループ 4,096 行で書く。
+読みは本番の Sudachi の代わりに下の表で与える。場所は架空の importance を持つ
+"""
+import importlib.util
+import json
+from pathlib import Path
+
+import duckdb
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURE = Path(__file__).resolve().parent / "fixture"
+
+spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/main/mart/place_key.py")
+place_key = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(place_key)
+
+# place_id, kind, name, address, reading, lng, lat, primary_type, importance
+PLACES = [
+    ("pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "administrative_area_level_1", 7.1),
+    ("city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "locality", 5.5),
+    ("city-132128", "city", "日野市", "東京都", "ヒノシ", 139.39, 35.67, "locality", 5.3),
+    ("city-253839", "city", "日野町", "滋賀県蒲生郡", "ヒノチョウ", 136.25, 35.01, "locality", 4.3),
+    ("town-131041-0023", "town", "西新宿", "東京都新宿区", "ニシシンジュク", 139.69, 35.69, "sublocality", 4.3),
+    ("town-131041-0024", "town", "新宿", "東京都新宿区", "シンジュク", 139.71, 35.69, "sublocality", 4.2),
+    ("town-122017-0100", "town", "大字三沢", "千葉県", "ミサワ", 140.1, 35.6, "sublocality", 2.0),
+    ("station-003766", "station", "新宿駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 6.5),
+    ("station-003790", "station", "新宿三丁目駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 5.3),
+    ("station-005000", "station", "つつじヶ丘駅", "東京都調布市", None, 139.57, 35.65, "train_station", 4.5),
+    ("poi-1", "poi", "スターバックス 新宿南口店", "東京都渋谷区", None, 139.70, 35.69, "cafe", 0.9),
+    ("poi-2", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
+    ("poi-3", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
+]
+
+READINGS = {
+    "新宿": "シンジュク",
+    "新宿三丁目": "シンジュクサンチョウメ",
+    "つつじヶ丘": "ツツジガオカ",
+    "スターバックス 新宿南口店": "スターバックスシンジュクミナミグチテン",
+    "スターバックス 京都駅店": "スターバックスキョウトエキテン",
+}
+
+
+def main():
+    FIXTURE.mkdir(exist_ok=True)
+    columns = ["place_id", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
+    places = [dict(zip(columns, p)) for p in PLACES]
+    keys = [
+        {"key": key, "whole": whole, **p}
+        for p in places
+        for key, whole in place_key.keys_of(p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""))
+    ]
+    con = duckdb.connect()
+    con.execute("SET threads = 1")
+    con.execute("CREATE TABLE place_key AS SELECT * FROM read_json_auto(?)", [_json(keys)])
+    # place_top は 4,096 行を超える接頭辞に作る。テストでは「シ」だけに作る (本番の place_top.sql と同じ並び)
+    con.execute("""
+        CREATE TABLE place_top AS
+        SELECT 'シ' AS prefix, * EXCLUDE (key, whole, score), score FROM (
+            SELECT *, importance + CASE WHEN key = 'シ' AND whole THEN 1 ELSE 0 END AS score
+            FROM place_key WHERE starts_with(key, 'シ')
+            QUALIFY row_number() OVER (PARTITION BY place_id ORDER BY score DESC) = 1
+        ) ORDER BY score DESC
+    """)
+    # place は詳細を引く表。本番と同じく place_id の順
+    con.execute("CREATE TABLE place_base AS SELECT * FROM read_json_auto(?)", [_json(places)])
+    con.execute("""
+        CREATE TABLE place AS
+        SELECT place_id, kind, name, address, reading,
+            CASE WHEN kind = 'city' THEN substr(place_id, 6) END AS lg_code,
+            lng, lat, primary_type,
+            CASE WHEN place_id = 'station-003766' THEN 'JR山手線・小田急小田原線' END AS lines,
+            importance, 'https://example.invalid/' || place_id AS source_url
+        FROM place_base
+    """)
+    # place_near は本番の place_near.sql と同じ式で cell を作る
+    sql = (ROOT / "models/main/mart/place_near.sql").read_text().replace("{{ ref('place') }}", "place")
+    con.execute(f"CREATE TABLE place_near AS {sql}")
+    for table, order in (
+        ("place_key", "key, importance DESC, place_id"),
+        ("place_top", "prefix, score DESC"),
+        ("place", "place_id"),
+        ("place_near", "cell, place_id"),
+    ):
+        con.execute(
+            f"COPY (SELECT * FROM {table} ORDER BY {order}) TO '{FIXTURE / table}.parquet' "
+            "(FORMAT parquet, ROW_GROUP_SIZE 4096, COMPRESSION zstd)"
+        )
+
+
+def _json(rows) -> str:
+    path = FIXTURE / "rows.json"
+    path.write_text(json.dumps(rows, ensure_ascii=False))
+    return str(path)
+
+
+if __name__ == "__main__":
+    main()
+    (FIXTURE / "rows.json").unlink()

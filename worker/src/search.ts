@@ -1,0 +1,192 @@
+// 場所の候補を引く。入力を正規化し (fold.ts)、検索キーの表 (place_key) を前方一致で読んで並べる。
+// 前方一致が多すぎる短い入力は、前もって並べた上位の候補 (place_top) を読む。並べ方は DESIGN.md
+import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl-js";
+
+import { fold } from "./fold";
+
+/** 候補 1 件。place_key・place_top の行のうち、答えに使う列 */
+export type Place = {
+  place_id: string;
+  kind: "prefecture" | "city" | "former_city" | "town" | "station" | "poi";
+  name: string;
+  address: string | null;
+  lng: number;
+  lat: number;
+  primary_type: string;
+  importance: number;
+};
+
+type KeyRow = Place & { key: string; whole: boolean };
+
+/** 索引のファイル。表ごとに FDL のバージョンのデータファイルを開いたもの */
+export type Index = { key: ParquetFile[]; top: ParquetFile[] };
+
+export type Query = {
+  input: string;
+  /** 近い場所を先に並べる中心 (地図の中心など) */
+  near?: { lng: number; lat: number };
+  /** primary_type がこのどれかの候補だけを返す */
+  types?: readonly string[];
+  limit: number;
+};
+
+export const PLACE_COLUMNS = [
+  "place_id",
+  "kind",
+  "name",
+  "address",
+  "lng",
+  "lat",
+  "primary_type",
+  "importance",
+];
+
+/**
+ * place_key を範囲で読む行数の上限。超える入力は place_top を読む。place_top に入る接頭辞は前方一致が
+ * 4,096 行 (place_key の行グループ 1 つ) を超えるものなので、行グループ 3 つ分までは place_key を読む
+ */
+const MAX_RANGE_ROWS = 3 * 4096;
+
+/**
+ * 検索キーの長さの上限 (文字数)。models/main/mart/place_key.py の KEY_LENGTH と同じ。キーはこの長さで切ってあるので、
+ * 入力の 1 語目も同じ長さで切って引く
+ */
+const KEY_LENGTH = 60;
+
+/** 2 点の距離 (km)。並べる重みにだけ使うので、近似 (正距円筒) でよい */
+export const distanceKm = (
+  a: { lng: number; lat: number },
+  b: { lng: number; lat: number },
+): number => {
+  const x = (a.lng - b.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  return Math.hypot(x, a.lat - b.lat) * 111.32;
+};
+
+/**
+ * 並べる点。importance (人口・乗降客数の常用対数など) に、名前が入力と完全に一致すれば 1 を足す。
+ * 中心があれば、距離 1 km・10 km・100 km ごとに 0.5 ずつ引く
+ */
+export const score = (importance: number, exact: boolean, km?: number): number =>
+  importance + (exact ? 1 : 0) - (km === undefined ? 0 : 0.5 * Math.log10(1 + km));
+
+/** 入力を語に分けて正規化する。1 語目は検索キーの前方一致、2 語目以降は名前と所在地に含まれるかで絞る */
+export const terms = (input: string): string[] =>
+  input
+    .split(/[\s　]+/)
+    .map(fold)
+    .filter((t) => t !== "");
+
+const rangeRows = (files: ParquetFile[], condition: Condition): number =>
+  files.reduce(
+    (n, f) =>
+      n + rowRangesFor(f.metadata, "key", condition).reduce((m, r) => m + r.rowEnd - r.rowStart, 0),
+    0,
+  );
+
+const readAll = async <T>(
+  files: ParquetFile[],
+  column: string,
+  condition: Condition,
+  columns: string[],
+): Promise<T[]> =>
+  (await Promise.all(files.map((f) => readWhere<T>(f, column, condition, columns)))).flat();
+
+type Scored = { place: Place; score: number };
+
+/** 同じ場所が複数のキーで当たったら、点の高いほうを残す */
+const best = (rows: Scored[]): Scored[] =>
+  [
+    ...rows
+      .reduce((m, r) => {
+        const seen = m.get(r.place.place_id);
+        if (!seen || seen.score < r.score) m.set(r.place.place_id, r);
+        return m;
+      }, new Map<string, Scored>())
+      .values(),
+  ].toSorted((a, b) => b.score - a.score || a.place.place_id.localeCompare(b.place.place_id));
+
+/** 別の出典が同じ場所を重ねて持つときの、同じ場所とみなす距離 (km) */
+const SAME_PLACE_KM = 0.3;
+
+/**
+ * 並べた順に、名前が同じで近い場所を 1 件にする (公的な一覧と Overture の両方にある役所など)。
+ * 先にある (点の高い・近い) ほうを残す
+ */
+export const distinctPlaces = <T extends Place>(places: T[]): T[] =>
+  places.reduce<T[]>(
+    (kept, p) =>
+      kept.some((k) => fold(k.name) === fold(p.name) && distanceKm(k, p) < SAME_PLACE_KM)
+        ? kept
+        : [...kept, p],
+    [],
+  );
+
+/** 点の高い順に limit 件。重なりを除く前に多めに取っておく */
+const answer = (rows: Scored[], limit: number): Place[] =>
+  distinctPlaces(
+    best(rows)
+      .slice(0, limit * 4)
+      .map((r) => r.place),
+  ).slice(0, limit);
+
+/** 2 語目以降がすべて名前か所在地に含まれる */
+const matchesRest = (place: Place, rest: string[]): boolean => {
+  const text = fold(place.name + (place.address ?? ""));
+  return rest.every((t) => text.includes(t));
+};
+
+const keep = (q: Query, rest: string[]) => (place: Place) =>
+  (q.types === undefined || q.types.includes(place.primary_type)) && matchesRest(place, rest);
+
+/** 行から答えに使う列だけを取る */
+const placeOf = (r: Place): Place => ({
+  place_id: r.place_id,
+  kind: r.kind,
+  name: r.name,
+  address: r.address,
+  lng: r.lng,
+  lat: r.lat,
+  primary_type: r.primary_type,
+  importance: r.importance,
+});
+
+/** 候補を点の高い順に返す */
+export const autocomplete = async (index: Index, q: Query): Promise<Place[]> => {
+  const [first, ...rest] = terms(q.input);
+  if (first === undefined) return [];
+  const head = Array.from(first).slice(0, KEY_LENGTH).join("");
+  const condition = { prefix: head };
+  const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
+  const filter = keep(q, rest);
+
+  if (rangeRows(index.key, condition) > MAX_RANGE_ROWS) {
+    const top = await readAll<Place & { score: number }>(index.top, "prefix", head, [
+      ...PLACE_COLUMNS,
+      "score",
+    ]);
+    if (top.length > 0) {
+      return answer(
+        top
+          .filter(filter)
+          // place_top の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
+          .map((r) => ({ place: placeOf(r), score: score(r.score, false, km(r)) })),
+        q.limit,
+      );
+    }
+  }
+
+  const rows = await readAll<KeyRow>(index.key, "key", condition, [
+    "key",
+    "whole",
+    ...PLACE_COLUMNS,
+  ]);
+  return answer(
+    rows
+      .filter((r) => filter(r))
+      .map((r) => ({
+        place: placeOf(r),
+        score: score(r.importance, r.whole && r.key === head, km(r)),
+      })),
+    q.limit,
+  );
+};

@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+
+import { autocomplete, score, terms } from "../src/search";
+import { fixture } from "./fixture";
+
+const index = await fixture();
+const names = async (input: string, extra: object = {}) =>
+  (await autocomplete(index, { input, limit: 5, ...extra })).map((p) => p.name);
+
+describe("autocomplete", () => {
+  it("読みの途中から引く", async () => {
+    expect((await names("しんじゅ"))[0]).toBe("新宿駅");
+  });
+
+  it("表記の揺れ (ヶとケ・ひらがな) を同じに扱う", async () => {
+    expect(await names("ツツジケ丘")).toContain("つつじヶ丘駅");
+  });
+
+  it("名前の後の語からも施設を引く", async () => {
+    expect(await names("新宿南口")).toContain("スターバックス 新宿南口店");
+  });
+
+  it("2 語目で名前か所在地に絞る", async () => {
+    expect(await names("日野 滋賀")).toEqual(["日野町"]);
+  });
+
+  it("種類で絞る", async () => {
+    expect(await names("新宿", { types: ["sublocality"] })).toEqual(["新宿"]);
+  });
+
+  it("中心があれば近い候補を先にする", async () => {
+    expect((await names("スターバックス"))[0]).toBe("スターバックス 新宿南口店");
+    expect((await names("スターバックス", { near: { lng: 135.76, lat: 34.99 } }))[0]).toBe(
+      "スターバックス 京都駅店",
+    );
+  });
+
+  it("1 文字の読みから引く", async () => {
+    expect((await names("し"))[0]).toBe("新宿駅");
+  });
+
+  it("空の入力は何も返さない", async () => {
+    expect(await names("　")).toEqual([]);
+  });
+});
+
+describe("score", () => {
+  it("名前と一致すれば 1 足し、距離 10 倍ごとに 0.5 引く", () => {
+    expect(score(5, true)).toBe(6);
+    expect(score(5, false, 9)).toBeCloseTo(4.5);
+  });
+});
+
+describe("terms", () => {
+  it("空白で語に分けて正規化する", () => {
+    expect(terms(" しんじゅく　ミナミ ")).toEqual(["シンシユク", "ミナミ"]);
+  });
+});

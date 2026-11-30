@@ -1,0 +1,41 @@
+name: "places_search"
+version: "1.0.0"
+
+profile: "places_search"
+
+model-paths: ["models"]
+macro-paths: ["shared/macros"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  places_search:
+    +database: places_search
+    main:
+      # 他のデータセットの表を読む stg。ビューにすると利用者の手元に無いカタログを指し、
+      # テーブルにすると同じ行を 2 重に持つので、ephemeral にする
+      stg:
+        +materialized: ephemeral
+      # 表は毎回まるごと作り直す。Worker は Parquet だけを読むので、削除ファイルを作らない
+      mart:
+        +materialized: table
+        # Worker は key・place_id の順に並べた表を、行グループの最小・最大で絞って Range で読む。
+        # 行グループを小さくして、1 回の検索で読む量を数百 KB に抑える。設定はスキーマに付く
+        # (dbt は __dbt_tmp に書いてから改名するので、テーブルに付けても効かない)
+        # Python のモデル (place_key) はトランザクションの外で表を書くので、フックもトランザクションの外で流す
+        +pre-hook:
+          - sql: "CALL places_search.set_option('parquet_row_group_size', 4096, schema => 'main')"
+            transaction: false
+          - sql: "CALL places_search.set_option('parquet_compression', 'zstd', schema => 'main')"
+            transaction: false
+        # 検索キーの表は key の順のまま書く。並列に書くと並びが行グループの中で崩れ、1 つの接頭辞の行が
+        # 多くの行グループに散る (Worker は行グループの最小・最大で絞って読む)
+        place_key:
+          +pre-hook:
+            - sql: "SET threads = 1"
+              transaction: false
+          +post-hook:
+            - sql: "RESET threads"
+              transaction: false
