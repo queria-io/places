@@ -19,16 +19,17 @@ describe("GET /v1/autocomplete", () => {
     const res = await get("/v1/autocomplete?q=しんじゅく&limit=2");
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      suggestions: { place_id: string; location: object }[];
+      places: { place_id: string; lat: number; lng: number }[];
       source: { dataset: string; attribution: string[] };
     };
-    expect(body.suggestions[0]).toEqual({
+    expect(body.places[0]).toEqual({
       place_id: "station-003766",
       name: "新宿駅",
       address: "東京都新宿区",
       kind: "station",
       type: "train_station",
-      location: { lat: 35.69, lng: 139.7 },
+      lat: 35.69,
+      lng: 139.7,
     });
     expect(body.source.dataset).toBe("queria/places_search");
     expect(body.source.attribution.some((a) => a.includes("鉄道データ"))).toBe(true);
@@ -36,8 +37,8 @@ describe("GET /v1/autocomplete", () => {
 
   it("type を繰り返して絞る", async () => {
     const res = await get("/v1/autocomplete?q=新宿&type=sublocality&type=locality");
-    const body = (await res.json()) as { suggestions: { type: string }[] };
-    expect(body.suggestions.map((s) => s.type)).toEqual(["locality", "sublocality"]);
+    const body = (await res.json()) as { places: { type: string }[] };
+    expect(body.places.map((s) => s.type)).toEqual(["locality", "sublocality"]);
   });
 
   it("誤りは共通の形で返す", async () => {

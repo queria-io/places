@@ -139,7 +139,8 @@ station AS (
         CASE WHEN g.name LIKE '%駅' THEN g.name ELSE g.name || '駅' END AS name,
         m.prefecture_name || coalesce(m.county_name, '') || m.city_name || coalesce(m.ward_name, '') AS address,
         NULL AS reading,
-        m.lg_code,
+        -- 国土数値情報の行政区域は 5 桁。検査数字を付けて 6 桁にする
+        {{ local_government_code('m.lg_code') }} AS lg_code,
         g.lng,
         g.lat,
         'train_station' AS primary_type,
@@ -229,7 +230,8 @@ facility AS (
         any_value(name) AS name,
         any_value(address) AS address,
         NULL AS reading,
-        nullif(any_value(lg_code), '00000') AS lg_code,
+        -- place_id は 5 桁のコードで作る (変えない)。列は検査数字を付けた 6 桁
+        {{ local_government_code("nullif(any_value(lg_code), '00000')") }} AS lg_code,
         avg(ST_X(geometry)) AS lng,
         avg(ST_Y(geometry)) AS lat,
         any_value(primary_type) AS primary_type,

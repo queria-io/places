@@ -32,7 +32,7 @@ const ATTRIBUTION_BY_PREFIX: Record<string, readonly string[]> = {
   welfare: ["「国土数値情報（福祉施設データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   lake: ["「国土数値情報（湖沼データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   evacuation: ["「指定緊急避難場所データ」（国土地理院）を加工して作成", MUNICIPALITY],
-  poi: ["© OpenStreetMap contributors, Overture Maps Foundation", ABR],
+  poi: ["Overture Maps Foundation, overturemaps.org", ABR],
   /** ジオコーダーから足した住所の候補 (ID を持たない番地・丁目) */
   address: [ABR],
 };
@@ -61,14 +61,15 @@ export const sourceOf = (version: string, placeIds: readonly (string | null)[]) 
   attribution: attributionOf(placeIds),
 });
 
-/** 候補 1 件。地図を動かせるように座標も返す */
+/** 候補 1 件。地図を動かせるように座標も返す (lat・lng はジオコーダーと同じく平らに置く) */
 export const suggestion = (p: Place | AddressPlace) => ({
   place_id: p.place_id,
   name: p.name,
   address: p.address,
   kind: p.kind,
   type: p.primary_type,
-  location: { lat: p.lat, lng: p.lng },
+  lat: p.lat,
+  lng: p.lng,
 });
 
 /** place の行。詳細に使う列 */
@@ -93,7 +94,6 @@ export type ErrorCode =
   | "not_found"
   | "method_not_allowed"
   | "rate_limited"
-  | "unavailable"
   | "internal";
 
 export const errorBody = (code: ErrorCode, message: string) => ({ error: { code, message } });

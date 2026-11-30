@@ -37,7 +37,7 @@ describe("datasetStore", () => {
 });
 
 describe("行グループを読めないとき", () => {
-  it("502 unavailable を返す", async () => {
+  it("502 internal を返す", async () => {
     // フッターまでは読め、そのあとの行グループの読みだけ失敗する (上限の超過やトークンの失効)
     const files = fixtureStore();
     let broken = false;
@@ -54,6 +54,6 @@ describe("行グループを読めないとき", () => {
     const app = makeApp(async () => ({ version: "places_search-20261130-test", tables }));
     const res = await app.request("/v1/autocomplete?q=しんじゅく", {}, { DATASET: "" });
     expect(res.status).toBe(502);
-    expect(await res.json()).toMatchObject({ error: { code: "unavailable" } });
+    expect(await res.json()).toMatchObject({ error: { code: "internal" } });
   });
 });
