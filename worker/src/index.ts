@@ -5,6 +5,7 @@ import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl
 import type { Context } from "hono";
 import { cors } from "hono/cors";
 
+import { addresses, withAddresses } from "./address";
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
@@ -17,6 +18,8 @@ export type Env = {
   DATA_SOURCE: string;
   /** IP ごとの回数の上限。テストでは無い */
   LIMITER?: RateLimit;
+  /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
+  GEOCODER?: Fetcher;
 };
 
 const API_VERSION = "0.1.0";
@@ -25,9 +28,10 @@ const MAX_LIMIT = 20;
 const BATCH_MAX = 100;
 const RATE_LIMIT = "1 つの IP アドレスから 1 分に 600 回まで";
 
-const STATUS: Record<ErrorCode, 400 | 404 | 429 | 502 | 500> = {
+const STATUS: Record<ErrorCode, 400 | 404 | 405 | 429 | 502 | 500> = {
   invalid_request: 400,
   not_found: 404,
+  method_not_allowed: 405,
   rate_limited: 429,
   unavailable: 502,
   internal: 500,
@@ -35,6 +39,9 @@ const STATUS: Record<ErrorCode, 400 | 404 | 429 | 502 | 500> = {
 
 const fail = (c: Context, code: ErrorCode, message: string) =>
   c.json(errorBody(code, message), STATUS[code], { "Cache-Control": "no-store" });
+
+/** 索引を読めなかった (502 unavailable で返す) */
+class Unavailable extends Error {}
 
 /** 索引を読む。テストでは手元の Parquet を渡す */
 export type Load = (env: Env) => Promise<{ version: string; tables: Tables }>;
@@ -50,7 +57,14 @@ const fromR2: Load = (env) =>
     ),
   );
 
-export const makeApp = (tables: Load) => {
+export const makeApp = (load: Load) => {
+  const tables: Load = async (env) => {
+    try {
+      return await load(env);
+    } catch (e) {
+      throw new Unavailable("索引を読めません", { cause: e });
+    }
+  };
   const app = new OpenAPIHono<{ Bindings: Env }>({
     defaultHook: (result, c) => {
       if (result.success) return undefined;
@@ -61,6 +75,7 @@ export const makeApp = (tables: Load) => {
 
   app.onError((err, c) => {
     console.error(err);
+    if (err instanceof Unavailable) return fail(c, "unavailable", "索引を読めません");
     return fail(c, "internal", "サーバーで問題が起きました");
   });
 
@@ -91,13 +106,18 @@ export const makeApp = (tables: Load) => {
 
   const Location = z.object({ lat: z.number(), lng: z.number() });
 
-  const Kind = z.enum(["prefecture", "city", "former_city", "town", "station", "poi"]);
+  const Kind = z
+    .enum(["prefecture", "city", "former_city", "town", "station", "poi", "address"])
+    .openapi({
+      description: "address はジオコーダーから足した住所の候補",
+    });
 
   const Suggestion = z
     .object({
-      place_id: z
-        .string()
-        .openapi({ description: "場所の ID。/v1/places/{place_id} で詳細を引ける" }),
+      place_id: z.string().nullable().openapi({
+        description:
+          "場所の ID。/v1/places/{place_id} で詳細を引ける。住所の候補のうち番地と丁目は ID を持たず null (住所の文字列と座標を保存する)",
+      }),
       name: z.string(),
       address: z.string().nullable().openapi({ description: "所在地 (都道府県から市区町村まで)" }),
       kind: Kind,
@@ -170,7 +190,7 @@ export const makeApp = (tables: Load) => {
     path: "/v1/autocomplete",
     summary: "入力の途中から場所の候補を返す",
     description:
-      "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った 2 語目からは、名前か所在地に含まれる候補に絞る。lat と lng を渡すと、近い候補を先に並べる",
+      "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った複数の語は、1 つの語で引き、ほかの語が名前か所在地に含まれる候補に絞る。lat と lng を渡すと、近い候補を先に並べる。住所の途中 (「千代田区紀尾井町1」) は Queria Geocoder の /v1/autocomplete で引き、場所の候補の後ろに kind が address の候補として足す (同じ都道府県・市区町村・町字は 1 件にする)",
     request: {
       query: z.object({
         q: z
@@ -209,12 +229,17 @@ export const makeApp = (tables: Load) => {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
     const { version, tables: t } = await tables(c.env);
-    const places = await autocomplete(t, {
-      input: q,
-      near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
-      types: type,
-      limit: limit ?? 10,
-    });
+    const n = limit ?? 10;
+    const [found, addressed] = await Promise.all([
+      autocomplete(t, {
+        input: q,
+        near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+        types: type,
+        limit: n,
+      }),
+      addresses(c.env.GEOCODER, q, n, type),
+    ]);
+    const places = withAddresses(found, addressed, n);
     return c.json(
       {
         suggestions: places.map(suggestion),
@@ -233,7 +258,7 @@ export const makeApp = (tables: Load) => {
     path: "/v1/search",
     summary: "文字で場所を検索し、近い順に寄せて返す",
     description:
-      "/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、件数を多く返す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)",
+      "/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)",
     request: {
       query: z.object({
         q: z
@@ -276,7 +301,8 @@ export const makeApp = (tables: Load) => {
     const mode = searchMode(near !== undefined);
     // 「公園」のようによくある語は、中心があれば周りの場所から名前に含むものを近い順に返す
     // (前もって並べた上位の候補は中心を見ていないため)
-    const places =
+    // 周りの場所は読みを持たないので、ひらがなの入力などで 1 件も当たらなければ索引から引き直す
+    const around =
       near && tooBroad(t, q, mode)
         ? await nearby(t.near, {
             center: near,
@@ -285,7 +311,14 @@ export const makeApp = (tables: Load) => {
             match: (p) => containsAll(p, q),
             limit: limit ?? 10,
           })
-        : await autocomplete(t, { input: q, near, types: type, limit: limit ?? 10 }, mode);
+        : [];
+    const [found, addressed] = await Promise.all([
+      around.length > 0
+        ? around
+        : autocomplete(t, { input: q, near, types: type, limit: limit ?? 10 }, mode),
+      addresses(c.env.GEOCODER, q, limit ?? 10, type),
+    ]);
+    const places = withAddresses(found, addressed, limit ?? 10);
     return c.json(
       {
         places: places.map(suggestion),
@@ -486,7 +519,7 @@ export const makeApp = (tables: Load) => {
           `- \`POST /v1/places/batch\`: ID から詳細を ${BATCH_MAX} 件までまとめて返す`,
         ].join("\n"),
         `${RATE_LIMIT}。結果を公開するときは \`source.attribution\` の出典も表示する。`,
-        "場所の ID は、元のデータのコード (駅・町字・学校・避難場所・Overture の ID) か、市区町村コードと名前から作る。データを更新しても同じ場所は同じ ID のままで、名前か市区町村が変わったときだけ変わる。",
+        "場所の ID は、元のデータのコード (駅・町字・学校・避難場所・Overture の ID) か、市区町村コードと名前 (医療機関・公共施設・福祉施設は一覧の住所も) から作る。データを更新しても同じ場所は同じ ID のままで、名前か市区町村 (と住所) が変わったときだけ変わる。",
         "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。",
       ].join("\n\n"),
     },
@@ -508,6 +541,20 @@ export const makeApp = (tables: Load) => {
 
   app.get("/", (c) => c.redirect("/docs", 302));
   app.get("/docs", (c) => c.html(DOCS_HTML, 200, { "Cache-Control": "public, max-age=3600" }));
+
+  // 決まったパスに別のメソッドで来たら 405 (仕様書のメソッドを Allow に入れる)
+  for (const [path, allow] of [
+    ["/v1/autocomplete", "GET"],
+    ["/v1/search", "GET"],
+    ["/v1/nearby", "GET"],
+    ["/v1/places/batch", "POST"],
+    ["/v1/places/:place_id", "GET"],
+  ] as const) {
+    app.all(path, (c) => {
+      c.header("Allow", allow);
+      return fail(c, "method_not_allowed", `${allow} で呼んでください`);
+    });
+  }
 
   app.notFound((c) => fail(c, "not_found", "見つかりません"));
   return app;

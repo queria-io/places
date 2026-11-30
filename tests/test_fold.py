@@ -51,3 +51,16 @@ def test_keys_of_later_words_by_sudachi():
     keys = dict(module.keys_of("poi", "東京大学医学部附属病院", None, read, module._splitter()))
     assert keys["病院"] is False
     assert keys["附属病院"] is False
+
+
+def test_same_places():
+    from places_search.same import same_places
+
+    places = [
+        ("poi-1", "新宿区役所", 139.7037, 35.6939, 0.9),
+        ("public-1", "新宿区役所", 139.7036, 35.6938, 1.5),
+        ("public-2", "新宿区役所", 139.7300, 35.6938, 1.5),
+        ("poi-2", "ｾﾌﾞﾝｲﾚﾌﾞﾝ", 139.70, 35.69, 0.5),
+    ]
+    # 300m 以内の同じ名前は、importance の高い方を残す。2.4km 離れた同じ名前は別の場所
+    assert same_places(places) == [("poi-1", "public-1")]

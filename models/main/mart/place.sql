@@ -32,7 +32,14 @@ pref AS (
     WHERE p.geometry IS NOT NULL
 ),
 
--- 政令市は市の行と区の行の両方を候補にする。市の行の人口は区の合計
+-- 政令市は市の行と区の行の両方を候補にする。市の行の人口は、同じ都道府県・同じ市の名前の区の行の合計
+-- (区のコードは市のコードと頭 4 桁が同じとは限らない。横浜市 14100 の区は 14101〜14118)
+wards AS (
+    SELECT pref_name, city_name, lg_code_5
+    FROM {{ ref('stg_address_br_city') }}
+    WHERE ward_name IS NOT NULL
+),
+
 city AS (
     SELECT
         'city-' || c.lg_code AS place_id,
@@ -48,7 +55,8 @@ city AS (
         log10(1 + coalesce(
             (SELECT population FROM city_population p WHERE p.code5 = c.lg_code_5),
             (SELECT sum(w.population) FROM city_population w
-             WHERE left(w.code5, 4) = left(c.lg_code_5, 4) AND c.ward_name IS NULL),
+             INNER JOIN wards AS d ON d.lg_code_5 = w.code5
+             WHERE d.pref_name = c.pref_name AND d.city_name = c.city_name AND c.ward_name IS NULL),
             0
         )) AS importance,
         'https://dataset.address-br.digital.go.jp/' AS source_url
@@ -166,38 +174,39 @@ former_city AS (
 ),
 
 -- 公的な一覧の施設。所在地は点の入る市区町村にする (一覧ごとに住所の書き方が違うため)。
--- ID は一覧のコードがあればそれ、無ければ市区町村コードと名前から作る。座標は年ごとに動くので ID に入れない。
--- 同じ市区町村の同じ名前 (上りと下りのバス停など) は 1 件にまとめ、座標はその平均にする
+-- ID は一覧のコードがあればそれ、無ければ市区町村コードと、名前と一覧の住所 (医療機関・公共施設・福祉施設) から作る。
+-- 座標は年ごとに動くので ID に入れない。同じ市区町村の同じ名前で、一覧の住所の無いもの (上りと下りのバス停、
+-- 1 つの湖の複数の面) は 1 件にまとめ、座標はその平均にする
 listed AS (
-    SELECT 'bus' AS source, NULL AS code, stop_name AS name, 'bus_stop' AS primary_type, 1.0 AS importance,
-        geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-v3_0.html' AS source_url
+    SELECT 'bus' AS source, NULL AS code, stop_name AS name, NULL AS listed_address, 'bus_stop' AS primary_type,
+        1.0 AS importance, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-v3_0.html' AS source_url
     FROM {{ ref('stg_nlftp_bus_stop') }}
     UNION ALL
-    SELECT 'school', school_code, school_name,
+    SELECT 'school', school_code, school_name, NULL,
         CASE WHEN school_class LIKE '%大学%' THEN 'university' ELSE 'school' END, 1.5, geometry,
         'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P29-2021.html'
     FROM {{ ref('stg_nlftp_school') }}
     UNION ALL
-    SELECT 'medical', NULL, institution_name,
+    SELECT 'medical', NULL, institution_name, address,
         CASE medical_class WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
         1.5, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P04-v3_0.html'
     FROM {{ ref('stg_nlftp_medical_institution') }}
     UNION ALL
-    SELECT 'public', NULL, facility_name,
+    SELECT 'public', NULL, facility_name, address,
         CASE WHEN facility_class LIKE '%公民館%' OR facility_class LIKE '%集会%' THEN 'community_center'
             ELSE 'city_hall' END,
         1.5, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-2022.html'
     FROM {{ ref('stg_nlftp_public_facility') }}
     UNION ALL
-    SELECT 'welfare', NULL, institution_name, 'welfare_facility', 1.5, geometry,
+    SELECT 'welfare', NULL, institution_name, address, 'welfare_facility', 1.5, geometry,
         'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P14-v2_1.html'
     FROM {{ ref('stg_nlftp_welfare') }}
     UNION ALL
-    SELECT 'evacuation', site_id, site_name, 'evacuation_site', 1.5, geometry,
+    SELECT 'evacuation', site_id, site_name, NULL, 'evacuation_site', 1.5, geometry,
         'https://www.gsi.go.jp/bousaichiri/hinanbasho.html'
     FROM {{ ref('stg_gsi_emergency_evacuation_site') }}
     UNION ALL
-    SELECT 'lake', NULL, lake_name, 'natural_feature', 3.0, ST_PointOnSurface(geometry),
+    SELECT 'lake', NULL, lake_name, NULL, 'natural_feature', 3.0, ST_PointOnSurface(geometry),
         'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-2005.html'
     FROM {{ ref('stg_nlftp_lake') }}
 ),
@@ -210,12 +219,12 @@ located AS (
     FROM listed AS l
     LEFT JOIN {{ ref('stg_nlftp_municipality') }} AS m ON ST_Contains(m.geometry, l.geometry)
     WHERE l.name IS NOT NULL AND l.name <> '' AND l.geometry IS NOT NULL
-    QUALIFY row_number() OVER (PARTITION BY l.source, l.code, l.name, l.geometry ORDER BY m.lg_code) = 1
+    QUALIFY row_number() OVER (PARTITION BY l.source, l.code, l.name, l.listed_address, l.geometry ORDER BY m.lg_code) = 1
 ),
 
 facility AS (
     SELECT
-        source || '-' || coalesce(code, lg_code || '-' || left(md5(name), 12)) AS place_id,
+        source || '-' || coalesce(code, lg_code || '-' || left(md5(name || coalesce('|' || listed_address, '')), 12)) AS place_id,
         'poi' AS kind,
         any_value(name) AS name,
         any_value(address) AS address,

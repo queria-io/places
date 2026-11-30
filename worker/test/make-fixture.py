@@ -18,6 +18,11 @@ spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/main/m
 place_key = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(place_key)
 
+import sys  # noqa: E402
+
+sys.path.insert(0, str(ROOT))
+from places_search.same import same_places  # noqa: E402
+
 # place_id, kind, name, address, reading, lng, lat, primary_type, importance
 PLACES = [
     ("pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "administrative_area_level_1", 7.1),
@@ -33,6 +38,9 @@ PLACES = [
     ("poi-1", "poi", "スターバックス 新宿南口店", "東京都渋谷区", None, 139.70, 35.69, "cafe", 0.9),
     ("poi-2", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
     ("poi-3", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
+    # 公的な一覧と Overture の両方にある役所。Overture の方は place_same で索引から外れる
+    ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "city_hall", 1.5),
+    ("poi-4", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "city_hall", 0.9),
 ]
 
 READINGS = {
@@ -48,9 +56,12 @@ def main():
     FIXTURE.mkdir(exist_ok=True)
     columns = ["place_id", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
     places = [dict(zip(columns, p)) for p in PLACES]
+    same = same_places((p["place_id"], p["name"], p["lng"], p["lat"], p["importance"]) for p in places)
+    left_out = {place_id for place_id, _ in same}
     keys = [
         {"key": key, "whole": whole, **p}
         for p in places
+        if p["place_id"] not in left_out
         for key, whole in place_key.keys_of(p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""))
     ]
     con = duckdb.connect()
@@ -76,8 +87,14 @@ def main():
             importance, 'https://example.invalid/' || place_id AS source_url
         FROM place_base
     """)
+    con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")
     # place_near は本番の place_near.sql と同じ式で cell を作る
-    sql = (ROOT / "models/main/mart/place_near.sql").read_text().replace("{{ ref('place') }}", "place")
+    sql = (
+        (ROOT / "models/main/mart/place_near.sql")
+        .read_text()
+        .replace("{{ ref('place') }}", "place")
+        .replace("{{ ref('place_same') }}", "place_same")
+    )
     con.execute(f"CREATE TABLE place_near AS {sql}")
     for table, order in (
         ("place_key", "key, importance DESC, place_id"),

@@ -39,6 +39,14 @@ describe("autocomplete", () => {
     expect((await names("し"))[0]).toBe("新宿駅");
   });
 
+  it("前方一致の少ない語でキーを引き、ほかの語で絞る", async () => {
+    expect(await names("南口 スターバックス")).toEqual(["スターバックス 新宿南口店"]);
+  });
+
+  it("別の出典が重ねて持つ場所は 1 件だけ返す (place_same)", async () => {
+    expect(await names("新宿区役所")).toEqual(["新宿区役所"]);
+  });
+
   it("空の入力は何も返さない", async () => {
     expect(await names("　")).toEqual([]);
   });
@@ -48,7 +56,7 @@ describe("score", () => {
   it("名前と一致すれば 1 足し、距離 10 倍ごとに 0.5 引く", () => {
     expect(score(5, true)).toBe(6);
     expect(score(5, false, 9)).toBeCloseTo(4.5);
-    // search は距離 10 倍ごとに 1 点
+    // 距離の重みを変えると、距離 10 倍ごとにその点を引く
     expect(score(5, false, 9, 1)).toBeCloseTo(4);
   });
 });

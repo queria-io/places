@@ -1,53 +1,68 @@
 // 応答の形。Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}}) にそろえる
+import type { AddressPlace } from "./address";
 import type { Place } from "./search";
 
-/** 出典の表示。ID の頭 (種類) ごとに元のデータセットが決まる */
-const ATTRIBUTION_BY_PREFIX: Record<string, string> = {
-  pref: "「アドレス・ベース・レジストリ」（デジタル庁）を加工して作成",
-  city: "「アドレス・ベース・レジストリ」（デジタル庁）を加工して作成",
-  town: "「アドレス・ベース・レジストリ」（デジタル庁）を加工して作成",
-  former:
-    "「歴史的行政区域データセットβ版」（ROIS-DS人文学オープンデータ共同利用センター）を加工して作成",
-  station: "「国土数値情報（鉄道データ・駅別乗降客数データ）」（国土交通省）を加工して作成",
-  bus: "「国土数値情報（バス停留所データ）」（国土交通省）を加工して作成",
-  school: "「国土数値情報（学校データ）」（国土交通省）を加工して作成",
-  medical: "「国土数値情報（医療機関データ）」（国土交通省）を加工して作成",
-  public: "「国土数値情報（市区町村役場等及び公的集会施設データ）」（国土交通省）を加工して作成",
-  welfare: "「国土数値情報（福祉施設データ）」（国土交通省）を加工して作成",
-  lake: "「国土数値情報（湖沼データ）」（国土交通省）を加工して作成",
-  evacuation: "「指定緊急避難場所データ」（国土地理院）を加工して作成",
-  poi: "© OpenStreetMap contributors, Overture Maps Foundation",
-};
-
+const ABR = "「アドレス・ベース・レジストリ」（デジタル庁）を加工して作成";
 /** 駅・施設の所在地 (市区町村) は行政区域データから付ける */
 const MUNICIPALITY = "「国土数値情報（行政区域データ）」（国土交通省）を加工して作成";
 
-const prefixOf = (placeId: string): string => placeId.slice(0, placeId.indexOf("-"));
+/**
+ * 出典の表示。ID の頭 (種類) ごとに元のデータセットが決まる。所在地の出典も含める
+ * (旧市町村の「現」の市区町村と Overture の施設の所在地はアドレス・ベース・レジストリから付ける)
+ */
+const ATTRIBUTION_BY_PREFIX: Record<string, readonly string[]> = {
+  pref: [ABR],
+  city: [ABR],
+  town: [ABR],
+  former: [
+    "「歴史的行政区域データセットβ版」（ROIS-DS人文学オープンデータ共同利用センター）を加工して作成",
+    ABR,
+  ],
+  station: [
+    "「国土数値情報（鉄道データ・駅別乗降客数データ）」（国土交通省）を加工して作成",
+    MUNICIPALITY,
+  ],
+  bus: ["「国土数値情報（バス停留所データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  school: ["「国土数値情報（学校データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  medical: ["「国土数値情報（医療機関データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  public: [
+    "「国土数値情報（市区町村役場等及び公的集会施設データ）」（国土交通省）を加工して作成",
+    MUNICIPALITY,
+  ],
+  welfare: ["「国土数値情報（福祉施設データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  lake: ["「国土数値情報（湖沼データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  evacuation: ["「指定緊急避難場所データ」（国土地理院）を加工して作成", MUNICIPALITY],
+  poi: ["© OpenStreetMap contributors, Overture Maps Foundation", ABR],
+  /** ジオコーダーから足した住所の候補 (ID を持たない番地・丁目) */
+  address: [ABR],
+};
+
+const prefixOf = (placeId: string | null): string =>
+  placeId === null ? "address" : placeId.slice(0, placeId.indexOf("-"));
 
 /** 答えに含めた場所の出典。並びは決まった順にする (同じ答えが同じ文字列になるように) */
-export const attributionOf = (placeIds: readonly string[]): string[] => {
+export const attributionOf = (placeIds: readonly (string | null)[]): string[] => {
   const prefixes = new Set(placeIds.map(prefixOf));
-  const located = [...prefixes].some((p) => !["pref", "city", "town", "former", "poi"].includes(p));
   return [
-    ...new Set([
-      ...Object.entries(ATTRIBUTION_BY_PREFIX)
+    ...new Set(
+      Object.entries(ATTRIBUTION_BY_PREFIX)
         .filter(([p]) => prefixes.has(p))
-        .map(([, a]) => a),
-      ...(located ? [MUNICIPALITY] : []),
-    ]),
+        .flatMap(([, a]) => a),
+    ),
   ];
 };
 
-export const DATASET = "places_search";
+/** データセットの名前。Queria の API で共通の「所有者/名前」の形 */
+export const DATASET = "queria/places_search";
 
-export const sourceOf = (version: string, placeIds: readonly string[]) => ({
+export const sourceOf = (version: string, placeIds: readonly (string | null)[]) => ({
   dataset: DATASET,
   version,
   attribution: attributionOf(placeIds),
 });
 
 /** 候補 1 件。地図を動かせるように座標も返す */
-export const suggestion = (p: Place) => ({
+export const suggestion = (p: Place | AddressPlace) => ({
   place_id: p.place_id,
   name: p.name,
   address: p.address,
@@ -76,6 +91,7 @@ export const detail = (p: PlaceRow) => ({
 export type ErrorCode =
   | "invalid_request"
   | "not_found"
+  | "method_not_allowed"
   | "rate_limited"
   | "unavailable"
   | "internal";

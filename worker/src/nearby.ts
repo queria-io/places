@@ -2,7 +2,7 @@
 // models/main/mart/place_near.sql と同じ
 import { type ParquetFile, readWhere } from "@queria-io/fdl-js";
 
-import { distanceKm, distinctPlaces, type Place, PLACE_COLUMNS } from "./search";
+import { distanceKm, type Place, PLACE_COLUMNS } from "./search";
 
 const ZOOM = 14;
 const TILES = 2 ** ZOOM;
@@ -79,11 +79,11 @@ export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near
       files.map((f) => readWhere<Place>(f, "cell", { in: cellsAround(q) }, PLACE_COLUMNS)),
     )
   ).flat();
-  const sorted = rows
+  return rows
     .filter((p) => q.types === undefined || q.types.includes(p.primary_type))
     .filter((p) => q.match === undefined || q.match(p))
     .map((p) => ({ ...p, distance_m: Math.round(distanceKm(q.center, p) * 1000) }))
     .filter((p) => p.distance_m <= q.radius)
-    .toSorted((a, b) => a.distance_m - b.distance_m || a.place_id.localeCompare(b.place_id));
-  return distinctPlaces(sorted.slice(0, q.limit * 4)).slice(0, q.limit);
+    .toSorted((a, b) => a.distance_m - b.distance_m || a.place_id.localeCompare(b.place_id))
+    .slice(0, q.limit);
 };

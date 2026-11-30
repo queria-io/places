@@ -5,7 +5,8 @@ worker/src/fold.ts). Each place gets keys for its name, for the usual short form
 (新宿区 → 新宿, 大字三沢 → 三沢, 新宿駅 → 新宿), and for the readings of those. Readings come from the
 address base registry for prefectures, cities and towns, and from Sudachi for the others
 (stations, former municipalities and facilities). Each place also gets keys from each later word of its name
-(split by Sudachi), so that a word in the middle of a name finds it. Each row also carries what an autocomplete answer shows, so one read answers a query.
+(split by Sudachi), so that a word in the middle of a name finds it. Places that
+another source already holds (place_same) get no keys. Each row also carries what an autocomplete answer shows, so one read answers a query.
 """
 
 import re
@@ -95,6 +96,9 @@ def keys_of(kind: str, name: str, reading: str | None, read, later_words=_later_
 def model(dbt, session):
     dbt.config(materialized="table")
     places = dbt.ref("place").to_arrow_table().select(COLUMNS)
+    # Leave out the places another source already holds (place_same)
+    same = set(dbt.ref("place_same").to_arrow_table()["place_id"].to_pylist())
+    places = places.filter(pa.array([p not in same for p in places["place_id"].to_pylist()]))
     read, later_words = _reader(), _splitter()
     index, keys, wholes = [], [], []
     columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading")))

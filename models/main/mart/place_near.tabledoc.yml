@@ -1,7 +1,7 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
 title: 座標で引く場所
 description: |-
-  座標の周りの場所を引くための索引です。1 行が 1 件の場所で、cell の順に並べています。
+  座標の周りの場所を引くための索引です。1 行が 1 件の場所で、cell の順に並べています。別の出典が同じ場所を持つもの（place_same）は除きます。
 sources: [address-br, nlftp, census, gsi, geoshape, overture]
 columns:
   - name: cell

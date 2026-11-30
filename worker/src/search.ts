@@ -88,7 +88,7 @@ export const searchMode = (near: boolean): Mode => ({
   distanceWeight: 2,
 });
 
-/** 入力を語に分けて正規化する。1 語目は検索キーの前方一致、2 語目以降は名前と所在地に含まれるかで絞る */
+/** 入力を語に分けて正規化する。1 つの語で検索キーを前方一致で引き、ほかの語は名前と所在地に含まれるかで絞る */
 export const terms = (input: string): string[] =>
   input
     .split(/[\s　]+/)
@@ -124,29 +124,11 @@ const best = (rows: Scored[]): Scored[] =>
       .values(),
   ].toSorted((a, b) => b.score - a.score || a.place.place_id.localeCompare(b.place.place_id));
 
-/** 別の出典が同じ場所を重ねて持つときの、同じ場所とみなす距離 (km) */
-const SAME_PLACE_KM = 0.3;
-
-/**
- * 並べた順に、名前が同じで近い場所を 1 件にする (公的な一覧と Overture の両方にある役所など)。
- * 先にある (点の高い・近い) ほうを残す
- */
-export const distinctPlaces = <T extends Place>(places: T[]): T[] =>
-  places.reduce<T[]>(
-    (kept, p) =>
-      kept.some((k) => fold(k.name) === fold(p.name) && distanceKm(k, p) < SAME_PLACE_KM)
-        ? kept
-        : [...kept, p],
-    [],
-  );
-
-/** 点の高い順に limit 件。重なりを除く前に多めに取っておく */
+/** 点の高い順に limit 件。別の出典が重ねて持つ場所は、ビルドで索引から外してある (place_same) */
 const answer = (rows: Scored[], limit: number): Place[] =>
-  distinctPlaces(
-    best(rows)
-      .slice(0, limit * 4)
-      .map((r) => r.place),
-  ).slice(0, limit);
+  best(rows)
+    .slice(0, limit)
+    .map((r) => r.place);
 
 /** 2 語目以降がすべて名前か所在地に含まれる */
 const matchesRest = (place: Place, rest: string[]): boolean => {
@@ -169,34 +151,40 @@ const placeOf = (r: Place): Place => ({
   importance: r.importance,
 });
 
-/** 入力の 1 語目で前方一致する place_key の行が、mode の上限を超えるか */
-export const tooBroad = (index: Index, input: string, mode: Mode): boolean => {
-  const [first] = terms(input);
-  return (
-    first !== undefined &&
-    rangeRows(index.key, { prefix: Array.from(first).slice(0, KEY_LENGTH).join("") }) >
-      mode.maxRangeRows
-  );
+const headOf = (term: string): string => Array.from(term).slice(0, KEY_LENGTH).join("");
+
+type Split = { head: string; rows: number; rest: string[] };
+
+/**
+ * キーを引く語と、名前か所在地に含まれるかで絞る残りの語の組を、試す順に返す。前方一致する place_key の行が
+ * 少ない語から試す (「新宿 南口」は「南口」から)。行数は行グループの単位で数えるので、同じ行グループに入る語は
+ * 入力の順にする
+ */
+const splits = (index: Index, input: string): Split[] => {
+  const words = terms(input);
+  return words
+    .map((t, i) => ({ t, i, rows: rangeRows(index.key, { prefix: headOf(t) }) }))
+    .filter((w) => w.rows > 0)
+    .toSorted((a, b) => a.rows - b.rows || a.i - b.i)
+    .map((w) => ({ head: headOf(w.t), rows: w.rows, rest: words.filter((_, j) => j !== w.i) }));
 };
+
+/** キーを引く語で前方一致する place_key の行が、mode の上限を超えるか */
+export const tooBroad = (index: Index, input: string, mode: Mode): boolean =>
+  (splits(index, input)[0]?.rows ?? 0) > mode.maxRangeRows;
 
 /** 名前か所在地に入力の語がすべて含まれる */
 export const containsAll = (place: Place, input: string): boolean =>
   matchesRest(place, terms(input));
 
-/** 候補を点の高い順に返す */
-export const autocomplete = async (
-  index: Index,
-  q: Query,
-  mode: Mode = AUTOCOMPLETE,
-): Promise<Place[]> => {
-  const [first, ...rest] = terms(q.input);
-  if (first === undefined) return [];
-  const head = Array.from(first).slice(0, KEY_LENGTH).join("");
-  const condition = { prefix: head };
+/** 1 つの語でキーを引き、残りの語で絞って点の高い順に返す */
+const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise<Place[]> => {
+  const { head, rows: matches, rest } = words;
   const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
   const filter = keep(q, rest);
 
-  if (rangeRows(index.key, condition) > mode.maxRangeRows) {
+  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。種類ごとの上位も持つので、種類で絞っても読める
+  if (matches > mode.maxRangeRows) {
     const top = await readAll<Place & { score: number }>(index.top, "prefix", head, [
       ...PLACE_COLUMNS,
       "score",
@@ -215,7 +203,7 @@ export const autocomplete = async (
     }
   }
 
-  const rows = await readAll<KeyRow>(index.key, "key", condition, [
+  const rows = await readAll<KeyRow>(index.key, "key", { prefix: head }, [
     "key",
     "whole",
     ...PLACE_COLUMNS,
@@ -229,4 +217,18 @@ export const autocomplete = async (
       })),
     q.limit,
   );
+};
+
+/** 候補を点の高い順に返す。キーを引いた語で 1 件も無ければ (名前の途中の語だったなど)、次の語で引く */
+export const autocomplete = async (
+  index: Index,
+  q: Query,
+  mode: Mode = AUTOCOMPLETE,
+): Promise<Place[]> => {
+  const tryFrom = async ([words, ...others]: Split[]): Promise<Place[]> => {
+    if (words === undefined) return [];
+    const places = await lookup(index, q, mode, words);
+    return places.length > 0 || others.length === 0 ? places : tryFrom(others);
+  };
+  return tryFrom(splits(index, q.input));
 };

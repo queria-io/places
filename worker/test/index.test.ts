@@ -30,7 +30,7 @@ describe("GET /v1/autocomplete", () => {
       type: "train_station",
       location: { lat: 35.69, lng: 139.7 },
     });
-    expect(body.source.dataset).toBe("places_search");
+    expect(body.source.dataset).toBe("queria/places_search");
     expect(body.source.attribution.some((a) => a.includes("鉄道データ"))).toBe(true);
   });
 
@@ -122,7 +122,16 @@ describe("GET /v1/search", () => {
     expect(body.places.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
   });
 
-  it("query は必須", async () => {
+  it("別のメソッドは 405", async () => {
+    const res = await app.request("/v1/search?q=a", { method: "POST" }, env);
+    expect(res.status).toBe(405);
+    expect(res.headers.get("Allow")).toBe("GET");
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      "method_not_allowed",
+    );
+  });
+
+  it("q は必須", async () => {
     expect((await get("/v1/search")).status).toBe(400);
   });
 });
