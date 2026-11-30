@@ -34,7 +34,7 @@ top AS (
 ),
 
 places AS (
-    SELECT * EXCLUDE (key, whole) FROM {{ ref('place_key') }}
+    SELECT * EXCLUDE (key, whole, key_bucket) FROM {{ ref('place_key') }}
     WHERE place_id IN (SELECT place_id FROM top)
     QUALIFY row_number() OVER (PARTITION BY place_id ORDER BY key) = 1
 )

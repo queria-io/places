@@ -18,8 +18,11 @@ export type Place = {
 
 type KeyRow = Place & { key: string; whole: boolean };
 
-/** 索引のファイル。表ごとに FDL のバージョンのデータファイルを開いたもの */
-export type Index = { key: ParquetFile[]; top: ParquetFile[] };
+/** 索引のファイル。使うときに開く。place_key は key_bucket (keyBucket) ごとのファイルに分けてある */
+export type Index = {
+  key: (bucket: number) => Promise<ParquetFile[]>;
+  top: () => Promise<ParquetFile[]>;
+};
 
 export type Query = {
   input: string;
@@ -52,6 +55,12 @@ const MAX_RANGE_ROWS = 3 * 4096;
  * 入力の 1 語目も同じ長さで切って引く
  */
 const KEY_LENGTH = 60;
+
+/** place_key のファイルの数。models/main/mart/place_key.py の KEY_BUCKETS と同じ */
+const KEY_BUCKETS = 64;
+
+/** キーが入る place_key のファイル (key_bucket)。キーの 1 文字目のコードポイントを KEY_BUCKETS で割った余り */
+export const keyBucket = (key: string): number => (key.codePointAt(0) ?? 0) % KEY_BUCKETS;
 
 /** 2 点の距離 (km)。並べる重みにだけ使うので、近似 (正距円筒) でよい */
 export const distanceKm = (
@@ -153,25 +162,36 @@ const placeOf = (r: Place): Place => ({
 
 const headOf = (term: string): string => Array.from(term).slice(0, KEY_LENGTH).join("");
 
-type Split = { head: string; rows: number; rest: string[] };
+type Split = { head: string; files: ParquetFile[]; rows: number; rest: string[] };
 
 /**
  * キーを引く語と、名前か所在地に含まれるかで絞る残りの語の組を、試す順に返す。前方一致する place_key の行が
  * 少ない語から試す (「新宿 南口」は「南口」から)。行数は行グループの単位で数えるので、同じ行グループに入る語は
  * 入力の順にする
  */
-const splits = (index: Index, input: string): Split[] => {
+const splits = async (index: Index, input: string): Promise<Split[]> => {
   const words = terms(input);
-  return words
-    .map((t, i) => ({ t, i, rows: rangeRows(index.key, { prefix: headOf(t) }) }))
+  const found = await Promise.all(
+    words.map(async (t, i) => {
+      const head = headOf(t);
+      const files = await index.key(keyBucket(head));
+      return { head, files, i, rows: rangeRows(files, { prefix: head }) };
+    }),
+  );
+  return found
     .filter((w) => w.rows > 0)
     .toSorted((a, b) => a.rows - b.rows || a.i - b.i)
-    .map((w) => ({ head: headOf(w.t), rows: w.rows, rest: words.filter((_, j) => j !== w.i) }));
+    .map(({ head, files, rows, i }) => ({
+      head,
+      files,
+      rows,
+      rest: words.filter((_, j) => j !== i),
+    }));
 };
 
 /** キーを引く語で前方一致する place_key の行が、mode の上限を超えるか */
-export const tooBroad = (index: Index, input: string, mode: Mode): boolean =>
-  (splits(index, input)[0]?.rows ?? 0) > mode.maxRangeRows;
+export const tooBroad = async (index: Index, input: string, mode: Mode): Promise<boolean> =>
+  ((await splits(index, input))[0]?.rows ?? 0) > mode.maxRangeRows;
 
 /** 名前か所在地に入力の語がすべて含まれる */
 export const containsAll = (place: Place, input: string): boolean =>
@@ -179,13 +199,13 @@ export const containsAll = (place: Place, input: string): boolean =>
 
 /** 1 つの語でキーを引き、残りの語で絞って点の高い順に返す */
 const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise<Place[]> => {
-  const { head, rows: matches, rest } = words;
+  const { head, files, rows: matches, rest } = words;
   const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
   const filter = keep(q, rest);
 
   // place_top は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
   if (matches > mode.maxRangeRows) {
-    const top = await readAll<Place & { score: number }>(index.top, "prefix", head, [
+    const top = await readAll<Place & { score: number }>(await index.top(), "prefix", head, [
       ...PLACE_COLUMNS,
       "score",
     ]);
@@ -203,7 +223,7 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
     }
   }
 
-  const rows = await readAll<KeyRow>(index.key, "key", { prefix: head }, [
+  const rows = await readAll<KeyRow>(files, "key", { prefix: head }, [
     "key",
     "whole",
     ...PLACE_COLUMNS,
@@ -230,5 +250,5 @@ export const autocomplete = async (
     const places = await lookup(index, q, mode, words);
     return places.length > 0 || others.length === 0 ? places : tryFrom(others);
   };
-  return tryFrom(splits(index, q.input));
+  return tryFrom(await splits(index, q.input));
 };

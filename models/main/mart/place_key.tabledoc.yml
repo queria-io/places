@@ -10,3 +10,6 @@ columns:
   - name: whole
     title: 名前の頭からのキーか
     description: "名前か短い形か読みなら true、2 語目以降からの部分なら false"
+  - name: key_bucket
+    title: ファイルの区分
+    description: "key の 1 文字目のコードポイントを 64 で割った余り。表はこの値ごとのファイルに分けて書きます"

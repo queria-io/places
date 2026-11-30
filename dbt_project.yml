@@ -32,7 +32,11 @@ models:
             transaction: false
         # 検索キーの表は key の順のまま書く。並列に書くと並びが行グループの中で崩れ、1 つの接頭辞の行が
         # 多くの行グループに散る (Worker は行グループの最小・最大で絞って読む)
+        # key の 1 文字目で 64 個のファイルに分ける (key_bucket)。Worker は入力の 1 文字目のファイルだけを開く。
+        # DuckDB は分けて書くとき、複数のファイルに交互に入る行の並びを保たない。place_key.py は key_bucket・key の順に
+        # 並べて返し、1 つのファイルの行を続けて渡す
         place_key:
+          +partitioned_by: key_bucket
           +pre-hook:
             - sql: "SET threads = 1"
               transaction: false

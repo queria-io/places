@@ -6,17 +6,27 @@ import type { Tables } from "../src/source";
 
 export const fixtureStore = (): Store => fileStore("test/fixture");
 
-const open = async (store: Store, key: string) => {
+const MISSING = "uv run python worker/test/make-fixture.py で作る";
+
+/** ファイルがあれば開く。無ければ空 */
+const openIfAny = async (store: Store, key: string) => {
   const bytes = await store.size(key);
-  if (bytes === null)
-    throw new Error(`${key} が無い。uv run python worker/test/make-fixture.py で作る`);
-  return [await openParquet(store, { key, bytes, rows: 0 })];
+  return bytes === null ? [] : [await openParquet(store, { key, bytes, rows: 0 })];
 };
 
-/** store を渡すと、行グループもそこから読む */
-export const fixture = async (store: Store = fixtureStore()): Promise<Tables> => ({
-  key: await open(store, "place_key.parquet"),
-  top: await open(store, "place_top.parquet"),
-  near: await open(store, "place_near.parquet"),
-  place: await open(store, "place.parquet"),
-});
+const open = async (store: Store, key: string) => {
+  const files = await openIfAny(store, key);
+  if (files.length === 0) throw new Error(`${key} が無い。${MISSING}`);
+  return files;
+};
+
+/** store を渡すと、フッターと行グループもそこから読む。place_key は key_bucket ごとのファイル */
+export const fixture = async (store: Store = fixtureStore()): Promise<Tables> => {
+  await open(store, "place_top.parquet");
+  return {
+    key: (bucket) => openIfAny(store, `place_key/key_bucket=${bucket}/data_0.parquet`),
+    top: () => open(store, "place_top.parquet"),
+    near: () => open(store, "place_near.parquet"),
+    place: () => open(store, "place.parquet"),
+  };
+};

@@ -22,7 +22,15 @@ export const TABLES = {
   near: "main.place_near",
   place: "main.place",
 } as const;
-export type Tables = Index & { near: ParquetFile[]; place: ParquetFile[] };
+
+/**
+ * 表のファイル。使うときに開き (フッターを読む)、開いたものを覚えておく。place_key は key_bucket ごとの
+ * ファイルに分けてあり、入力の 1 文字目のファイルだけを開く
+ */
+export type Tables = Index & {
+  near: () => Promise<ParquetFile[]>;
+  place: () => Promise<ParquetFile[]>;
+};
 
 /** 読む先を覚えておく時間。Sync のあと、遅くともこれだけたてば新しいバージョンを読む */
 const TTL_MS = 5 * 60 * 1000;
@@ -31,30 +39,43 @@ const TTL_MS = 5 * 60 * 1000;
 export const versionName = (v: Version): string =>
   `places_search-${v.record.created_at.slice(0, 10).replaceAll("-", "")}-${v.record.id.slice(0, 8)}`;
 
-/** バージョンの表のファイルを開く (フッターを読む)。削除ファイルのある表は、Parquet だけを読むこの Worker では読めないので止める */
-export const openTables = async (
-  store: Store,
-  v: Version,
-  cache?: FooterCache,
-): Promise<Tables> => {
-  const files = async (table: string) => {
-    const data = tableFiles(v, table) ?? [];
-    if (data.some((f) => f.deletes)) throw new Error(`${table} has deletes`);
+/** 索引を読めなかった (502 unavailable で返す)。トークンの失効・上限の超過・data.queria.io の障害もここに入る */
+export class Unavailable extends Error {}
+
+/** 開いた結果を覚える。失敗は覚えず、次に呼ばれたときに開き直す */
+const once = <K, T>(open: (key: K) => Promise<T>): ((key: K) => Promise<T>) => {
+  const kept = new Map<K, Promise<T>>();
+  return (key) => {
+    const hit = kept.get(key);
+    if (hit) return hit;
+    const value = open(key);
+    kept.set(key, value);
+    value.catch(() => kept.delete(key));
+    return value;
+  };
+};
+
+/** バージョンの表のファイルを、使うときに開く。削除ファイルのある表は、Parquet だけを読むこの Worker では読めないので止める */
+export const openTables = (store: Store, v: Version, cache?: FooterCache): Tables => {
+  const files = (table: string, path?: string) => {
+    const data = (tableFiles(v, table) ?? []).filter(
+      (f) => path === undefined || f.key.includes(path),
+    );
+    if (data.some((f) => f.deletes)) {
+      return Promise.reject(new Unavailable(`${table} has deletes`));
+    }
     return Promise.all(data.map((f) => openParquet(store, f, { cache })));
   };
-  const [key, top, near, place] = await Promise.all([
-    files(TABLES.key),
-    files(TABLES.top),
-    files(TABLES.near),
-    files(TABLES.place),
-  ]);
-  return { key, top, near, place };
+  const table = once((name: string) => files(name));
+  return {
+    key: once((bucket: number) => files(TABLES.key, `/key_bucket=${bucket}/`)),
+    top: () => table(TABLES.top),
+    near: () => table(TABLES.near),
+    place: () => table(TABLES.place),
+  };
 };
 
 const loaders = new Map<string, () => Promise<{ version: string; tables: Tables }>>();
-
-/** 索引を読めなかった (502 unavailable で返す)。トークンの失効・上限の超過・data.queria.io の障害もここに入る */
-export class Unavailable extends Error {}
 
 /** データセット (handle/name) の FDL のリポジトリの URL */
 export const datasetUrl = (dataset: string): string =>
@@ -85,10 +106,14 @@ export const loadTables = (
   let loader = loaders.get(dataset);
   if (!loader) {
     const store = datasetStore(dataset, http);
+    // バージョンが変わらなければ、開いたファイルをそのまま使う
+    let last: { version: string; tables: Tables } | undefined;
     loader = refreshing(
       async () => {
         const v = await open(store, "refs/heads/main");
-        return { version: versionName(v), tables: await openTables(store, v, cache) };
+        const version = versionName(v);
+        if (last?.version !== version) last = { version, tables: openTables(store, v, cache) };
+        return last;
       },
       TTL_MS,
       { onError: console.error },

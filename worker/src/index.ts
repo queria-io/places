@@ -302,8 +302,8 @@ export const makeApp = (load: Load) => {
     // (前もって並べた上位の候補は中心を見ていないため)
     // 周りの場所は読みを持たないので、ひらがなの入力などで 1 件も当たらなければ索引から引き直す
     const around =
-      near && tooBroad(t, q, mode)
-        ? await nearby(t.near, {
+      near && (await tooBroad(t, q, mode))
+        ? await nearby(await t.near(), {
             center: near,
             radius: MAX_RADIUS_WITH_POI,
             types: type,
@@ -390,7 +390,7 @@ export const makeApp = (load: Load) => {
       ) as never;
     }
     const { version, tables: t } = await tables(c.env);
-    const places = await nearby(t.near, {
+    const places = await nearby(await t.near(), {
       center: { lat, lng },
       radius,
       types: type,
@@ -445,7 +445,7 @@ export const makeApp = (load: Load) => {
   app.openapi(placeRoute, async (c) => {
     const { place_id: id } = c.req.valid("param");
     const { version, tables: t } = await tables(c.env);
-    const p = (await readPlaces(t.place, [id])).get(id);
+    const p = (await readPlaces(await t.place(), [id])).get(id);
     if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
     return c.json({ place: detail(p), source: sourceOf(version, [id]) }, 200, {
       "Cache-Control": "public, max-age=300",
@@ -489,7 +489,7 @@ export const makeApp = (load: Load) => {
   app.openapi(batchRoute, async (c) => {
     const { place_ids: ids } = c.req.valid("json");
     const { version, tables: t } = await tables(c.env);
-    const found = await readPlaces(t.place, [...new Set(ids)]);
+    const found = await readPlaces(await t.place(), [...new Set(ids)]);
     return c.json(
       {
         results: ids.map((id) => {
