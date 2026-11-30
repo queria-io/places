@@ -3,11 +3,11 @@
 import {
   type FooterCache,
   type HttpOptions,
-  open,
+  openRef,
+  type Ref,
   openParquet,
   type ParquetFile,
   httpStore,
-  refreshing,
   type Store,
   tableFiles,
   type Version,
@@ -31,9 +31,6 @@ export type Tables = Index & {
   near: () => Promise<ParquetFile[]>;
   place: () => Promise<ParquetFile[]>;
 };
-
-/** 読む先を覚えておく時間。Sync のあと、遅くともこれだけたてば新しいバージョンを読む */
-const TTL_MS = 5 * 60 * 1000;
 
 /** 応答に載せるバージョン (places_search-日付-ID の頭 8 桁) */
 export const versionName = (v: Version): string =>
@@ -75,7 +72,11 @@ export const openTables = (store: Store, v: Version, cache?: FooterCache): Table
   };
 };
 
-const loaders = new Map<string, () => Promise<{ version: string; tables: Tables }>>();
+/** データセットごとの refs/heads/main と、開いた表。バージョンが変わらなければ、開いたファイルをそのまま使う */
+const mains = new Map<
+  string,
+  { store: Store; main: Ref; last?: { id: string; loaded: { version: string; tables: Tables } } }
+>();
 
 /** データセット (handle/name) の FDL のリポジトリの URL */
 export const datasetUrl = (dataset: string): string =>
@@ -97,28 +98,29 @@ export const datasetStore = (dataset: string, http: HttpOptions): Store => {
   };
 };
 
-/** 読む先。TTL_MS のあいだ覚え、読み直しに失敗したら前の読む先を使い続ける */
-export const loadTables = (
+/**
+ * 読む先。リクエストには今わかっているバージョンで答え、refs/heads/main は裏で読み直す (waitUntil に渡す)。
+ * Sync で main が進めば、読み直しが終わった次のリクエストから新しいバージョンを読む。読み直しに失敗したら今のバージョンを使い続ける
+ */
+export const loadTables = async (
   dataset: string,
   http: HttpOptions,
   cache: FooterCache,
+  waitUntil?: (p: Promise<unknown>) => void,
 ): Promise<{ version: string; tables: Tables }> => {
-  let loader = loaders.get(dataset);
-  if (!loader) {
+  let entry = mains.get(dataset);
+  if (!entry) {
     const store = datasetStore(dataset, http);
-    // バージョンが変わらなければ、開いたファイルをそのまま使う
-    let last: { version: string; tables: Tables } | undefined;
-    loader = refreshing(
-      async () => {
-        const v = await open(store, "refs/heads/main");
-        const version = versionName(v);
-        if (last?.version !== version) last = { version, tables: openTables(store, v, cache) };
-        return last;
-      },
-      TTL_MS,
-      { onError: console.error },
-    );
-    loaders.set(dataset, loader);
+    entry = { store, main: openRef(store, "refs/heads/main") };
+    mains.set(dataset, entry);
   }
-  return loader();
+  const e = entry;
+  const v = await e.main.current();
+  waitUntil?.(e.main.refresh().catch(console.error));
+  if (e.last?.id !== v.record.id)
+    e.last = {
+      id: v.record.id,
+      loaded: { version: versionName(v), tables: openTables(e.store, v, cache) },
+    };
+  return e.last.loaded;
 };

@@ -40,11 +40,14 @@ const STATUS: Record<ErrorCode, 400 | 404 | 405 | 429 | 502> = {
 const fail = (c: Context, code: ErrorCode, message: string) =>
   c.json(errorBody(code, message), STATUS[code], { "Cache-Control": "no-store" });
 
-/** 索引を読む。テストでは手元の Parquet を渡す */
-export type Load = (env: Env) => Promise<{ version: string; tables: Tables }>;
+/** 索引を読む。テストでは手元の Parquet を渡す。waitUntil にはリクエストのあとも続ける処理を渡す */
+export type Load = (
+  env: Env,
+  waitUntil?: (p: Promise<unknown>) => void,
+) => Promise<{ version: string; tables: Tables }>;
 
 /** フッターは拠点のキャッシュに置く。キーは置き場からのパスなので、置き場をキャッシュのキーに含める */
-const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway }) =>
+const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway }, waitUntil) =>
   loadTables(
     DATASET,
     {
@@ -54,12 +57,22 @@ const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway }) =>
       caches.default,
       `https://fdl.invalid/footer/${encodeURIComponent(DATASET)}/`,
     ),
+    waitUntil,
   );
 
 export const makeApp = (load: Load) => {
-  const tables: Load = async (env) => {
+  /** リクエストの waitUntil。テストの app.request には ExecutionContext が無い */
+  const waitUntilOf = (c: Context) => {
     try {
-      return await load(env);
+      const ctx = c.executionCtx;
+      return (p: Promise<unknown>) => ctx.waitUntil(p);
+    } catch {
+      return undefined;
+    }
+  };
+  const tables: Load = async (env, waitUntil) => {
+    try {
+      return await load(env, waitUntil);
     } catch (e) {
       throw new Unavailable("索引を読めません", { cause: e });
     }
@@ -229,7 +242,7 @@ export const makeApp = (load: Load) => {
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
-    const { version, tables: t } = await tables(c.env);
+    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const n = limit ?? 10;
     const [found, addressed] = await Promise.all([
       autocomplete(t, {
@@ -298,7 +311,7 @@ export const makeApp = (load: Load) => {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
     const near = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
-    const { version, tables: t } = await tables(c.env);
+    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const mode = searchMode(near !== undefined);
     // 「公園」のようによくある語は、中心があれば周りの場所から名前に含むものを近い順に返す
     // (前もって並べた上位の候補は中心を見ていないため)
@@ -391,7 +404,7 @@ export const makeApp = (load: Load) => {
         `公的な一覧に無い種類を含むときの radius は ${MAX_RADIUS_WITH_POI} m までです`,
       ) as never;
     }
-    const { version, tables: t } = await tables(c.env);
+    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const places = await nearby(await t.near(), {
       center: { lat, lng },
       radius,
@@ -446,7 +459,7 @@ export const makeApp = (load: Load) => {
 
   app.openapi(placeRoute, async (c) => {
     const { place_id: id } = c.req.valid("param");
-    const { version, tables: t } = await tables(c.env);
+    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
     if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
     return c.json({ place: detail(p), source: sourceOf(version, [id]) }, 200, {
@@ -490,7 +503,7 @@ export const makeApp = (load: Load) => {
 
   app.openapi(batchRoute, async (c) => {
     const { place_ids: ids } = c.req.valid("json");
-    const { version, tables: t } = await tables(c.env);
+    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const found = await readPlaces(await t.place(), [...new Set(ids)]);
     return c.json(
       {
