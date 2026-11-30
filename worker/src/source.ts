@@ -3,7 +3,8 @@
 import {
   type FooterCache,
   type HttpOptions,
-  open,
+  readVersion,
+  resolve,
   openParquet,
   type ParquetFile,
   httpStore,
@@ -98,10 +99,12 @@ export type Loaded = { version: string; tables: Tables };
 
 /**
  * read の結果を覚えて返す。最初の 1 回は read を待ち、そのあとは覚えた結果をすぐ返して、read は裏で走らせる
- * (waitUntil に渡す)。読めたら次の呼び出しからその結果を返し、失敗したら覚えた結果を使い続ける
+ * (waitUntil に渡す)。読めたら次の呼び出しからその結果を返し、失敗したら覚えた結果を使い続ける。
+ * 裏の read は同時に 1 本だけにする。重ねないので、古い読みが新しい結果を上書きすることもない
  */
 export const latest = <T>(read: () => Promise<T>) => {
   let current: Promise<T> | undefined;
+  let checking = false;
   return (waitUntil: (p: Promise<unknown>) => void = () => {}): Promise<T> => {
     if (!current) {
       const first = read();
@@ -111,13 +114,19 @@ export const latest = <T>(read: () => Promise<T>) => {
       });
       return first;
     }
-    const now = current;
-    waitUntil(
-      read().then((value) => {
-        current = Promise.resolve(value);
-      }, console.error),
-    );
-    return now;
+    if (!checking) {
+      checking = true;
+      waitUntil(
+        read()
+          .then((value) => {
+            current = Promise.resolve(value);
+          }, console.error)
+          .finally(() => {
+            checking = false;
+          }),
+      );
+    }
+    return current;
   };
 };
 
@@ -131,12 +140,15 @@ export const loadTables = (
   let reader = readers.get(dataset);
   if (!reader) {
     const store = datasetStore(dataset, http);
-    let last: Loaded | undefined;
+    // 裏の読み直しは refs/heads/main だけを読み、バージョンが変わったときだけバージョンを読んで表を開き直す
+    let last: { id: string; loaded: Loaded } | undefined;
     reader = latest(async () => {
-      const v = await open(store, "refs/heads/main");
-      const version = versionName(v);
-      if (last?.version !== version) last = { version, tables: openTables(store, v, cache) };
-      return last;
+      const id = await resolve(store, "refs/heads/main");
+      if (last?.id !== id) {
+        const v = await readVersion(store, id);
+        last = { id, loaded: { version: versionName(v), tables: openTables(store, v, cache) } };
+      }
+      return last.loaded;
     });
     readers.set(dataset, reader);
   }

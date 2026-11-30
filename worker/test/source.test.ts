@@ -88,6 +88,28 @@ describe("latest", () => {
     expect(await get(waitUntil)).toBe(2);
   });
 
+  it("最初の読みに失敗したら、次の呼び出しで読み直す", async () => {
+    let n = 0;
+    const get = latest(async () => {
+      n += 1;
+      if (n === 1) throw new Error("refs を読めない");
+      return n;
+    });
+    await expect(get()).rejects.toThrow("refs を読めない");
+    expect(await get()).toBe(2);
+  });
+
+  it("裏の読み直しは同時に 1 本だけ走らせる", async () => {
+    const { read, waitUntil, pending } = counting();
+    const get = latest(read);
+    await get(waitUntil);
+    await Promise.all([get(waitUntil), get(waitUntil), get(waitUntil)]);
+    expect(pending).toHaveLength(1);
+    await Promise.all(pending);
+    expect(await get(waitUntil)).toBe(2);
+    expect(pending).toHaveLength(2);
+  });
+
   it("裏の読み直しに失敗したら、覚えた値を使い続ける", async () => {
     const { read, waitUntil, pending } = counting(true);
     const get = latest(read);
