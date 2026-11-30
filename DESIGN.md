@@ -47,7 +47,7 @@ Worker は DuckDB もデータベースも使わず、Parquet の行グループ
 
 - 1 件の場所は `place` の 1 行です。`place_key`・`place_top`・`place_near` は `place` から作る索引で、答えに使う列を持ちます（1 回の読み込みで答えられるように）
 - 表は毎回まるごと作り直します（`materialized='table'`）。incremental にすると DuckLake が削除ファイルを持ち、Parquet だけを読む Worker が消したはずの行まで返します
-- Worker が読むファイルは FDL の `refs/heads/main` が指すバージョンで決め、5 分ごとに読み直します。Sync で main が進めば、デプロイなしで読む先が切り替わります
+- Worker が読むファイルは FDL の `refs/heads/main` が指すバージョンで決め、5 分ごとに裏で読み直します。読み直しのあいだも前のバージョンで答え、リクエストを待たせません。Sync で main が進めば、デプロイなしで読む先が切り替わります
 - 表の列・並び・行グループは Worker の読み方に合わせています。片方だけ変えません
 
 ## 説明可能性

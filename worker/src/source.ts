@@ -7,7 +7,6 @@ import {
   openParquet,
   type ParquetFile,
   httpStore,
-  refreshing,
   type Store,
   tableFiles,
   type Version,
@@ -75,8 +74,6 @@ export const openTables = (store: Store, v: Version, cache?: FooterCache): Table
   };
 };
 
-const loaders = new Map<string, () => Promise<{ version: string; tables: Tables }>>();
-
 /** データセット (handle/name) の FDL のリポジトリの URL */
 export const datasetUrl = (dataset: string): string =>
   `https://data.queria.io/datasets/${dataset}/`;
@@ -97,28 +94,72 @@ export const datasetStore = (dataset: string, http: HttpOptions): Store => {
   };
 };
 
-/** 読む先。TTL_MS のあいだ覚え、読み直しに失敗したら前の読む先を使い続ける */
+/** 応答を待たせずに続ける処理を渡す (Workers の ctx.waitUntil) */
+export type WaitUntil = (work: Promise<unknown>) => void;
+
+/**
+ * 値を覚え、ttlMs を過ぎたら裏で読み直す。読み直しのあいだも前の値をすぐ返し、リクエストを待たせない。
+ * 読み直しに失敗したら前の値を使い続ける。最初の読みに失敗したら覚えず、次に呼ばれたときに読み直す
+ */
+export const backgroundRefresh = <T>(
+  load: () => Promise<T>,
+  ttlMs: number,
+  now: () => number = Date.now,
+) => {
+  let kept: { at: number; value: Promise<T> } | null = null;
+  let reloading = false;
+  return (waitUntil?: WaitUntil): Promise<T> => {
+    if (kept === null) {
+      const value = load();
+      const entry = { at: now(), value };
+      kept = entry;
+      value.catch(() => {
+        if (kept === entry) kept = null;
+      });
+      return value;
+    }
+    if (!reloading && now() - kept.at >= ttlMs) {
+      reloading = true;
+      const work = load()
+        .then((value) => {
+          kept = { at: now(), value: Promise.resolve(value) };
+        })
+        .catch((error: unknown) => {
+          console.error(error);
+          if (kept) kept = { at: now(), value: kept.value };
+        })
+        .finally(() => {
+          reloading = false;
+        });
+      waitUntil?.(work);
+    }
+    return kept.value;
+  };
+};
+
+const loaders = new Map<string, (waitUntil?: WaitUntil) => Promise<Loaded>>();
+
+type Loaded = { version: string; tables: Tables };
+
+/** 読む先。TTL_MS ごとに裏で読み直し、Sync で main が進めば新しいバージョンに切り替える */
 export const loadTables = (
   dataset: string,
   http: HttpOptions,
   cache: FooterCache,
-): Promise<{ version: string; tables: Tables }> => {
+  waitUntil?: WaitUntil,
+): Promise<Loaded> => {
   let loader = loaders.get(dataset);
   if (!loader) {
     const store = datasetStore(dataset, http);
     // バージョンが変わらなければ、開いたファイルをそのまま使う
-    let last: { version: string; tables: Tables } | undefined;
-    loader = refreshing(
-      async () => {
-        const v = await open(store, "refs/heads/main");
-        const version = versionName(v);
-        if (last?.version !== version) last = { version, tables: openTables(store, v, cache) };
-        return last;
-      },
-      TTL_MS,
-      { onError: console.error },
-    );
+    let last: Loaded | undefined;
+    loader = backgroundRefresh(async () => {
+      const v = await open(store, "refs/heads/main");
+      const version = versionName(v);
+      if (last?.version !== version) last = { version, tables: openTables(store, v, cache) };
+      return last;
+    }, TTL_MS);
     loaders.set(dataset, loader);
   }
-  return loader();
+  return loader(waitUntil);
 };

@@ -2,7 +2,7 @@ import type { Store } from "@queria-io/fdl-js";
 import { describe, expect, it } from "vitest";
 
 import { makeApp } from "../src/index";
-import { datasetStore, Unavailable } from "../src/source";
+import { backgroundRefresh, datasetStore, Unavailable } from "../src/source";
 import { fixture, fixtureStore } from "./fixture";
 
 /** 呼ばれた URL とヘッダーを覚え、status を返す fetch */
@@ -55,5 +55,38 @@ describe("行グループを読めないとき", () => {
     const res = await app.request("/v1/autocomplete?q=しんじゅく", {}, { DATASET: "" });
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ error: { code: "internal" } });
+  });
+});
+
+describe("backgroundRefresh", () => {
+  it("期限を過ぎても前の値をすぐ返し、裏で読み直す", async () => {
+    let clock = 0;
+    let n = 0;
+    let release = () => {};
+    const load = () =>
+      ++n === 1 ? Promise.resolve(1) : new Promise<number>((r) => (release = () => r(n)));
+    const get = backgroundRefresh(load, 100, () => clock);
+    expect(await get()).toBe(1);
+    clock = 200;
+    const pending: Promise<unknown>[] = [];
+    expect(await get((w) => pending.push(w))).toBe(1);
+    expect(await get()).toBe(1);
+    expect(n).toBe(2);
+    release();
+    await Promise.all(pending);
+    expect(await get()).toBe(2);
+  });
+
+  it("読み直しに失敗したら前の値を使い続ける", async () => {
+    let clock = 0;
+    let n = 0;
+    const load = () => (++n === 1 ? Promise.resolve("a") : Promise.reject(new Error("down")));
+    const get = backgroundRefresh(load, 100, () => clock);
+    expect(await get()).toBe("a");
+    clock = 200;
+    const pending: Promise<unknown>[] = [];
+    expect(await get((w) => pending.push(w))).toBe("a");
+    await Promise.all(pending);
+    expect(await get()).toBe("a");
   });
 });
