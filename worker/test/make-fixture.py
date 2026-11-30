@@ -26,22 +26,22 @@ from places_search.same import same_places  # noqa: E402
 
 # place_id, kind, name, address, reading, lng, lat, primary_type, importance
 PLACES = [
-    ("pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "administrative_area_level_1", 7.1),
-    ("city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "locality", 5.5),
-    ("city-132128", "city", "日野市", "東京都", "ヒノシ", 139.39, 35.67, "locality", 5.3),
-    ("city-253839", "city", "日野町", "滋賀県蒲生郡", "ヒノチョウ", 136.25, 35.01, "locality", 4.3),
-    ("town-131041-0023", "town", "西新宿", "東京都新宿区", "ニシシンジュク", 139.69, 35.69, "sublocality", 4.3),
-    ("town-131041-0024", "town", "新宿", "東京都新宿区", "シンジュク", 139.71, 35.69, "sublocality", 4.2),
-    ("town-122017-0100", "town", "大字三沢", "千葉県", "ミサワ", 140.1, 35.6, "sublocality", 2.0),
-    ("station-003766", "station", "新宿駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 6.5),
-    ("station-003790", "station", "新宿三丁目駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 5.3),
-    ("station-005000", "station", "つつじヶ丘駅", "東京都調布市", None, 139.57, 35.65, "train_station", 4.5),
-    ("poi-1", "poi", "スターバックス 新宿南口店", "東京都渋谷区", None, 139.70, 35.69, "cafe", 0.9),
-    ("poi-2", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
-    ("poi-3", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
+    ("jp-pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "administrative_area_level_1", 7.1),
+    ("jp-city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "locality", 5.5),
+    ("jp-city-132128", "city", "日野市", "東京都", "ヒノシ", 139.39, 35.67, "locality", 5.3),
+    ("jp-city-253839", "city", "日野町", "滋賀県蒲生郡", "ヒノチョウ", 136.25, 35.01, "locality", 4.3),
+    ("jp-town-131041-0023", "town", "西新宿", "東京都新宿区", "ニシシンジュク", 139.69, 35.69, "sublocality", 4.3),
+    ("jp-town-131041-0024", "town", "新宿", "東京都新宿区", "シンジュク", 139.71, 35.69, "sublocality", 4.2),
+    ("jp-town-122017-0100", "town", "大字三沢", "千葉県", "ミサワ", 140.1, 35.6, "sublocality", 2.0),
+    ("jp-station-003766", "station", "新宿駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 6.5),
+    ("jp-station-003790", "station", "新宿三丁目駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 5.3),
+    ("jp-station-005000", "station", "つつじヶ丘駅", "東京都調布市", None, 139.57, 35.65, "train_station", 4.5),
+    ("jp-poi-1", "poi", "スターバックス 新宿南口店", "東京都渋谷区", None, 139.70, 35.69, "cafe", 0.9),
+    ("jp-poi-2", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
+    ("jp-poi-3", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
     # 公的な一覧と Overture の両方にある役所。Overture の方は place_same で索引から外れる
-    ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "city_hall", 1.5),
-    ("poi-4", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "city_hall", 0.9),
+    ("jp-public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "city_hall", 1.5),
+    ("jp-poi-4", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "city_hall", 0.9),
 ]
 
 READINGS = {
@@ -81,10 +81,10 @@ def main():
     con.execute("CREATE TABLE place_base AS SELECT * FROM read_json_auto(?)", [_json(places)])
     con.execute("""
         CREATE TABLE place AS
-        SELECT place_id, kind, name, address, reading,
-            CASE WHEN kind = 'city' THEN substr(place_id, 6) END AS lg_code,
+        SELECT place_id, 'JP' AS country, kind, name, address, reading,
+            CASE WHEN kind = 'city' THEN substr(place_id, 9) END AS lg_code,
             lng, lat, primary_type,
-            CASE WHEN place_id = 'station-003766' THEN 'JR山手線・小田急小田原線' END AS lines,
+            CASE WHEN place_id = 'jp-station-003766' THEN 'JR山手線・小田急小田原線' END AS lines,
             importance, 'https://example.invalid/' || place_id AS source_url
         FROM place_base
     """)

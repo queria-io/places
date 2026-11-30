@@ -37,8 +37,9 @@ const ATTRIBUTION_BY_PREFIX: Record<string, readonly string[]> = {
   address: [ABR],
 };
 
+/** ID の種類 (jp-station-… の station)。ID は国・種類・元のコードの順 */
 const prefixOf = (placeId: string | null): string =>
-  placeId === null ? "address" : placeId.slice(0, placeId.indexOf("-"));
+  placeId === null ? "address" : (placeId.split("-")[1] ?? "");
 
 /** 答えに含めた場所の出典。並びは決まった順にする (同じ答えが同じ文字列になるように) */
 export const attributionOf = (placeIds: readonly (string | null)[]): string[] => {
@@ -74,6 +75,7 @@ export const suggestion = (p: Place | AddressPlace) => ({
 
 /** place の行。詳細に使う列 */
 export type PlaceRow = Place & {
+  country: string;
   reading: string | null;
   lg_code: string | null;
   lines: string | null;
@@ -83,6 +85,7 @@ export type PlaceRow = Place & {
 /** 1 件の詳細 */
 export const detail = (p: PlaceRow) => ({
   ...suggestion(p),
+  country: p.country,
   reading: p.reading,
   lg_code: p.lg_code,
   lines: p.lines ? p.lines.split("・") : null,

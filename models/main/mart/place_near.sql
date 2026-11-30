@@ -5,7 +5,7 @@
 -- 別の出典が同じ場所を持つもの (place_same) は除く。
 -- Worker (worker/src/nearby.ts) は同じ式で cell を作って読む
 SELECT
-    ((CASE WHEN starts_with(place_id, 'poi-') THEN 268435456 ELSE 0 END)
+    ((CASE WHEN starts_with(place_id, 'jp-poi-') THEN 268435456 ELSE 0 END)
         + list_sum(list_transform(range(14), lambda i:
             (((tx >> i) & 1) << (2 * i)) + (((ty >> i) & 1) << (2 * i + 1))
         )))::INTEGER AS cell,

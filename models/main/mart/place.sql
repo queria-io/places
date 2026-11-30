@@ -268,11 +268,14 @@ poi AS (
         )
 )
 
-SELECT * FROM pref
-UNION ALL SELECT * FROM city
-UNION ALL SELECT * FROM town
-UNION ALL SELECT * FROM former_city
-UNION ALL SELECT * FROM station
-UNION ALL SELECT * FROM facility
-UNION ALL SELECT * FROM poi
+-- 場所の ID は国 (ISO 3166-1 alpha-2 の小文字) から始める。ほかの国を足しても、元のデータのコードがぶつからない
+SELECT 'jp-' || place_id AS place_id, 'JP' AS country, * EXCLUDE (place_id) FROM (
+    SELECT * FROM pref
+    UNION ALL SELECT * FROM city
+    UNION ALL SELECT * FROM town
+    UNION ALL SELECT * FROM former_city
+    UNION ALL SELECT * FROM station
+    UNION ALL SELECT * FROM facility
+    UNION ALL SELECT * FROM poi
+)
 ORDER BY place_id

@@ -127,6 +127,7 @@ export const makeApp = (load: Load) => {
     .openapi("Suggestion");
 
   const Place = Suggestion.extend({
+    country: z.string().openapi({ description: "国 (ISO 3166-1 alpha-2)", example: "JP" }),
     reading: z.string().nullable().openapi({ description: "読み (カタカナ)" }),
     lg_code: z
       .string()
@@ -428,7 +429,10 @@ export const makeApp = (load: Load) => {
           .string()
           .min(1)
           .max(100)
-          .openapi({ param: { name: "place_id", in: "path" }, example: "station-003986" } as never),
+          .openapi({
+            param: { name: "place_id", in: "path" },
+            example: "jp-station-003986",
+          } as never),
       }),
     },
     responses: {

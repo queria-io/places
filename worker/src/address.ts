@@ -37,10 +37,10 @@ const TIMEOUT_MS = 1500;
 
 /** このデータセットの場所の ID (place.sql と同じ作り方)。町字は丁目の無いもの (町字 ID の下 3 桁が 000) だけ */
 const placeIdOf = (s: GeocoderSuggestion): string | null => {
-  if (s.level === "pref") return `pref-${s.prefecture_code}`;
-  if (s.level === "city" && s.lg_code) return `city-${s.lg_code}`;
+  if (s.level === "pref") return `jp-pref-${s.prefecture_code}`;
+  if (s.level === "city" && s.lg_code) return `jp-city-${s.lg_code}`;
   if (s.level === "machiaza" && s.lg_code && s.machiaza_id?.endsWith("000"))
-    return `town-${s.lg_code}-${s.machiaza_id.slice(0, 4)}`;
+    return `jp-town-${s.lg_code}-${s.machiaza_id.slice(0, 4)}`;
   return null;
 };
 

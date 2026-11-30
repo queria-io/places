@@ -57,8 +57,8 @@ describe("addresses", () => {
   it("ジオコーダーの候補を場所の ID と種類つきの形にする。座標の無いものは除く", async () => {
     const found = await addresses(geocoder(KIOI), "千代田区紀尾井町", 10);
     expect(found.map((a) => [a.place_id, a.primary_type])).toEqual([
-      ["city-131016", "locality"],
-      ["town-131016-0001", "sublocality"],
+      ["jp-city-131016", "locality"],
+      ["jp-town-131016-0001", "sublocality"],
       [null, "street_address"],
     ]);
   });
@@ -77,7 +77,7 @@ describe("addresses", () => {
   it("場所の候補と同じ ID の住所は足さない", async () => {
     const found = await addresses(geocoder(KIOI), "千代田区紀尾井町", 10);
     const city = {
-      place_id: "city-131016",
+      place_id: "jp-city-131016",
       kind: "city" as const,
       name: "千代田区",
       address: "東京都",

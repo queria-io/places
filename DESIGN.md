@@ -17,7 +17,7 @@
 
 住所の途中入力の規則は Queria Geocoder の `/v1/autocomplete` だけが持ちます。places-search はサービスバインディングでそれを呼び、返った候補を `kind: "address"` の候補にして、場所の候補の後ろに足します。
 
-- 都道府県・市区町村・町字（丁目の無いもの）の候補は、このデータセットの場所の ID（`pref-`・`city-`・`town-`）を付け、場所の候補と同じ ID なら 1 件にします
+- 都道府県・市区町村・町字（丁目の無いもの）の候補は、このデータセットの場所の ID（`jp-pref-`・`jp-city-`・`jp-town-`）を付け、場所の候補と同じ ID なら 1 件にします
 - 丁目と番地の候補は場所の ID を持たず、`place_id` は null です
 - ジオコーダーが 1.5 秒以内に答えないときや誤りを返したときは、場所の候補だけを返します
 - 種類で絞った問い合わせは、住所の種類（`administrative_area_level_1`・`locality`・`sublocality`・`street_address`）を含むときだけジオコーダーに問い合わせます
@@ -45,6 +45,7 @@ Worker は DuckDB もデータベースも使わず、Parquet の行グループ
 
 ## データモデル
 
+- 場所の ID は国・種類・元のコードの順です（`jp-station-003766`）。元のコードは国ごとの体系なので、ほかの国を足しても ID がぶつからないように国から始めます。`place` は国を `country` 列にも持ちます。ほかの国を足すときは、索引を国で分け（`country=JP/key_bucket=N/`）、正規化（`fold`）と読みを国ごとに持ちます
 - 1 件の場所は `place` の 1 行です。`place_key`・`place_top`・`place_near` は `place` から作る索引で、答えに使う列を持ちます（1 回の読み込みで答えられるように）
 - 表は毎回まるごと作り直します（`materialized='table'`）。incremental にすると DuckLake が削除ファイルを持ち、Parquet だけを読む Worker が消したはずの行まで返します
 - Worker が読むファイルは FDL の `refs/heads/main` が指すバージョンで決め、5 分ごとに読み直します。Sync で main が進めば、デプロイなしで読む先が切り替わります
