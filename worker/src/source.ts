@@ -7,7 +7,6 @@ import {
   openParquet,
   type ParquetFile,
   httpStore,
-  refreshing,
   type Store,
   tableFiles,
   type Version,
@@ -31,9 +30,6 @@ export type Tables = Index & {
   near: () => Promise<ParquetFile[]>;
   place: () => Promise<ParquetFile[]>;
 };
-
-/** 読む先を覚えておく時間。Sync のあと、遅くともこれだけたてば新しいバージョンを読む */
-const TTL_MS = 5 * 60 * 1000;
 
 /** 応答に載せるバージョン (places_search-日付-ID の頭 8 桁) */
 export const versionName = (v: Version): string =>
@@ -75,7 +71,7 @@ export const openTables = (store: Store, v: Version, cache?: FooterCache): Table
   };
 };
 
-const loaders = new Map<string, () => Promise<{ version: string; tables: Tables }>>();
+const readers = new Map<string, (waitUntil?: (p: Promise<unknown>) => void) => Promise<Loaded>>();
 
 /** データセット (handle/name) の FDL のリポジトリの URL */
 export const datasetUrl = (dataset: string): string =>
@@ -97,28 +93,52 @@ export const datasetStore = (dataset: string, http: HttpOptions): Store => {
   };
 };
 
-/** 読む先。TTL_MS のあいだ覚え、読み直しに失敗したら前の読む先を使い続ける */
+/** 開いた索引。バージョンが変わらなければ、開いたファイルをそのまま使う */
+export type Loaded = { version: string; tables: Tables };
+
+/**
+ * read の結果を覚えて返す。最初の 1 回は read を待ち、そのあとは覚えた結果をすぐ返して、read は裏で走らせる
+ * (waitUntil に渡す)。読めたら次の呼び出しからその結果を返し、失敗したら覚えた結果を使い続ける
+ */
+export const latest = <T>(read: () => Promise<T>) => {
+  let current: Promise<T> | undefined;
+  return (waitUntil: (p: Promise<unknown>) => void = () => {}): Promise<T> => {
+    if (!current) {
+      const first = read();
+      current = first;
+      first.catch(() => {
+        if (current === first) current = undefined;
+      });
+      return first;
+    }
+    const now = current;
+    waitUntil(
+      read().then((value) => {
+        current = Promise.resolve(value);
+      }, console.error),
+    );
+    return now;
+  };
+};
+
+/** 読む先。refs/heads/main をリクエストごとに裏で読み直し、Sync で main が進めば次のリクエストから新しいバージョンを読む */
 export const loadTables = (
   dataset: string,
   http: HttpOptions,
   cache: FooterCache,
-): Promise<{ version: string; tables: Tables }> => {
-  let loader = loaders.get(dataset);
-  if (!loader) {
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<Loaded> => {
+  let reader = readers.get(dataset);
+  if (!reader) {
     const store = datasetStore(dataset, http);
-    // バージョンが変わらなければ、開いたファイルをそのまま使う
-    let last: { version: string; tables: Tables } | undefined;
-    loader = refreshing(
-      async () => {
-        const v = await open(store, "refs/heads/main");
-        const version = versionName(v);
-        if (last?.version !== version) last = { version, tables: openTables(store, v, cache) };
-        return last;
-      },
-      TTL_MS,
-      { onError: console.error },
-    );
-    loaders.set(dataset, loader);
+    let last: Loaded | undefined;
+    reader = latest(async () => {
+      const v = await open(store, "refs/heads/main");
+      const version = versionName(v);
+      if (last?.version !== version) last = { version, tables: openTables(store, v, cache) };
+      return last;
+    });
+    readers.set(dataset, reader);
   }
-  return loader();
+  return reader(waitUntil);
 };

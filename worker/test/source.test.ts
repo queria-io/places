@@ -2,7 +2,7 @@ import type { Store } from "@queria-io/fdl-js";
 import { describe, expect, it } from "vitest";
 
 import { makeApp } from "../src/index";
-import { datasetStore, Unavailable } from "../src/source";
+import { datasetStore, latest, Unavailable } from "../src/source";
 import { fixture, fixtureStore } from "./fixture";
 
 /** 呼ばれた URL とヘッダーを覚え、status を返す fetch */
@@ -55,5 +55,45 @@ describe("行グループを読めないとき", () => {
     const res = await app.request("/v1/autocomplete?q=しんじゅく", {}, { DATASET: "" });
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ error: { code: "internal" } });
+  });
+});
+
+describe("latest", () => {
+  /** 呼ばれるたびに次の値を返す read と、渡された裏の処理 */
+  const counting = (fail = false) => {
+    let n = 0;
+    const read = async () => {
+      n += 1;
+      if (fail && n > 1) throw new Error("refs を読めない");
+      return n;
+    };
+    const pending: Promise<unknown>[] = [];
+    return {
+      read,
+      waitUntil: (p: Promise<unknown>) => {
+        pending.push(p);
+      },
+      pending,
+    };
+  };
+
+  it("最初は読み終わるのを待ち、そのあとは覚えた値をすぐ返して裏で読み直す", async () => {
+    const { read, waitUntil, pending } = counting();
+    const get = latest(read);
+    expect(await get(waitUntil)).toBe(1);
+    expect(pending).toHaveLength(0);
+    expect(await get(waitUntil)).toBe(1);
+    expect(pending).toHaveLength(1);
+    await Promise.all(pending);
+    expect(await get(waitUntil)).toBe(2);
+  });
+
+  it("裏の読み直しに失敗したら、覚えた値を使い続ける", async () => {
+    const { read, waitUntil, pending } = counting(true);
+    const get = latest(read);
+    expect(await get(waitUntil)).toBe(1);
+    expect(await get(waitUntil)).toBe(1);
+    await Promise.all(pending);
+    expect(await get(waitUntil)).toBe(1);
   });
 });
