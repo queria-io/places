@@ -41,6 +41,8 @@ API のバージョンは仕様書の `info.version` に出しています（今
 
 ## 構成
 
+Queria が運用する places-search.queria.io の API と索引のソースです。
+
 - 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places_search`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
 - `worker/`: Cloudflare Workers の API。FDL の `refs/heads/main` が指すバージョンの Parquet を、data.queria.io から HTTP の Range で読みます
 
