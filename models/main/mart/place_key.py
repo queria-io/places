@@ -29,6 +29,14 @@ _WORDS = re.compile(r"[\s　]+")
 # it is longer than 256 bytes, and the Worker could then no longer skip that row group.
 # Keep in sync with KEY_LENGTH in worker/src/search.ts
 KEY_LENGTH = 60
+# The table is written as this many files, split by the first character of the key (key_bucket). A prefix
+# search reads one file, so the Worker opens only that file's footer.
+# Keep in sync with KEY_BUCKETS in worker/src/search.ts
+KEY_BUCKETS = 64
+
+
+def key_bucket(key: str) -> int:
+    return ord(key[0]) % KEY_BUCKETS
 
 
 def _reader():
@@ -109,5 +117,12 @@ def model(dbt, session):
             keys.append(key)
             wholes.append(whole)
     rows = places.take(pa.array(index, pa.int64()))
-    rows = rows.add_column(0, "key", pa.array(keys, pa.string())).add_column(1, "whole", pa.array(wholes))
-    return rows.sort_by([("key", "ascending"), ("importance", "descending"), ("place_id", "ascending")])
+    rows = (
+        rows.add_column(0, "key", pa.array(keys, pa.string()))
+        .add_column(1, "whole", pa.array(wholes))
+        .append_column("key_bucket", pa.array([key_bucket(k) for k in keys], pa.int8()))
+    )
+    # One file's rows in a row: DuckDB keeps the order within a file only when the files are not interleaved
+    return rows.sort_by(
+        [("key_bucket", "ascending"), ("key", "ascending"), ("importance", "descending"), ("place_id", "ascending")]
+    )

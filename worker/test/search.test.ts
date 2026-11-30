@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { autocomplete, score, terms } from "../src/search";
+import { autocomplete, keyBucket, score, terms } from "../src/search";
 import { fixture } from "./fixture";
 
 const index = await fixture();
@@ -64,5 +64,20 @@ describe("score", () => {
 describe("terms", () => {
   it("空白で語に分けて正規化する", () => {
     expect(terms(" しんじゅく　ミナミ ")).toEqual(["シンシユク", "ミナミ"]);
+  });
+});
+
+describe("place_key のファイル", () => {
+  it("入力の 1 文字目のファイルだけを開く", async () => {
+    const opened: number[] = [];
+    const recording = {
+      ...index,
+      key: (bucket: number) => {
+        opened.push(bucket);
+        return index.key(bucket);
+      },
+    };
+    await autocomplete(recording, { input: "しんじゅ", limit: 5 });
+    expect(opened).toEqual([keyBucket("シ")]);
   });
 });

@@ -2,11 +2,12 @@
 
 usage (リポジトリの直下で): uv run python worker/test/make-fixture.py
 
-本番と同じ place_key.py の keys_of でキーを作り、本番と同じく key の順に並べて行グループ 4,096 行で書く。
+本番と同じ place_key.py の keys_of でキーを作り、本番と同じく key_bucket ごとのファイルに key の順に並べて行グループ 4,096 行で書く。
 読みは本番の Sudachi の代わりに下の表で与える。場所は架空の importance を持つ
 """
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 
 import duckdb
@@ -59,7 +60,7 @@ def main():
     same = same_places((p["place_id"], p["name"], p["lng"], p["lat"], p["importance"], p["primary_type"]) for p in places)
     left_out = {place_id for place_id, _ in same}
     keys = [
-        {"key": key, "whole": whole, **p}
+        {"key": key, "whole": whole, **p, "key_bucket": place_key.key_bucket(key)}
         for p in places
         if p["place_id"] not in left_out
         for key, whole in place_key.keys_of(p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""))
@@ -70,7 +71,7 @@ def main():
     # place_top は 4,096 行を超える接頭辞に作る。テストでは「シ」だけに作る (本番の place_top.sql と同じ並び)
     con.execute("""
         CREATE TABLE place_top AS
-        SELECT 'シ' AS prefix, * EXCLUDE (key, whole, score), score FROM (
+        SELECT 'シ' AS prefix, * EXCLUDE (key, whole, key_bucket, score), score FROM (
             SELECT *, importance + CASE WHEN key = 'シ' AND whole THEN 1 ELSE 0 END AS score
             FROM place_key WHERE starts_with(key, 'シ')
             QUALIFY row_number() OVER (PARTITION BY place_id ORDER BY score DESC) = 1
@@ -96,8 +97,13 @@ def main():
         .replace("{{ ref('place_same') }}", "place_same")
     )
     con.execute(f"CREATE TABLE place_near AS {sql}")
+    # place_key は本番と同じく key_bucket ごとのファイルに分ける (place_key/key_bucket=N/data_0.parquet)
+    shutil.rmtree(FIXTURE / "place_key", ignore_errors=True)
+    con.execute(
+        f"COPY (SELECT * FROM place_key ORDER BY key_bucket, key, importance DESC, place_id) TO '{FIXTURE / 'place_key'}' "
+        "(FORMAT parquet, PARTITION_BY (key_bucket), ROW_GROUP_SIZE 4096, COMPRESSION zstd)"
+    )
     for table, order in (
-        ("place_key", "key, importance DESC, place_id"),
         ("place_top", "prefix, score DESC"),
         ("place", "place_id"),
         ("place_near", "cell, place_id"),
