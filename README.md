@@ -7,7 +7,7 @@
 - 設計方針: [DESIGN.md](DESIGN.md)
 
 ```bash
-curl -s -G https://places-search.queria.io/v1/autocomplete --data-urlencode "input=しんじゅく"
+curl -s -G https://places-search.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく"
 curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station"
 ```
 

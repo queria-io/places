@@ -173,7 +173,7 @@ export const makeApp = (tables: Load) => {
       "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った 2 語目からは、名前か所在地に含まれる候補に絞る。lat と lng を渡すと、近い候補を先に並べる",
     request: {
       query: z.object({
-        input: z
+        q: z
           .string()
           .trim()
           .min(1)
@@ -185,7 +185,7 @@ export const makeApp = (tables: Load) => {
         lat: number("lat", -90, 90),
         lng: number("lng", -180, 180),
         type: typeParam,
-        limit: limitParam(5),
+        limit: limitParam(10),
       }),
     },
     responses: {
@@ -204,16 +204,16 @@ export const makeApp = (tables: Load) => {
   });
 
   app.openapi(autocompleteRoute, async (c) => {
-    const { input, lat, lng, type, limit } = c.req.valid("query");
+    const { q, lat, lng, type, limit } = c.req.valid("query");
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
     const { version, tables: t } = await tables(c.env);
     const places = await autocomplete(t, {
-      input,
+      input: q,
       near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
       types: type,
-      limit: limit ?? 5,
+      limit: limit ?? 10,
     });
     return c.json(
       {
@@ -236,7 +236,7 @@ export const makeApp = (tables: Load) => {
       "/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、件数を多く返す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)",
     request: {
       query: z.object({
-        query: z
+        q: z
           .string()
           .trim()
           .min(1)
@@ -267,7 +267,7 @@ export const makeApp = (tables: Load) => {
   });
 
   app.openapi(searchRoute, async (c) => {
-    const { query, lat, lng, type, limit } = c.req.valid("query");
+    const { q, lat, lng, type, limit } = c.req.valid("query");
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
@@ -277,15 +277,15 @@ export const makeApp = (tables: Load) => {
     // 「公園」のようによくある語は、中心があれば周りの場所から名前に含むものを近い順に返す
     // (前もって並べた上位の候補は中心を見ていないため)
     const places =
-      near && tooBroad(t, query, mode)
+      near && tooBroad(t, q, mode)
         ? await nearby(t.near, {
             center: near,
             radius: MAX_RADIUS_WITH_POI,
             types: type,
-            match: (p) => containsAll(p, query),
+            match: (p) => containsAll(p, q),
             limit: limit ?? 10,
           })
-        : await autocomplete(t, { input: query, near, types: type, limit: limit ?? 10 }, mode);
+        : await autocomplete(t, { input: q, near, types: type, limit: limit ?? 10 }, mode);
     return c.json(
       {
         places: places.map(suggestion),

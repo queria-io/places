@@ -16,7 +16,7 @@ const post = (path: string, body: unknown) =>
 
 describe("GET /v1/autocomplete", () => {
   it("候補と出典を返す", async () => {
-    const res = await get("/v1/autocomplete?input=しんじゅく&limit=2");
+    const res = await get("/v1/autocomplete?q=しんじゅく&limit=2");
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       suggestions: { place_id: string; location: object }[];
@@ -35,16 +35,16 @@ describe("GET /v1/autocomplete", () => {
   });
 
   it("type を繰り返して絞る", async () => {
-    const res = await get("/v1/autocomplete?input=新宿&type=sublocality&type=locality");
+    const res = await get("/v1/autocomplete?q=新宿&type=sublocality&type=locality");
     const body = (await res.json()) as { suggestions: { type: string }[] };
     expect(body.suggestions.map((s) => s.type)).toEqual(["locality", "sublocality"]);
   });
 
   it("誤りは共通の形で返す", async () => {
-    const res = await get("/v1/autocomplete?input=&limit=0");
+    const res = await get("/v1/autocomplete?q=&limit=0");
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
-    expect((await get("/v1/autocomplete?input=a&lat=35")).status).toBe(400);
+    expect((await get("/v1/autocomplete?q=a&lat=35")).status).toBe(400);
   });
 });
 
@@ -117,7 +117,7 @@ describe("GET /v1/nearby", () => {
 
 describe("GET /v1/search", () => {
   it("名前の途中の語の頭からも引く", async () => {
-    const res = await get("/v1/search?query=新宿南口");
+    const res = await get("/v1/search?q=新宿南口");
     const body = (await res.json()) as { places: { name: string }[] };
     expect(body.places.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
   });
