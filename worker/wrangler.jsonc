@@ -8,15 +8,18 @@
   "workers_dev": true,
   "routes": [{ "pattern": "places-search.queria.io", "custom_domain": true }],
   "preview_urls": true,
-  // data.queria.io の中身。places_search データセットの表を読む
-  "r2_buckets": [{ "binding": "DATA", "bucket_name": "queria" }],
   "vars": {
-    // 索引の置き場 (queria/places_search の FDL のリポジトリ、fdl.json の id)。refs/heads/main が指すバージョンを読む (src/source.ts)
-    "DATA_SOURCE": "febceae7-ec44-4782-b5fc-43dfc3b64c5b/",
+    // 索引のデータセット。data.queria.io/datasets/queria/places_search/ の refs/heads/main が指すバージョンを読む (src/source.ts)
+    // 読み取りの API トークンは secret の QUERIA_TOKEN (wrangler secret put QUERIA_TOKEN)
+    "DATASET": "queria/places_search",
   },
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、1 文字ごとに呼ぶ使い方では当たらない高さ
   // 住所の候補は Queria Geocoder の /v1/autocomplete で引く (src/address.ts)
-  "services": [{ "binding": "GEOCODER", "service": "queria-geocoder" }],
+  // data.queria.io は同じゾーンの Worker route なので、fetch ではなくサービスバインディングで呼ぶ
+  "services": [
+    { "binding": "GEOCODER", "service": "queria-geocoder" },
+    { "binding": "DATA_GATEWAY", "service": "queria-data-gateway" },
+  ],
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "4001", "simple": { "limit": 600, "period": 60 } },
   ],

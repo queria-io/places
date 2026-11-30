@@ -1,11 +1,12 @@
 // 索引の置き場。Queria の places_search データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
-// Parquet を、R2 から Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
+// Parquet を、data.queria.io から HTTP の Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
   type FooterCache,
+  type HttpOptions,
   open,
   openParquet,
   type ParquetFile,
-  r2Store,
+  httpStore,
   refreshing,
   type Store,
   tableFiles,
@@ -52,15 +53,19 @@ export const openTables = async (
 
 const loaders = new Map<string, () => Promise<{ version: string; tables: Tables }>>();
 
+/** データセット (handle/name) の FDL のリポジトリの URL */
+export const datasetUrl = (dataset: string): string =>
+  `https://data.queria.io/datasets/${dataset}/`;
+
 /** 読む先。TTL_MS のあいだ覚え、読み直しに失敗したら前の読む先を使い続ける */
 export const loadTables = (
-  bucket: R2Bucket,
-  source: string,
+  dataset: string,
+  http: HttpOptions,
   cache: FooterCache,
 ): Promise<{ version: string; tables: Tables }> => {
-  let loader = loaders.get(source);
+  let loader = loaders.get(dataset);
   if (!loader) {
-    const store = r2Store(bucket, source);
+    const store = httpStore(datasetUrl(dataset), http);
     loader = refreshing(
       async () => {
         const v = await open(store, "refs/heads/main");
@@ -69,7 +74,7 @@ export const loadTables = (
       TTL_MS,
       { onError: console.error },
     );
-    loaders.set(source, loader);
+    loaders.set(dataset, loader);
   }
   return loader();
 };

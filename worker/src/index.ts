@@ -12,10 +12,12 @@ import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
 import { loadTables, type Tables } from "./source";
 
 export type Env = {
-  /** data.queria.io の中身 */
-  DATA: R2Bucket;
-  /** 索引の置き場。Queria の places_search データセット (FDL のリポジトリ) の R2 のプレフィックス */
-  DATA_SOURCE: string;
+  /** 索引のデータセット (handle/name)。data.queria.io/datasets/<DATASET>/ から読む */
+  DATASET: string;
+  /** data.queria.io (Queria の data-gateway)。無ければふつうの fetch で読む */
+  DATA_GATEWAY?: Fetcher;
+  /** data.queria.io の API トークン。無ければ匿名で読む */
+  QUERIA_TOKEN?: string;
   /** IP ごとの回数の上限。テストでは無い */
   LIMITER?: RateLimit;
   /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
@@ -47,13 +49,16 @@ class Unavailable extends Error {}
 export type Load = (env: Env) => Promise<{ version: string; tables: Tables }>;
 
 /** フッターは拠点のキャッシュに置く。キーは置き場からのパスなので、置き場をキャッシュのキーに含める */
-const fromR2: Load = (env) =>
+const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway, QUERIA_TOKEN }) =>
   loadTables(
-    env.DATA,
-    env.DATA_SOURCE,
+    DATASET,
+    {
+      fetch: gateway ? (input, init) => gateway.fetch(input, init) : fetch,
+      headers: QUERIA_TOKEN ? { Authorization: `Bearer ${QUERIA_TOKEN}` } : {},
+    },
     cacheApiFooterCache(
       caches.default,
-      `https://fdl.invalid/footer/${encodeURIComponent(env.DATA_SOURCE)}/`,
+      `https://fdl.invalid/footer/${encodeURIComponent(DATASET)}/`,
     ),
   );
 
@@ -560,4 +565,4 @@ export const makeApp = (load: Load) => {
   return app;
 };
 
-export default makeApp(fromR2);
+export default makeApp(fromQueria);

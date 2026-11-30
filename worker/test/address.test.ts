@@ -98,7 +98,7 @@ describe("GET /v1/autocomplete の住所の候補", () => {
   it("場所の候補の後ろに kind が address の候補を足し、出典にアドレス・ベース・レジストリを入れる", async () => {
     const tables = await fixture();
     const app = makeApp(async () => ({ version: "test", tables }));
-    const env = { DATA: {} as R2Bucket, DATA_SOURCE: "", GEOCODER: geocoder(KIOI.slice(2, 3)) };
+    const env = { DATASET: "", GEOCODER: geocoder(KIOI.slice(2, 3)) };
     const res = await app.request("/v1/autocomplete?q=スターバックス", {}, env);
     const body = (await res.json()) as {
       suggestions: { place_id: string | null; kind: string }[];

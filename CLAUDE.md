@@ -3,7 +3,7 @@
 Queria Places Search。地名・駅・施設を入力の途中と座標から引く API。データとロジックを 1 つのリポジトリに置き、同じ PR で一緒に直す。設計は [DESIGN.md](DESIGN.md) が正。
 
 - 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places_search`）。毎月 `.github/workflows/sync.yml` が作り直す
-- `worker/`: Cloudflare Workers の API。FDL の `refs/heads/main` が指すバージョンの Parquet を R2 から Range で読む
+- `worker/`: Cloudflare Workers の API。FDL の `refs/heads/main` が指すバージョンの Parquet を data.queria.io から Range で読む
 
 守ること:
 
