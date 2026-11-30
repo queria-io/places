@@ -1,11 +1,12 @@
 // 索引の置き場。Queria の places_search データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
-// Parquet を、R2 から Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
+// Parquet を、data.queria.io から HTTP の Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
   type FooterCache,
+  type HttpOptions,
   open,
   openParquet,
   type ParquetFile,
-  r2Store,
+  httpStore,
   refreshing,
   type Store,
   tableFiles,
@@ -52,15 +53,38 @@ export const openTables = async (
 
 const loaders = new Map<string, () => Promise<{ version: string; tables: Tables }>>();
 
+/** 索引を読めなかった (502 unavailable で返す)。トークンの失効・上限の超過・data.queria.io の障害もここに入る */
+export class Unavailable extends Error {}
+
+/** データセット (handle/name) の FDL のリポジトリの URL */
+export const datasetUrl = (dataset: string): string =>
+  `https://data.queria.io/datasets/${dataset}/`;
+
+/**
+ * data.queria.io のデータセットの読み口。読みの失敗は Unavailable にする。
+ * 行グループの読みは検索の処理の中で走るので、ここで包まないと上限の超過などが 500 になる
+ */
+export const datasetStore = (dataset: string, http: HttpOptions): Store => {
+  const store = httpStore(datasetUrl(dataset), http);
+  const unavailable = (e: unknown): never => {
+    throw new Unavailable("索引を読めません", { cause: e });
+  };
+  return {
+    text: (key) => store.text(key).catch(unavailable),
+    size: (key) => store.size(key).catch(unavailable),
+    range: (key, offset, length) => store.range(key, offset, length).catch(unavailable),
+  };
+};
+
 /** 読む先。TTL_MS のあいだ覚え、読み直しに失敗したら前の読む先を使い続ける */
 export const loadTables = (
-  bucket: R2Bucket,
-  source: string,
+  dataset: string,
+  http: HttpOptions,
   cache: FooterCache,
 ): Promise<{ version: string; tables: Tables }> => {
-  let loader = loaders.get(source);
+  let loader = loaders.get(dataset);
   if (!loader) {
-    const store = r2Store(bucket, source);
+    const store = datasetStore(dataset, http);
     loader = refreshing(
       async () => {
         const v = await open(store, "refs/heads/main");
@@ -69,7 +93,7 @@ export const loadTables = (
       TTL_MS,
       { onError: console.error },
     );
-    loaders.set(source, loader);
+    loaders.set(dataset, loader);
   }
   return loader();
 };

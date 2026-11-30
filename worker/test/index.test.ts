@@ -5,7 +5,7 @@ import { fixture } from "./fixture";
 
 const tables = await fixture();
 const app = makeApp(async () => ({ version: "places_search-20261130-test", tables }));
-const env = { DATA: {} as R2Bucket, DATA_SOURCE: "" };
+const env = { DATASET: "" };
 const get = (path: string) => app.request(path, {}, env);
 const post = (path: string, body: unknown) =>
   app.request(
