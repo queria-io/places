@@ -101,10 +101,10 @@ describe("GET /v1/autocomplete の住所の候補", () => {
     const env = { DATASET: "", GEOCODER: geocoder(KIOI.slice(2, 3)) };
     const res = await app.request("/v1/autocomplete?q=スターバックス", {}, env);
     const body = (await res.json()) as {
-      suggestions: { place_id: string | null; kind: string }[];
+      places: { place_id: string | null; kind: string }[];
       source: { attribution: string[] };
     };
-    expect(body.suggestions.at(-1)).toMatchObject({ place_id: null, kind: "address" });
+    expect(body.places.at(-1)).toMatchObject({ place_id: null, kind: "address" });
     expect(body.source.attribution.some((a) => a.includes("アドレス・ベース・レジストリ"))).toBe(
       true,
     );

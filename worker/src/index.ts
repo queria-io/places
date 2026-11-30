@@ -28,13 +28,13 @@ const MAX_LIMIT = 20;
 const BATCH_MAX = 100;
 const RATE_LIMIT = "1 つの IP アドレスから 1 分に 600 回まで";
 
-const STATUS: Record<ErrorCode, 400 | 404 | 405 | 429 | 502 | 500> = {
+/** エラーの code と HTTP のステータス。ジオコーダーと同じく internal は 502 */
+const STATUS: Record<ErrorCode, 400 | 404 | 405 | 429 | 502> = {
   invalid_request: 400,
   not_found: 404,
   method_not_allowed: 405,
   rate_limited: 429,
-  unavailable: 502,
-  internal: 500,
+  internal: 502,
 };
 
 const fail = (c: Context, code: ErrorCode, message: string) =>
@@ -74,7 +74,7 @@ export const makeApp = (load: Load) => {
 
   app.onError((err, c) => {
     console.error(err);
-    if (err instanceof Unavailable) return fail(c, "unavailable", "索引を読めません");
+    if (err instanceof Unavailable) return fail(c, "internal", "索引を読めません");
     return fail(c, "internal", "サーバーで問題が起きました");
   });
 
@@ -103,8 +103,6 @@ export const makeApp = (load: Load) => {
     })
     .openapi("Source");
 
-  const Location = z.object({ lat: z.number(), lng: z.number() });
-
   const Kind = z
     .enum(["prefecture", "city", "former_city", "town", "station", "poi", "address"])
     .openapi({
@@ -123,13 +121,17 @@ export const makeApp = (load: Load) => {
       type: z
         .string()
         .openapi({ description: "場所の種類 (train_station・bus_stop・hospital など)" }),
-      location: Location,
+      lat: z.number(),
+      lng: z.number(),
     })
     .openapi("Suggestion");
 
   const Place = Suggestion.extend({
     reading: z.string().nullable().openapi({ description: "読み (カタカナ)" }),
-    lg_code: z.string().nullable().openapi({ description: "所在する市区町村の地方公共団体コード" }),
+    lg_code: z
+      .string()
+      .nullable()
+      .openapi({ description: "所在する市区町村の地方公共団体コード (6 桁、検査数字つき)" }),
     lines: z.array(z.string()).nullable().openapi({ description: "駅の路線" }),
     source_url: z.string().openapi({ description: "元のデータの説明のページ" }),
   }).openapi("Place");
@@ -212,7 +214,7 @@ export const makeApp = (load: Load) => {
         content: {
           "application/json": {
             schema: z
-              .object({ suggestions: z.array(Suggestion), source: Source })
+              .object({ places: z.array(Suggestion), source: Source })
               .openapi("AutocompleteResponse"),
           },
         },
@@ -241,7 +243,7 @@ export const makeApp = (load: Load) => {
     const places = withAddresses(found, addressed, n);
     return c.json(
       {
-        suggestions: places.map(suggestion),
+        places: places.map(suggestion),
         source: sourceOf(
           version,
           places.map((p) => p.place_id),
