@@ -16,8 +16,6 @@ export type Env = {
   DATASET: string;
   /** data.queria.io (Queria の data-gateway)。無ければふつうの fetch で読む */
   DATA_GATEWAY?: Fetcher;
-  /** data.queria.io の API トークン。無ければ匿名で読む */
-  QUERIA_TOKEN?: string;
   /** IP ごとの回数の上限。テストでは無い */
   LIMITER?: RateLimit;
   /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
@@ -46,12 +44,11 @@ const fail = (c: Context, code: ErrorCode, message: string) =>
 export type Load = (env: Env) => Promise<{ version: string; tables: Tables }>;
 
 /** フッターは拠点のキャッシュに置く。キーは置き場からのパスなので、置き場をキャッシュのキーに含める */
-const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway, QUERIA_TOKEN }) =>
+const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway }) =>
   loadTables(
     DATASET,
     {
       fetch: gateway ? (input, init) => gateway.fetch(input, init) : fetch,
-      headers: QUERIA_TOKEN ? { Authorization: `Bearer ${QUERIA_TOKEN}` } : {},
     },
     cacheApiFooterCache(
       caches.default,
