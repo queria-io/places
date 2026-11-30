@@ -97,7 +97,8 @@ def model(dbt, session):
     dbt.config(materialized="table")
     places = dbt.ref("place").to_arrow_table().select(COLUMNS)
     # Leave out the places another source already holds (place_same)
-    same = set(dbt.ref("place_same").to_arrow_table()["place_id"].to_pylist())
+    left_out = dbt.ref("place_same")
+    same = set(left_out.to_arrow_table()["place_id"].to_pylist())
     places = places.filter(pa.array([p not in same for p in places["place_id"].to_pylist()]))
     read, later_words = _reader(), _splitter()
     index, keys, wholes = [], [], []

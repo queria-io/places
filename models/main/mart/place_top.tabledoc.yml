@@ -1,7 +1,7 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
 title: 短い入力の上位の候補
 description: |-
-  前方一致するキーが 4,096 行を超える接頭辞について、上位 20 件と種類ごとの上位 20 件の候補を前もって並べたものです。1 行が 1 つの接頭辞の 1 件の候補です。
+  前方一致するキーが 4,096 行を超える接頭辞について、上位 20 件と、公的な一覧の種類ごとの上位 20 件の候補を前もって並べたものです。1 行が 1 つの接頭辞の 1 件の候補です。
 sources: [address-br, nlftp, census, gsi, geoshape, overture]
 columns:
   - name: prefix

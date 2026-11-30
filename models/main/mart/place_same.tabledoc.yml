@@ -1,7 +1,7 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
 title: 重なっている場所
 description: |-
-  複数の出典が同じ場所を持つとき（公的な一覧と Overture の両方にある役所など）、検索の索引から外す場所です。1 行が外す 1 件の場所です。正規化した名前が同じで、点の高い（importance が大きい）場所から 300m 以内にあるものを外します。外した場所も place には残るので、ID で引けます。
+  複数の出典が同じ場所を持つとき（公的な一覧と Overture の両方にある役所など）、検索の索引から外す場所です。1 行が外す 1 件の場所です。正規化した名前が同じで、点の高い（importance が大きい）場所から 300m 以内にあり、種類が同じか、どちらも駅・バス停でないものを外します（駅とバス停は施設の名前を付けることが多いので、同じ種類の駅・バス停とだけ重ねます）。外した場所も place には残るので、ID で引けます。
 sources: [address-br, nlftp, census, gsi, geoshape, overture]
 columns:
   - name: place_id
