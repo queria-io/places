@@ -9,7 +9,7 @@ import { addresses, withAddresses } from "./address";
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
-import { loadTables, type Tables } from "./source";
+import { loadTables, type Tables, Unavailable } from "./source";
 
 export type Env = {
   /** 索引のデータセット (handle/name)。data.queria.io/datasets/<DATASET>/ から読む */
@@ -41,9 +41,6 @@ const STATUS: Record<ErrorCode, 400 | 404 | 405 | 429 | 502 | 500> = {
 
 const fail = (c: Context, code: ErrorCode, message: string) =>
   c.json(errorBody(code, message), STATUS[code], { "Cache-Control": "no-store" });
-
-/** 索引を読めなかった (502 unavailable で返す) */
-class Unavailable extends Error {}
 
 /** 索引を読む。テストでは手元の Parquet を渡す */
 export type Load = (env: Env) => Promise<{ version: string; tables: Tables }>;
