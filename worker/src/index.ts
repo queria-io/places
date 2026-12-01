@@ -6,7 +6,6 @@ import type { Context } from "hono";
 import { cors } from "hono/cors";
 
 import { addresses, withAddresses } from "./address";
-import { LANGS } from "./type-label";
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
@@ -143,7 +142,7 @@ export const makeApp = (load: Load) => {
         .openapi({ description: "場所の種類 (train_station・bus_stop・hospital など)" }),
       type_label: z.string().openapi({
         description:
-          "種類の表示名 (駅・ATM・病院など)。言語は lang で選ぶ。同じ名前の候補を見分けるために名前と並べて出す。日本語の表示名の無い種類は英語の表示名",
+          "種類の日本語の表示名 (駅・ATM・病院など)。同じ名前の候補を見分けるために名前と並べて出す。表示名の無い種類は type と同じ",
         example: "駅",
       }),
       lat: z.number(),
@@ -206,14 +205,6 @@ export const makeApp = (load: Load) => {
       description: "この種類の場所だけを返す。type=train_station&type=bus_stop のように繰り返す",
     } as never);
 
-  const langParam = z
-    .enum(LANGS)
-    .optional()
-    .openapi({
-      param: { name: "lang", in: "query" },
-      description: "type_label の言語 (ja・en)。既定は ja",
-    } as never);
-
   const limitParam = (fallback: number) =>
     z
       .string()
@@ -248,7 +239,6 @@ export const makeApp = (load: Load) => {
         lng: number("lng", -180, 180),
         type: typeParam,
         limit: limitParam(10),
-        lang: langParam,
       }),
     },
     responses: {
@@ -267,7 +257,7 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(autocompleteRoute, async (c) => {
-    const { q, lat, lng, type, limit, lang } = c.req.valid("query");
+    const { q, lat, lng, type, limit } = c.req.valid("query");
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
@@ -285,7 +275,7 @@ export const makeApp = (load: Load) => {
     const places = withAddresses(found, addressed, n);
     return c.json(
       {
-        places: places.map((p) => suggestion(p, lang)),
+        places: places.map(suggestion),
         source: sourceOf(version, places),
       },
       200,
@@ -314,7 +304,6 @@ export const makeApp = (load: Load) => {
         lng: number("lng", -180, 180),
         type: typeParam,
         limit: limitParam(10),
-        lang: langParam,
       }),
     },
     responses: {
@@ -333,7 +322,7 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(searchRoute, async (c) => {
-    const { q, lat, lng, type, limit, lang } = c.req.valid("query");
+    const { q, lat, lng, type, limit } = c.req.valid("query");
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
@@ -362,7 +351,7 @@ export const makeApp = (load: Load) => {
     const places = withAddresses(found, addressed, limit ?? 10);
     return c.json(
       {
-        places: places.map((p) => suggestion(p, lang)),
+        places: places.map(suggestion),
         source: sourceOf(version, places),
       },
       200,
@@ -392,7 +381,6 @@ export const makeApp = (load: Load) => {
           } as never),
         type: typeParam,
         limit: limitParam(10),
-        lang: langParam,
       }),
     },
     responses: {
@@ -418,7 +406,7 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(nearbyRoute, async (c) => {
-    const { lat, lng, radius = 500, type, limit, lang } = c.req.valid("query");
+    const { lat, lng, radius = 500, type, limit } = c.req.valid("query");
     if (lat === undefined || lng === undefined) {
       return fail(c, "invalid_request", "lat と lng を渡してください") as never;
     }
@@ -438,7 +426,7 @@ export const makeApp = (load: Load) => {
     });
     return c.json(
       {
-        places: places.map((p) => ({ ...suggestion(p, lang), distance_m: p.distance_m })),
+        places: places.map((p) => ({ ...suggestion(p), distance_m: p.distance_m })),
         source: sourceOf(version, places),
       },
       200,
@@ -468,7 +456,6 @@ export const makeApp = (load: Load) => {
             example: "9e393e15-cdb7-576e-8f7a-667184a7e349",
           } as never),
       }),
-      query: z.object({ lang: langParam }),
     },
     responses: {
       200: {
@@ -488,13 +475,9 @@ export const makeApp = (load: Load) => {
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
     if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
-    return c.json(
-      { place: detail(p, c.req.valid("query").lang), source: sourceOf(version, [p]) },
-      200,
-      {
-        "Cache-Control": "public, max-age=300",
-      },
-    );
+    return c.json({ place: detail(p), source: sourceOf(version, [p]) }, 200, {
+      "Cache-Control": "public, max-age=300",
+    });
   });
 
   const batchRoute = createRoute({
@@ -503,7 +486,6 @@ export const makeApp = (load: Load) => {
     summary: "ID から場所の詳細をまとめて返す",
     description: `ID を 1 回に ${BATCH_MAX} 件まで JSON の place_ids で渡す。結果は渡した ID と同じ順・同じ数で返し、無い ID はその要素を error にする`,
     request: {
-      query: z.object({ lang: langParam }),
       body: {
         content: {
           "application/json": {
@@ -540,9 +522,7 @@ export const makeApp = (load: Load) => {
       {
         results: ids.map((id) => {
           const p = found.get(id);
-          return p
-            ? { place: detail(p, c.req.valid("query").lang) }
-            : errorBody("not_found", "その ID の場所はありません");
+          return p ? { place: detail(p) } : errorBody("not_found", "その ID の場所はありません");
         }),
         source: sourceOf(version, [...found.values()]),
       },
