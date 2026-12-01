@@ -27,7 +27,7 @@ curl -G http://localhost:8787/v1/autocomplete --data-urlencode "q=しんじゅ�
 
 Cloudflare の Workers Builds が、`main` に入った変更を `npx wrangler deploy` で本番（`queria-places-search`）にデプロイします。PR をマージすると本番に出ます。`main` 以外のブランチへの push では `npx wrangler versions upload` を実行し、本番に出さないバージョン（プレビューの URL）だけを作ります。どちらもルートは `worker/` で、ビルドのコマンドはありません。
 
-Worker は索引を `refs/heads/main` が指すバージョンから読むので、Sync で索引が新しくなってもデプロイは要りません。索引の列やファイルの分け方を変えるときは、索引の変更と Worker の変更を別の PR にします。同じ PR にすると、マージの直後に新しい Worker が古い索引を読みます。索引の PR をマージして Sync が終わったら、すぐに Worker の PR をマージします。
+Worker は索引を `refs/heads/main` が指すバージョンから読むので、Sync（`.github/workflows/sync.yml`、Actions では Apply）で索引が新しくなってもデプロイは要りません。索引の列やファイルの分け方を変えるときは、索引の変更と Worker の変更を同じ PR に入れます。マージすると Worker はすぐにデプロイされますが、索引は Sync が終わるまで前のバージョンのままです。そのあいだも答えを返すには、Worker を前の索引と新しい索引の両方を読めるようにしてマージし、Sync が終わってから前の索引の読み方を消す PR を出します。
 
 ## データセット（直下）
 
