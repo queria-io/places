@@ -47,6 +47,14 @@ const ATTRIBUTION_BY_SOURCE: Record<string, readonly string[]> = {
     "各自治体の食品営業許可台帳・環境衛生施設台帳と AllThePlaces（alltheplaces.xyz）を Queria が突き合わせた「営業中の店（統合 POI）」を加工して作成",
     ABR,
   ],
+  childcare: [
+    "東京都福祉局「社会福祉施設等一覧」、東京都内の区市町村の自治体標準オープンデータセット（子育て施設一覧）を加工して作成",
+    ABR,
+  ],
+  public_city: [
+    "東京都内の区市町村の自治体標準オープンデータセット（公共施設一覧）を加工して作成",
+    ABR,
+  ],
   /** ジオコーダーから足した住所の候補 (ID を持たない番地・丁目) */
   address: [ABR],
 };
