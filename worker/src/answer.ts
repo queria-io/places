@@ -100,6 +100,9 @@ export const detail = (p: PlaceRow) => ({
 
 export type ErrorCode =
   | "invalid_request"
+  | "invalid_key"
+  | "key_suspended"
+  | "origin_not_allowed"
   | "not_found"
   | "method_not_allowed"
   | "rate_limited"

@@ -7,6 +7,7 @@ import { cors } from "hono/cors";
 
 import { addresses, withAddresses } from "./address";
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
+import { checkKey, type KeyService } from "./keys";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
@@ -17,8 +18,8 @@ export type Env = {
   DATASET: string;
   /** data.queria.io (Queria の data-gateway)。無ければふつうの fetch で読む */
   DATA_GATEWAY?: Fetcher;
-  /** IP ごとの回数の上限。テストでは無い */
-  LIMITER?: RateLimit;
+  /** API キーの照合と回数の上限 (src/keys.ts)。無ければ照合しない (テスト・手元) */
+  KEYS?: KeyService;
   /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
   GEOCODER?: Fetcher;
 };
@@ -27,11 +28,15 @@ const API_VERSION = "0.1.0";
 const MAX_INPUT_LENGTH = 100;
 const MAX_LIMIT = 20;
 const BATCH_MAX = 100;
-const RATE_LIMIT = "1 つの IP アドレスから 1 分に 600 回まで";
+const RATE_LIMIT =
+  "無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回、キーなしは IP アドレスごとに 1 分に 10 回・1 日 100 回まで";
 
 /** エラーの code と HTTP のステータス。ジオコーダーと同じく internal は 502 */
-const STATUS: Record<ErrorCode, 400 | 404 | 405 | 429 | 502> = {
+const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 405 | 429 | 502> = {
   invalid_request: 400,
+  invalid_key: 401,
+  key_suspended: 403,
+  origin_not_allowed: 403,
   not_found: 404,
   method_not_allowed: 405,
   rate_limited: 429,
@@ -98,12 +103,11 @@ export const makeApp = (load: Load) => {
 
   app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"] }));
 
-  // 鍵は呼んだ元の IP。上限は Cloudflare の拠点ごとに数えるので目安
+  // API キーと Origin を照合し、回数の上限を数える (src/keys.ts)。索引を読む前に断る
   app.use("/v1/*", async (c, next) => {
-    const ip = c.req.header("cf-connecting-ip");
-    if (c.env.LIMITER && ip && !(await c.env.LIMITER.limit({ key: ip })).success) {
-      return fail(c, "rate_limited", "呼び出しが多すぎます。少し待ってから呼んでください");
-    }
+    if (c.req.method === "OPTIONS") return next();
+    const checked = await checkKey(c.env.KEYS, "places-search", c.req.raw);
+    if (!checked.ok) return fail(c, checked.code, checked.message);
     return next();
   });
 
@@ -165,12 +169,14 @@ export const makeApp = (load: Load) => {
 
   const errors = (codes: (400 | 404 | 429 | 502)[]) =>
     Object.fromEntries(
-      codes.map((code) => [
+      [...codes, ...([401, 403] as const)].map((code) => [
         code,
         {
           content: { "application/json": { schema: ErrorSchema } },
           description: {
             400: "パラメータが不正",
+            401: "API キーが正しくない (invalid_key)",
+            403: "キーが止められている (key_suspended) か、キーに登録していない Origin から呼んだ (origin_not_allowed)",
             404: "その ID の場所が無い",
             429: `リクエストの回数が上限 (${RATE_LIMIT}) を超えた`,
             502: "索引を読めない",
@@ -526,13 +532,23 @@ export const makeApp = (load: Load) => {
     );
   });
 
+  app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyQuery", {
+    type: "apiKey",
+    in: "query",
+    name: "key",
+  });
+  app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyBearer", {
+    type: "http",
+    scheme: "bearer",
+  });
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
+    security: [{ ApiKeyQuery: [] }, { ApiKeyBearer: [] }, {}],
     info: {
       title: "Queria Places Search",
       version: API_VERSION,
       description: [
-        "日本の地名 (都道府県・市区町村・町字)・駅・施設を引く無料の API。合併などで無くなった旧市町村は検索に出さず、/v1/places/{place_id} でだけ引ける。API キーは不要。",
+        "日本の地名 (都道府県・市区町村・町字)・駅・施設を引くAPI。合併などで無くなった旧市町村は検索に出さず、/v1/places/{place_id} でだけ引ける。",
         [
           "- `GET /v1/autocomplete`: 入力の途中から候補を返す",
           "- `GET /v1/search`: 文字で場所を検索し、近い順に寄せて返す",
@@ -540,7 +556,8 @@ export const makeApp = (load: Load) => {
           "- `GET /v1/places/{place_id}`: ID から詳細を返す",
           `- \`POST /v1/places/batch\`: ID から詳細を ${BATCH_MAX} 件までまとめて返す`,
         ].join("\n"),
-        `${RATE_LIMIT}。結果を公開するときは \`source.attribution\` の出典も表示する。`,
+        "API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する。",
+        `呼び出しの回数の上限は、${RATE_LIMIT}。無料のキーで結果を公開するときは \`source.attribution\` の出典も表示する。`,
         "場所の ID は、元のデータのコード (駅・町字・学校・避難場所・Overture の ID) か、市区町村コードと名前 (医療機関・公共施設・福祉施設は一覧の住所も) から作る。データを更新しても同じ場所は同じ ID のままで、名前か市区町村 (と住所) が変わったときだけ変わる。",
         "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。",
       ].join("\n\n"),

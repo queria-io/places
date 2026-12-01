@@ -17,11 +17,11 @@
   // data.queria.io は同じゾーンの Worker route なので、fetch ではなくサービスバインディングで呼ぶ。
   // entrypoint の Internal は Queria の API の Worker 用の入口で、トークンなしで公開データを読める
   "services": [
-    { "binding": "GEOCODER", "service": "queria-geocoder" },
+    // 住所の候補。この入口でキーを照合して数えたので、ジオコーダーの Internal はキーを照合しない
+    { "binding": "GEOCODER", "service": "queria-geocoder", "entrypoint": "Internal" },
     { "binding": "DATA_GATEWAY", "service": "queria-data-gateway", "entrypoint": "Internal" },
-  ],
-  "ratelimits": [
-    { "name": "LIMITER", "namespace_id": "4001", "simple": { "limit": 600, "period": 60 } },
+    // API キーの照合と回数の上限 (src/keys.ts)。queria.io の queria-api-keys
+    { "binding": "KEYS", "service": "queria-api-keys" },
   ],
   "observability": { "enabled": true, "head_sampling_rate": 1, "issues": { "enabled": true } },
 }
