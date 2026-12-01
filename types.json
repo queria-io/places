@@ -1,0 +1,1892 @@
+[
+  {
+    "type": "prefecture",
+    "label": "都道府県",
+    "defined_by": "queria",
+    "listed": true,
+    "description": "デジタル庁のアドレス・ベース・レジストリの都道府県"
+  },
+  {
+    "type": "municipality",
+    "label": "市区町村",
+    "defined_by": "queria",
+    "listed": true,
+    "description": "デジタル庁のアドレス・ベース・レジストリの市区町村。政令指定都市は市と区の両方"
+  },
+  {
+    "type": "former_municipality",
+    "label": "旧市町村",
+    "defined_by": "queria",
+    "listed": true,
+    "description": "合併などで今は無い市町村。ROIS-DS 人文学オープンデータ共同利用センターの歴史的行政区域データセット。/v1/places でだけ引ける"
+  },
+  {
+    "type": "machiaza",
+    "label": "町字",
+    "defined_by": "queria",
+    "listed": true,
+    "description": "デジタル庁のアドレス・ベース・レジストリの町字（大字・町・丁目）"
+  },
+  {
+    "type": "address",
+    "label": "住所",
+    "defined_by": "queria",
+    "listed": false,
+    "description": "番地・地番までの住所。ジオコーダーの候補で、場所の ID を持たない"
+  },
+  {
+    "type": "bus_stop",
+    "label": "バス停",
+    "defined_by": "queria",
+    "listed": true,
+    "description": "国土数値情報のバス停留所。同じ市区町村の同じ名前の停留所は 1 件"
+  },
+  {
+    "type": "evacuation_site",
+    "label": "避難場所",
+    "defined_by": "queria",
+    "listed": true,
+    "description": "国土地理院の指定緊急避難場所"
+  },
+  {
+    "type": "point_of_interest",
+    "label": "施設",
+    "defined_by": "queria",
+    "listed": false,
+    "description": "種類を判定できない施設"
+  },
+  {
+    "type": "adult_entertainment_venue",
+    "label": "成人向け娯楽",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "agricultural_service",
+    "label": "農業サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "air_transport_facility_or_service",
+    "label": "航空",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "airport",
+    "label": "空港",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "alcoholic_beverage_venue",
+    "label": "酒場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "amusement_attraction",
+    "label": "アトラクション",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "amusement_park",
+    "label": "遊園地",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "animal_and_pet_store",
+    "label": "ペットショップ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "animal_attraction",
+    "label": "動物とふれあえる施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "animal_or_pet_service",
+    "label": "ペットサービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "apartment",
+    "label": "アパート",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "aquarium",
+    "label": "水族館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "arcade",
+    "label": "ゲームセンター",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "art_gallery",
+    "label": "ギャラリー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "arts_and_crafts_space",
+    "label": "工房",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "arts_and_entertainment",
+    "label": "娯楽",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "arts_crafts_and_hobby_store",
+    "label": "手芸・ホビー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "astrological_advising",
+    "label": "占星術",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "atm",
+    "label": "ATM",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "attorney_or_law_firm",
+    "label": "法律事務所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "auto_dealer",
+    "label": "自動車販売",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "automotive_service",
+    "label": "自動車整備",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "b2b_energy_and_utility_service",
+    "label": "エネルギー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "b2b_industrial_and_machine_service",
+    "label": "産業機械",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "b2b_office_and_professional_service",
+    "label": "法人向け専門サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "b2b_science_and_technology_service",
+    "label": "科学技術サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "b2b_service",
+    "label": "法人向けサービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "b2b_transportation_and_storage_service",
+    "label": "物流",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "bank_or_credit_union",
+    "label": "銀行・信用金庫",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "bar",
+    "label": "バー・居酒屋",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "beach",
+    "label": "海岸",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "bed_and_breakfast",
+    "label": "民宿",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "behavioral_or_mental_health_clinic",
+    "label": "心療内科・精神科",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "books_music_and_video_store",
+    "label": "書店・CD・DVD",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "brewery",
+    "label": "醸造所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "bridge",
+    "label": "橋",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "buddhist_place_of_worship",
+    "label": "寺院",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "building_or_construction_service",
+    "label": "建設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "built_feature",
+    "label": "建造物",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "cafe",
+    "label": "カフェ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "campground",
+    "label": "キャンプ場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "campus_building",
+    "label": "校舎",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "canal",
+    "label": "運河・水路",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "casino",
+    "label": "カジノ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "castle",
+    "label": "城",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "casual_eatery",
+    "label": "軽食",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "cemetery",
+    "label": "墓地・霊園",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "christian_place_of_worship",
+    "label": "教会",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "civic_center",
+    "label": "市民会館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "civic_organization",
+    "label": "市民団体",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "coffee_shop",
+    "label": "喫茶店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "college_university",
+    "label": "大学",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "文部科学省の学校コードの大学・短期大学・高等専門学校"
+  },
+  {
+    "type": "comedy_club",
+    "label": "演芸場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "community_and_government",
+    "label": "公共施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "community_center",
+    "label": "公民館・集会施設",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "国土数値情報と市区町村の公共施設の一覧の公民館・集会施設"
+  },
+  {
+    "type": "complementary_and_alternative_medicine",
+    "label": "整体・鍼灸",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "condominium",
+    "label": "マンション",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "convenience_store",
+    "label": "コンビニ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "corporate_or_business_office",
+    "label": "事業所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "courthouse",
+    "label": "裁判所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "cultural_center",
+    "label": "文化センター",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "dance_club",
+    "label": "クラブ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "dental_clinic",
+    "label": "歯科",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "医療情報ネットと国土数値情報の歯科診療所"
+  },
+  {
+    "type": "department_store",
+    "label": "百貨店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "design_service",
+    "label": "デザイン",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "diagnostics_imaging_or_lab_service",
+    "label": "検査機関",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "discount_store",
+    "label": "ディスカウントストア",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "distillery",
+    "label": "蒸留所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "dog_park",
+    "label": "ドッグラン",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "education",
+    "label": "教育",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "educational_facility",
+    "label": "教育施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "educational_service",
+    "label": "教育サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "electric_utility_provider",
+    "label": "電力",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "electronics_store",
+    "label": "家電店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "elementary_school",
+    "label": "小学校",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "文部科学省の学校コードの小学校・義務教育学校"
+  },
+  {
+    "type": "embassy",
+    "label": "大使館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "emergency_department",
+    "label": "救急外来",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "emergency_or_urgent_care_facility",
+    "label": "救急医療施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "environmental_or_ecological_service",
+    "label": "環境サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "ev_charging_station",
+    "label": "EV 充電スタンド",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "event_or_party_service",
+    "label": "イベントサービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "event_venue",
+    "label": "イベント会場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "fairgrounds",
+    "label": "催事場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "family_service",
+    "label": "家庭向けサービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "farm",
+    "label": "農場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "farmers_market",
+    "label": "直売所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "fashion_and_apparel_store",
+    "label": "衣料品店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "fast_food_restaurant",
+    "label": "ファストフード",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "ferry_service",
+    "label": "フェリー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "festival_venue",
+    "label": "祭りの会場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "financial_service",
+    "label": "金融",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "fire_station",
+    "label": "消防署",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "fitness_studio",
+    "label": "フィットネススタジオ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "flowers_and_gifts_store",
+    "label": "花・ギフト",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "food_and_beverage_store",
+    "label": "食品店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "food_and_drink",
+    "label": "飲食",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "food_bank",
+    "label": "フードバンク",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "food_court",
+    "label": "フードコート",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "food_service",
+    "label": "給食・ケータリング",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "food_truck_stand",
+    "label": "キッチンカー・屋台",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "forest",
+    "label": "森林",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "fort",
+    "label": "砦",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "fueling_station",
+    "label": "燃料スタンド",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "gaming_venue",
+    "label": "ゲームセンター・パチンコ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "garden",
+    "label": "庭園",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "gas_station",
+    "label": "ガソリンスタンド",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "general_hospital",
+    "label": "総合病院",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "geographic_entities",
+    "label": "地形",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "golf_course",
+    "label": "ゴルフ場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "government_department",
+    "label": "行政機関",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "government_office",
+    "label": "官公庁",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "ground_transport_facility_or_service",
+    "label": "陸上交通",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "gym",
+    "label": "ジム",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "hardware_home_and_garden_store",
+    "label": "ホームセンター",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "health_care",
+    "label": "医療",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "high_school",
+    "label": "高校",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "文部科学省の学校コードの高等学校"
+  },
+  {
+    "type": "hindu_place_of_worship",
+    "label": "ヒンドゥー教寺院",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "historic_site",
+    "label": "史跡",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "home_service",
+    "label": "住まいのサービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "hospital",
+    "label": "病院",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "医療情報ネットと国土数値情報の病院"
+  },
+  {
+    "type": "hot_springs",
+    "label": "温泉",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "hotel",
+    "label": "ホテル",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "housing_or_property_service",
+    "label": "住宅サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "industrial_facility_or_service",
+    "label": "工場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "inn",
+    "label": "旅館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "island",
+    "label": "島",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "jail_or_prison",
+    "label": "刑務所・拘置所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "jewish_place_of_worship",
+    "label": "シナゴーグ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "kiosk",
+    "label": "売店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "labor_union",
+    "label": "労働組合",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "lake",
+    "label": "湖沼",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "国土数値情報の湖沼"
+  },
+  {
+    "type": "land_feature",
+    "label": "地形",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "laundry_service",
+    "label": "クリーニング・コインランドリー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "legal_service",
+    "label": "法務サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "library",
+    "label": "図書館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "lighthouse",
+    "label": "灯台",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "lodging",
+    "label": "宿泊施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "lounge",
+    "label": "ラウンジ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "manufacturer",
+    "label": "製造業",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "marina",
+    "label": "マリーナ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "market",
+    "label": "市場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "media_service",
+    "label": "メディア",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "medical_service",
+    "label": "医療サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "memorial_site",
+    "label": "慰霊碑",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "middle_school",
+    "label": "中学校",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "文部科学省の学校コードの中学校"
+  },
+  {
+    "type": "military_base",
+    "label": "基地",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "military_site",
+    "label": "軍事施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "monument",
+    "label": "記念碑",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "mountain",
+    "label": "山",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "movie_theater",
+    "label": "映画館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "museum",
+    "label": "博物館・美術館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "music_venue",
+    "label": "ライブハウス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "musical_instrument_and_pro_audio_store",
+    "label": "楽器店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "muslim_place_of_worship",
+    "label": "モスク",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "national_park",
+    "label": "国立公園",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "natural_gas_utility_provider",
+    "label": "ガス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "nature_reserve",
+    "label": "自然保護区",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "nightlife_venue",
+    "label": "ナイトスポット",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "non_alcoholic_beverage_venue",
+    "label": "ドリンクスタンド",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "office_supply_store",
+    "label": "事務用品店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "outpatient_care_facility",
+    "label": "外来診療",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "park",
+    "label": "公園",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "parking",
+    "label": "駐車場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "performing_arts_venue",
+    "label": "ホール",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "personal_care_and_beauty_store",
+    "label": "化粧品店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "personal_or_beauty_service",
+    "label": "美容・身の回りのサービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "pharmacy_and_drug_store",
+    "label": "薬局・ドラッグストア",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "physical_medicine_and_rehabilitation",
+    "label": "リハビリテーション",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "pier",
+    "label": "桟橋",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "place_of_learning",
+    "label": "学習施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "place_of_worship",
+    "label": "礼拝所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "planetarium",
+    "label": "プラネタリウム",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "playground",
+    "label": "遊び場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "police_station",
+    "label": "警察署・交番",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "political_organization",
+    "label": "政治団体",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "preschool",
+    "label": "幼稚園・保育所",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "文部科学省の学校コードの幼稚園・認定こども園と、福祉施設・保育所の一覧の保育所"
+  },
+  {
+    "type": "primary_care_or_general_clinic",
+    "label": "診療所",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "医療情報ネットと国土数値情報の診療所"
+  },
+  {
+    "type": "printing_service",
+    "label": "印刷",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "private_lodging",
+    "label": "民泊",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "professional_service",
+    "label": "専門サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "psychic_advising",
+    "label": "占い",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "public_fountain",
+    "label": "噴水",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "public_plaza",
+    "label": "広場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "public_restroom",
+    "label": "公衆トイレ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "public_safety_service",
+    "label": "防災・安全",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "public_transit_facility_or_service",
+    "label": "公共交通",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "public_utility",
+    "label": "公益事業",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "radio_station",
+    "label": "ラジオ局",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "rail_facility_or_service",
+    "label": "鉄道施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "real_estate_service",
+    "label": "不動産",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "recreational_equipment_rental",
+    "label": "レジャー用品レンタル",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "recreational_trail_or_path",
+    "label": "遊歩道",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "religious_landmark",
+    "label": "宗教の名所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "religious_organization",
+    "label": "宗教団体",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "rental_service",
+    "label": "レンタル",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "reproductive_perinatal_and_womens_care",
+    "label": "産婦人科",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "research_institute",
+    "label": "研究所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "resort",
+    "label": "リゾート",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "rest_stop",
+    "label": "道の駅・休憩所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "restaurant",
+    "label": "飲食店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "river",
+    "label": "川",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "rodeo",
+    "label": "ロデオ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "rv_park",
+    "label": "オートキャンプ場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "science_attraction",
+    "label": "科学館",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sculpture_statue",
+    "label": "像",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "second_hand_store",
+    "label": "リサイクルショップ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "security_service",
+    "label": "警備",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "senior_living_facility",
+    "label": "高齢者施設",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "介護サービス情報公表システムと福祉施設の一覧の、入所・入居する高齢者の施設"
+  },
+  {
+    "type": "shipping_or_delivery_service",
+    "label": "配送サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "shopping",
+    "label": "店舗",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "shopping_mall",
+    "label": "ショッピングモール",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "skate_park",
+    "label": "スケートパーク",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "skating_rink",
+    "label": "スケートリンク",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "smoothie_juice_bar",
+    "label": "ジューススタンド",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "social_club",
+    "label": "社交クラブ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "social_or_community_service",
+    "label": "地域サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "specialized_health_care",
+    "label": "専門医療",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "specialized_medical_facility",
+    "label": "専門医療施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "specialty_hospital",
+    "label": "専門病院",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "specialty_school",
+    "label": "専門学校・教室",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "specialty_store",
+    "label": "専門店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "spiritual_advising",
+    "label": "スピリチュアル",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sport_court",
+    "label": "コート",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sport_field",
+    "label": "グラウンド",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sport_league",
+    "label": "スポーツリーグ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sport_or_fitness_facility",
+    "label": "スポーツ施設",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sport_or_recreation_club",
+    "label": "スポーツクラブ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sport_team",
+    "label": "スポーツチーム",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sporting_goods_store",
+    "label": "スポーツ用品店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "sports_and_recreation",
+    "label": "スポーツ・レジャー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "stadium_arena",
+    "label": "スタジアム・アリーナ",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "storage_facility",
+    "label": "倉庫・トランクルーム",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "street_art",
+    "label": "ストリートアート",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "superstore",
+    "label": "スーパーセンター",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "supplier_or_distributor",
+    "label": "卸・販売代理",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "surgery",
+    "label": "外科",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "swimming_pool",
+    "label": "プール",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "taxi_or_ride_share_service",
+    "label": "タクシー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "technical_service",
+    "label": "技術サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "telecommunications_service",
+    "label": "通信",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "television_station",
+    "label": "テレビ局",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "theatre_venue",
+    "label": "劇場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "ticket_office_or_booth",
+    "label": "チケット売り場",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "toys_and_games_store",
+    "label": "玩具店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "train_station",
+    "label": "駅",
+    "defined_by": "overture",
+    "listed": true,
+    "description": "国土数値情報の鉄道駅。同じ名前で乗り換えられる駅は 1 件"
+  },
+  {
+    "type": "travel_and_transportation",
+    "label": "交通",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "travel_service",
+    "label": "旅行代理店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "tutoring_service",
+    "label": "学習塾",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "urgent_care_clinic",
+    "label": "急患診療所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "vehicle_dealer",
+    "label": "車両販売",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "vehicle_parts_store",
+    "label": "カー用品",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "vehicle_service",
+    "label": "車両サービス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "vision_or_eye_care_clinic",
+    "label": "眼科・眼鏡",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "walk_in_clinic",
+    "label": "予約不要の診療所",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "warehouse_club_store",
+    "label": "会員制倉庫店",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "water_utility_provider",
+    "label": "水道",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "waterfall",
+    "label": "滝",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "wellness_service",
+    "label": "ウェルネス",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "wholesaler",
+    "label": "卸売",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "winery",
+    "label": "ワイナリー",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "youth_organization",
+    "label": "青少年団体",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  },
+  {
+    "type": "zoo",
+    "label": "動物園",
+    "defined_by": "overture",
+    "listed": false,
+    "description": null
+  }
+]

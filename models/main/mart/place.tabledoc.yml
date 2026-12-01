@@ -38,7 +38,7 @@ columns:
     title: 緯度
   - name: primary_type
     title: 種類
-    description: "train_station・bus_stop・hospital・evacuation_site など。Overture の施設は basic_category。ただし営業中の店（統合 POI）で台帳か公式の店舗一覧と突き合わせ、業種が Overture の分類と食い違う店は、AllThePlaces の分類か産業分類の中分類から決めた種類"
+    description: "types.json の種類。Overture の basic_category に、行政区画・バス停・避難場所など Queria が足した種類を加えたもの。公的な一覧の施設は一覧の施設の種別から、台帳か公式の店舗一覧と突き合わせて業種が Overture の分類と食い違う店は AllThePlaces の分類か産業分類の中分類から決める"
   - name: lines
     title: 路線
     description: "駅に乗り入れる路線を「・」でつないだもの。駅以外は NULL"

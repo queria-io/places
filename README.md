@@ -18,6 +18,7 @@ curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radi
 | `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）からも引く。住所の途中（「千代田区紀尾井町1」）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` で引いて後ろに足す。`lat`・`lng` を渡すと近い候補を先に並べる |
 | `GET /v1/search` | `/v1/autocomplete` と同じ索引で引く。`lat`・`lng` を渡すと近さを強く効かせて並べる（「病院」「公園」を地図の中心の近くから） |
 | `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`type` で種類を絞る |
+| `GET /v1/types` | 場所の種類（`type`）の一覧と表示名を返す。一覧は [`types.json`](types.json) |
 | `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典）を返す |
 | `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
 

@@ -21,11 +21,11 @@ type GeocoderSuggestion = {
 };
 
 const TYPE_BY_LEVEL: Record<GeocoderSuggestion["level"], string> = {
-  pref: "administrative_area_level_1",
-  city: "locality",
-  machiaza: "sublocality",
-  block: "street_address",
-  parcel: "street_address",
+  pref: "prefecture",
+  city: "municipality",
+  machiaza: "machiaza",
+  block: "address",
+  parcel: "address",
 };
 
 /** 住所の候補の種類。種類で絞った問い合わせは、このどれかを含むときだけジオコーダーに問い合わせる */

@@ -61,9 +61,9 @@ describe("addresses", () => {
   it("ジオコーダーの候補を場所の ID と種類つきの形にする。座標の無いものは除く", async () => {
     const found = await addresses(geocoder(KIOI), "千代田区紀尾井町", 10);
     expect(found.map((a) => [a.place_id, a.primary_type])).toEqual([
-      [CHIYODA, "locality"],
-      [KIOI_TOWN, "sublocality"],
-      [null, "street_address"],
+      [CHIYODA, "municipality"],
+      [KIOI_TOWN, "machiaza"],
+      [null, "address"],
     ]);
   });
 
@@ -88,7 +88,7 @@ describe("addresses", () => {
       address: "東京都",
       lng: 139.75,
       lat: 35.69,
-      primary_type: "locality",
+      primary_type: "municipality",
       importance: 4.8,
     };
     expect(withAddresses([city], found, 10).map((p) => p.name)).toEqual([

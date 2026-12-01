@@ -31,6 +31,7 @@ describe("GET /v1/autocomplete", () => {
       address: "東京都新宿区",
       kind: "station",
       type: "train_station",
+      type_label: "駅",
       lat: 35.69,
       lng: 139.7,
     });
@@ -38,10 +39,26 @@ describe("GET /v1/autocomplete", () => {
     expect(body.source.attribution.some((a) => a.includes("鉄道データ"))).toBe(true);
   });
 
+  it("種類の一覧を返し、応答の種類はすべて一覧にある", async () => {
+    const { types } = (await (await get("/v1/types")).json()) as {
+      types: { type: string; label: string; listed: boolean }[];
+    };
+    const known = new Set(types.map((t) => t.type));
+    expect(types.find((t) => t.type === "train_station")).toMatchObject({
+      label: "駅",
+      listed: true,
+    });
+    const near = (await (await get("/v1/nearby?lat=35.69&lng=139.70&radius=1000")).json()) as {
+      places: { type: string }[];
+    };
+    expect(near.places.length).toBeGreaterThan(0);
+    expect(near.places.every((p) => known.has(p.type))).toBe(true);
+  });
+
   it("type を繰り返して絞る", async () => {
-    const res = await get("/v1/autocomplete?q=新宿&type=sublocality&type=locality");
+    const res = await get("/v1/autocomplete?q=新宿&type=machiaza&type=municipality");
     const body = (await res.json()) as { places: { type: string }[] };
-    expect(body.places.map((s) => s.type)).toEqual(["locality", "sublocality"]);
+    expect(body.places.map((s) => s.type)).toEqual(["municipality", "machiaza"]);
   });
 
   it("leaves former municipalities out of search and nearby, but reads one by its ID", async () => {
@@ -124,6 +141,7 @@ it("仕様書を出す", async () => {
     "/v1/places/batch",
     "/v1/places/{place_id}",
     "/v1/search",
+    "/v1/types",
   ]);
 });
 

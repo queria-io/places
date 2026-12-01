@@ -11,6 +11,7 @@ import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
 import { loadTables, type Tables, Unavailable } from "./source";
+import { PLACE_TYPES } from "./types";
 
 export type Env = {
   /** 索引のデータセット (handle/name)。data.queria.io/datasets/<DATASET>/ から読む */
@@ -137,9 +138,11 @@ export const makeApp = (load: Load) => {
       name: z.string(),
       address: z.string().nullable().openapi({ description: "所在地 (都道府県から市区町村まで)" }),
       kind: Kind,
-      type: z
-        .string()
-        .openapi({ description: "場所の種類 (train_station・bus_stop・hospital など)" }),
+      type: z.string().openapi({
+        description:
+          "場所の種類 (train_station・bus_stop・hospital など)。一覧は /v1/types。店・施設は Overture の basic_category",
+      }),
+      type_label: z.string().openapi({ description: "種類の表示名", example: "駅" }),
       lat: z.number(),
       lng: z.number(),
     })
@@ -435,6 +438,48 @@ export const makeApp = (load: Load) => {
         .flat()
         .map((p) => [p.place_id, p]),
     );
+
+  const PlaceTypeSchema = z
+    .object({
+      type: z.string().openapi({ example: "train_station" }),
+      label: z.string().openapi({ description: "表示名", example: "駅" }),
+      defined_by: z.string().openapi({
+        example: "overture",
+        description:
+          "種類を定義したところ。overture は Overture Maps の basic_category、queria は Queria が足した種類",
+      }),
+      listed: z.boolean().openapi({
+        description:
+          "公的な一覧 (駅・学校・医療機関など) から作った場所だけが持つ種類。true の種類だけで絞った /v1/nearby は半径 " +
+          `${MAX_RADIUS} m まで使える`,
+      }),
+      description: z
+        .string()
+        .nullable()
+        .openapi({ description: "どの出典のどの場所に付くか。Overture の種類は null" }),
+    })
+    .openapi("PlaceType");
+
+  const typesRoute = createRoute({
+    method: "get",
+    path: "/v1/types",
+    summary: "場所の種類の一覧を返す",
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            schema: z.object({ types: z.array(PlaceTypeSchema) }).openapi("TypesResponse"),
+          },
+        },
+        description: "場所の種類の一覧。type パラメーターと応答の type はこのどれか",
+      },
+      ...errors([429]),
+    },
+  });
+
+  app.openapi(typesRoute, (c) =>
+    c.json({ types: [...PLACE_TYPES] }, 200, { "Cache-Control": "public, max-age=3600" }),
+  );
 
   const placeRoute = createRoute({
     method: "get",

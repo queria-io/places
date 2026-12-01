@@ -25,7 +25,7 @@ describe("autocomplete", () => {
   });
 
   it("種類で絞る", async () => {
-    expect(await names("新宿", { types: ["sublocality"] })).toEqual(["新宿"]);
+    expect(await names("新宿", { types: ["machiaza"] })).toEqual(["新宿"]);
   });
 
   it("中心があれば近い候補を先にする", async () => {
