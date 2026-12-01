@@ -65,6 +65,8 @@ pnpm check
 
 `worker/test/fixture/` の小さな索引は `uv run python worker/test/make-fixture.py` で作り直します。
 
+開発への参加の手順（試験の実行、手元で API を動かす方法）は [CONTRIBUTING.md](CONTRIBUTING.md) にあります。
+
 ## ライセンス
 
 コードは MIT License です。データの利用条件は各出典に従います。
