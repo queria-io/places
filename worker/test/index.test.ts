@@ -45,6 +45,10 @@ describe("GET /v1/autocomplete", () => {
     };
     expect(body.places[0].type_label).toBe("Train station");
     expect((await get("/v1/autocomplete?q=しんじゅく&lang=fr")).status).toBe(400);
+    const missing = (await (
+      await get("/v1/places/00000000-0000-5000-8000-000000000000?lang=en")
+    ).json()) as { error: { message: string } };
+    expect(missing.error.message).toBe("No place has that ID");
   });
 
   it("type を繰り返して絞る", async () => {

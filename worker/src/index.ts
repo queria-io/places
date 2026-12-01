@@ -6,7 +6,7 @@ import type { Context } from "hono";
 import { cors } from "hono/cors";
 
 import { addresses, withAddresses } from "./address";
-import { LANGS } from "./type-label";
+import { type Lang, LANGS } from "./type-label";
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
@@ -39,8 +39,15 @@ const STATUS: Record<ErrorCode, 400 | 404 | 405 | 429 | 502> = {
   internal: 502,
 };
 
-const fail = (c: Context, code: ErrorCode, message: string) =>
-  c.json(errorBody(code, message), STATUS[code], { "Cache-Control": "no-store" });
+const NO_PLACE = { ja: "その ID の場所はありません", en: "No place has that ID" };
+
+/** 応答の言語。引数の検査より前の誤り (上限の超過など) でも使うので、URL から直接読む */
+const langOf = (c: Context): Lang =>
+  new URL(c.req.url).searchParams.get("lang") === "en" ? "en" : "ja";
+
+/** 誤りを返す。文言は lang で選ぶ (ja・en) */
+const fail = (c: Context, code: ErrorCode, message: Record<Lang, string>) =>
+  c.json(errorBody(code, message[langOf(c)]), STATUS[code], { "Cache-Control": "no-store" });
 
 /** 索引を読む。テストでは手元の Parquet を渡す。waitUntil にはリクエストのあとも続ける処理を渡す */
 export type Load = (
@@ -87,14 +94,21 @@ export const makeApp = (load: Load) => {
     defaultHook: (result, c) => {
       if (result.success) return undefined;
       const issue = result.error.issues[0];
-      return fail(c, "invalid_request", `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}`);
+      return fail(c, "invalid_request", {
+        ja: `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}`,
+        en: `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}`,
+      });
     },
   });
 
   app.onError((err, c) => {
     console.error(err);
-    if (err instanceof Unavailable) return fail(c, "internal", "索引を読めません");
-    return fail(c, "internal", "サーバーで問題が起きました");
+    if (err instanceof Unavailable)
+      return fail(c, "internal", { ja: "索引を読めません", en: "Could not read the index" });
+    return fail(c, "internal", {
+      ja: "サーバーで問題が起きました",
+      en: "Something went wrong on the server",
+    });
   });
 
   app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"] }));
@@ -103,7 +117,10 @@ export const makeApp = (load: Load) => {
   app.use("/v1/*", async (c, next) => {
     const ip = c.req.header("cf-connecting-ip");
     if (c.env.LIMITER && ip && !(await c.env.LIMITER.limit({ key: ip })).success) {
-      return fail(c, "rate_limited", "呼び出しが多すぎます。少し待ってから呼んでください");
+      return fail(c, "rate_limited", {
+        ja: "呼び出しが多すぎます。少し待ってから呼んでください",
+        en: "Too many requests. Wait a moment and try again",
+      });
     }
     return next();
   });
@@ -211,7 +228,8 @@ export const makeApp = (load: Load) => {
     .optional()
     .openapi({
       param: { name: "lang", in: "query" },
-      description: "type_label の言語 (ja・en)。既定は ja",
+      description:
+        "応答の言語 (ja・en)。既定は ja。今は種類の表示名 (type_label) と誤りの文言に効く。場所の名前・所在地は、その言語のデータが無いので日本語のまま。出典 (attribution) は出典の求める表記なので日本語のまま",
     } as never);
 
   const limitParam = (fallback: number) =>
@@ -269,7 +287,10 @@ export const makeApp = (load: Load) => {
   app.openapi(autocompleteRoute, async (c) => {
     const { q, lat, lng, type, limit, lang } = c.req.valid("query");
     if ((lat === undefined) !== (lng === undefined)) {
-      return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
+      return fail(c, "invalid_request", {
+        ja: "lat と lng は両方渡してください",
+        en: "Pass both lat and lng",
+      }) as never;
     }
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const n = limit ?? 10;
@@ -335,7 +356,10 @@ export const makeApp = (load: Load) => {
   app.openapi(searchRoute, async (c) => {
     const { q, lat, lng, type, limit, lang } = c.req.valid("query");
     if ((lat === undefined) !== (lng === undefined)) {
-      return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
+      return fail(c, "invalid_request", {
+        ja: "lat と lng は両方渡してください",
+        en: "Pass both lat and lng",
+      }) as never;
     }
     const near = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
@@ -420,14 +444,16 @@ export const makeApp = (load: Load) => {
   app.openapi(nearbyRoute, async (c) => {
     const { lat, lng, radius = 500, type, limit, lang } = c.req.valid("query");
     if (lat === undefined || lng === undefined) {
-      return fail(c, "invalid_request", "lat と lng を渡してください") as never;
+      return fail(c, "invalid_request", {
+        ja: "lat と lng を渡してください",
+        en: "Pass lat and lng",
+      }) as never;
     }
     if (withPoi(type) && radius > MAX_RADIUS_WITH_POI) {
-      return fail(
-        c,
-        "invalid_request",
-        `公的な一覧に無い種類を含むときの radius は ${MAX_RADIUS_WITH_POI} m までです`,
-      ) as never;
+      return fail(c, "invalid_request", {
+        ja: `公的な一覧に無い種類を含むときの radius は ${MAX_RADIUS_WITH_POI} m までです`,
+        en: `radius is at most ${MAX_RADIUS_WITH_POI} m when the types include places outside the public lists`,
+      }) as never;
     }
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const places = await nearby(await t.near(), {
@@ -487,7 +513,7 @@ export const makeApp = (load: Load) => {
     const id = await currentPlaceId(c.req.valid("param").place_id);
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
-    if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
+    if (!p) return fail(c, "not_found", NO_PLACE) as never;
     return c.json(
       { place: detail(p, c.req.valid("query").lang), source: sourceOf(version, [p]) },
       200,
@@ -542,7 +568,7 @@ export const makeApp = (load: Load) => {
           const p = found.get(id);
           return p
             ? { place: detail(p, c.req.valid("query").lang) }
-            : errorBody("not_found", "その ID の場所はありません");
+            : errorBody("not_found", NO_PLACE[langOf(c)]);
         }),
         source: sourceOf(version, [...found.values()]),
       },
@@ -599,11 +625,11 @@ export const makeApp = (load: Load) => {
   ] as const) {
     app.all(path, (c) => {
       c.header("Allow", allow);
-      return fail(c, "method_not_allowed", `${allow} で呼んでください`);
+      return fail(c, "method_not_allowed", { ja: `${allow} で呼んでください`, en: `Use ${allow}` });
     });
   }
 
-  app.notFound((c) => fail(c, "not_found", "見つかりません"));
+  app.notFound((c) => fail(c, "not_found", { ja: "見つかりません", en: "Not found" }));
   return app;
 };
 
