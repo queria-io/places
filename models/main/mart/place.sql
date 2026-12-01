@@ -171,66 +171,65 @@ former_city AS (
 
 -- 公的な一覧の施設。所在地は点の入る市区町村にする (一覧ごとに住所の書き方が違うため)。
 -- ID は一覧のコード (学校コード、避難場所の共通 ID、医療情報ネットの ID、介護保険・障害福祉サービスの事業所番号) から作る。
--- コードの無い一覧は、市区町村コードと、名前と一覧の住所 (公共施設・福祉施設) から作る。
--- 座標は年ごとに動くので ID に入れない。同じ市区町村の同じ名前で、一覧の住所の無いもの (上りと下りのバス停、
--- 1 つの湖の複数の面) は 1 件にまとめ、座標はその平均にする
+-- 国土数値情報のコードの無い一覧 (バス停・医療機関・公共施設・福祉施設・湖沼) は、nlftp が名前と市区町村から作る ID を使う
+-- (id_from_name)。同じ ID の行 (上りと下りのバス停、1 つの湖の複数の面) は 1 件にまとめ、座標はその平均にする
 listed AS (
-    SELECT 'bus' AS source, NULL AS code, stop_name AS name, NULL AS listed_address, 'bus_stop' AS primary_type,
-        1.0 AS importance, geometry
+    SELECT 'bus' AS source, bus_stop_id AS code, stop_name AS name, 'bus_stop' AS primary_type,
+        1.0 AS importance, geometry, true AS id_from_name
     FROM {{ ref('stg_nlftp_bus_stop') }}
     UNION ALL
-    SELECT 'school', school_code, school_name, NULL,
-        CASE WHEN school_class LIKE '%大学%' THEN 'university' ELSE 'school' END, 1.5, geometry
+    SELECT 'school', school_code, school_name,
+        CASE WHEN school_class LIKE '%大学%' THEN 'university' ELSE 'school' END, 1.5, geometry, false
     FROM {{ ref('stg_nlftp_school') }}
     UNION ALL
     -- 病院・診療所・歯科診療所 (医療情報ネット)。助産所と薬局は載せない
-    SELECT 'medical_net', id, name, NULL,
+    SELECT 'medical_net', id, name,
         CASE facility_type WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
-        1.5, geometry
+        1.5, geometry, false
     FROM {{ ref('stg_mhlw_iryo_joho_net_facility') }}
     WHERE facility_type IN ('病院', '診療所', '歯科診療所')
     UNION ALL
     -- 医療情報ネットに載っていない医療機関を国土数値情報で補う。両方に載る医療機関は place_same が
     -- 医療情報ネットの方を残す (ID がコードから作られる方を残すため)
-    SELECT 'medical', NULL, institution_name, address,
+    SELECT 'medical', medical_institution_id, institution_name,
         CASE medical_class WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
-        1.5, geometry
+        1.5, geometry, true
     FROM {{ ref('stg_nlftp_medical_institution') }}
     UNION ALL
-    SELECT 'public', NULL, facility_name, address,
+    SELECT 'public', public_facility_id, facility_name,
         CASE WHEN facility_class LIKE '%公民館%' OR facility_class LIKE '%集会%' THEN 'community_center'
             ELSE 'city_hall' END,
-        1.5, geometry
+        1.5, geometry, true
     FROM {{ ref('stg_nlftp_public_facility') }}
     UNION ALL
     -- 介護サービス事業所。1 行は事業所 × サービス種類なので、事業所番号ごとに 1 件にする。
     -- 名前はサービス種類の名前の順で最初の行のもの
-    SELECT 'care', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
-        arg_min(geometry, service_type)
+    SELECT 'care', establishment_number, arg_min(name, service_type), 'welfare_facility', 1.5,
+        arg_min(geometry, service_type), false
     FROM {{ ref('stg_mhlw_kaigo_establishment') }}
     WHERE establishment_number IS NOT NULL AND geometry IS NOT NULL
     GROUP BY establishment_number
     UNION ALL
     -- 障害福祉サービス等事業所。介護と同じく事業所番号ごとに 1 件にする
-    SELECT 'disability', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
-        arg_min(geometry, service_type)
+    SELECT 'disability', establishment_number, arg_min(name, service_type), 'welfare_facility', 1.5,
+        arg_min(geometry, service_type), false
     FROM {{ ref('stg_mhlw_shougai_establishment') }}
     WHERE geometry IS NOT NULL
     GROUP BY establishment_number
     UNION ALL
     -- 国土数値情報の福祉施設のうち、介護サービス・障害福祉サービスの事業所の一覧に載る種類を除いたもの
     -- (保育所、児童館、有料老人ホーム、老人福祉センター、地域包括支援センターなど)
-    SELECT 'welfare', NULL, institution_name, address, 'welfare_facility', 1.5, geometry
+    SELECT 'welfare', welfare_id, institution_name, 'welfare_facility', 1.5, geometry, true
     FROM {{ ref('stg_nlftp_welfare') }}
     WHERE middle_class NOT IN (
         '介護保険等の施設', '老人デイサービスセンター', '老人短期入所施設',
         '障害者サービス施設', '障害者支援施設', '児童発達支援センター', '障害児入所施設'
     )
     UNION ALL
-    SELECT 'evacuation', site_id, site_name, NULL, 'evacuation_site', 1.5, geometry
+    SELECT 'evacuation', site_id, site_name, 'evacuation_site', 1.5, geometry, false
     FROM {{ ref('stg_gsi_emergency_evacuation_site') }}
     UNION ALL
-    SELECT 'lake', NULL, lake_name, NULL, 'natural_feature', 3.0, ST_PointOnSurface(geometry)
+    SELECT 'lake', lake_id, lake_name, 'natural_feature', 3.0, ST_PointOnSurface(geometry), true
     FROM {{ ref('stg_nlftp_lake') }}
 ),
 
@@ -241,26 +240,27 @@ located AS (
         m.prefecture_name || coalesce(m.county_name, '') || m.city_name || coalesce(m.ward_name, '') AS address
     FROM listed AS l
     LEFT JOIN {{ ref('stg_nlftp_municipality') }} AS m ON ST_Contains(m.geometry, l.geometry)
-    WHERE l.name IS NOT NULL AND l.name <> '' AND l.geometry IS NOT NULL
-    QUALIFY row_number() OVER (PARTITION BY l.source, l.code, l.name, l.listed_address, l.geometry ORDER BY m.lg_code) = 1
+    -- 市区町村に入らない点は、nlftp の ID も NULL になる
+    WHERE l.code IS NOT NULL AND l.name IS NOT NULL AND l.name <> '' AND l.geometry IS NOT NULL
+    QUALIFY row_number() OVER (PARTITION BY l.source, l.code, l.geometry ORDER BY m.lg_code) = 1
 ),
 
 facility AS (
     SELECT
-        source || '-' || coalesce(code, lg_code || '-' || left(md5(name || coalesce('|' || listed_address, '')), 12)) AS source_key,
+        source || '-' || code AS source_key,
         'poi' AS kind,
         any_value(name) AS name,
         any_value(address) AS address,
         NULL AS reading,
-        -- ID の元 (source_key) は 5 桁のコードで作る (変えない)。列は検査数字を付けた 6 桁
+        -- 検査数字を付けた 6 桁
         {{ local_government_code("nullif(any_value(lg_code), '00000')") }} AS lg_code,
         avg(ST_X(geometry)) AS lng,
         avg(ST_Y(geometry)) AS lat,
         any_value(primary_type) AS primary_type,
         NULL AS lines,
         any_value(importance) AS importance,
-        -- 元のデータにコードが無く、ID を名前から作った場所。名前が変わると ID も変わる
-        code IS NULL AS id_from_name
+        -- 元のデータにコードが無く、nlftp が名前と市区町村から作った ID の場所。名前が変わると ID も変わる
+        id_from_name
     FROM located
     GROUP BY ALL
 ),
