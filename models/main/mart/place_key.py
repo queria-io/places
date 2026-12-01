@@ -4,7 +4,7 @@ The Worker reads the rows whose key starts with the folded input (places_search/
 worker/src/fold.ts). Each place gets keys for its name, for the usual short forms of the name
 (新宿区 → 新宿, 大字三沢 → 三沢, 新宿駅 → 新宿), and for the readings of those. Readings come from the
 address base registry for prefectures, cities and towns, and from Sudachi for the others
-(stations, former municipalities and facilities). Each place also gets keys from each later word of its name
+(stations and facilities). Former municipalities get no keys: search finds the places that exist now. Each place also gets keys from each later word of its name
 (split by Sudachi), so that a word in the middle of a name finds it. Places that
 another source already holds (place_same) get no keys. Each row also carries what an autocomplete answer shows, so one read answers a query.
 """
@@ -69,7 +69,7 @@ def _short_forms(kind: str, name: str, reading: str | None) -> list[tuple[str, s
     """The name and its short forms, each with its reading when known."""
     if kind == "prefecture" and name != "北海道":
         return [(name, reading), (_PREF_SUFFIX.sub("", name), reading and _PREF_READING_SUFFIX.sub("", reading))]
-    if kind in ("city", "former_city"):
+    if kind == "city":
         short = _CITY_SUFFIX.sub("", name)
         return [(name, reading)] + (
             [(short, reading and _CITY_READING_SUFFIX.sub("", reading))] if len(short) >= 2 else []
@@ -79,6 +79,11 @@ def _short_forms(kind: str, name: str, reading: str | None) -> list[tuple[str, s
     if kind == "station":
         return [(name, reading), (_STATION.sub("", name), reading)]
     return [(name, reading)]
+
+
+def has_keys(kind: str) -> bool:
+    """Search finds the places that exist now, so former municipalities get no keys (/v1/places still reads them)."""
+    return kind != "former_city"
 
 
 def keys_of(kind: str, name: str, reading: str | None, read, later_words=_later_words_by_space) -> list[tuple[str, bool]]:
@@ -107,7 +112,14 @@ def model(dbt, session):
     # Leave out the places another source already holds (place_same)
     left_out = dbt.ref("place_same")
     same = set(left_out.to_arrow_table()["place_id"].to_pylist())
-    places = places.filter(pa.array([p not in same for p in places["place_id"].to_pylist()]))
+    places = places.filter(
+        pa.array(
+            [
+                p not in same and has_keys(k)
+                for p, k in zip(places["place_id"].to_pylist(), places["kind"].to_pylist())
+            ]
+        )
+    )
     read, later_words = _reader(), _splitter()
     index, keys, wholes = [], [], []
     columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading")))

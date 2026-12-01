@@ -1,4 +1,4 @@
-// 場所検索 API。地名 (都道府県・市区町村・旧市町村・町字)・駅・施設を、入力の途中から引く (README.md)。
+// 場所検索 API。地名 (都道府県・市区町村・町字)・駅・施設を、入力の途中から引く (README.md)。旧市町村は /v1/places でだけ引ける。
 // 応答は Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}})
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl-js";
@@ -528,7 +528,7 @@ export const makeApp = (load: Load) => {
       title: "Queria Places Search",
       version: API_VERSION,
       description: [
-        "日本の地名 (都道府県・市区町村・旧市町村・町字)・駅・施設を引く無料の API。API キーは不要。",
+        "日本の地名 (都道府県・市区町村・町字)・駅・施設を引く無料の API。合併などで無くなった旧市町村は検索に出さず、/v1/places/{place_id} でだけ引ける。API キーは不要。",
         [
           "- `GET /v1/autocomplete`: 入力の途中から候補を返す",
           "- `GET /v1/search`: 文字で場所を検索し、近い順に寄せて返す",
