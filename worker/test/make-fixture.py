@@ -31,6 +31,8 @@ PLACES = [
     ("city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "locality", 5.5),
     ("city-132128", "city", "日野市", "東京都", "ヒノシ", 139.39, 35.67, "locality", 5.3),
     ("city-253839", "city", "日野町", "滋賀県蒲生郡", "ヒノチョウ", 136.25, 35.01, "locality", 4.3),
+    # 合併で無くなった旧市町村。検索のキーを持たず、/v1/places でだけ引ける
+    ("former-08B0001", "former_city", "筑波町", "茨城県筑波郡", "ツクバマチ", 140.10, 36.22, "former_locality", 3.0),
     ("town-131041-0023", "town", "西新宿", "東京都新宿区", "ニシシンジュク", 139.69, 35.69, "sublocality", 4.3),
     ("town-131041-0024", "town", "新宿", "東京都新宿区", "シンジュク", 139.71, 35.69, "sublocality", 4.2),
     ("town-122017-0100", "town", "大字三沢", "千葉県", "ミサワ", 140.1, 35.6, "sublocality", 2.0),
@@ -65,7 +67,7 @@ def main():
     keys = [
         {"key": key, "whole": whole, **{c: p[c] for c in place_key.COLUMNS}, "key_bucket": place_key.key_bucket(key)}
         for p in places
-        if p["place_id"] not in left_out
+        if p["place_id"] not in left_out and place_key.has_keys(p["kind"])
         for key, whole in place_key.keys_of(p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""))
     ]
     con = duckdb.connect()
