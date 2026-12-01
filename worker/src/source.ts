@@ -90,9 +90,10 @@ export const cachedStore = (
 ): Store => {
   const url = (kind: string, key: string, suffix = "") =>
     `${base}${kind}/${encodeURI(key)}${suffix}`;
-  // Cache API は cache-control に従うので、変わらないものとして長く置く
+  // data.queria.io がこれらに付ける期限 (1 日) にそろえる。中身は変わらないが、読んでよいか (凍結・非公開化) は
+  // 変わるので、それが届くまでの上限を data.queria.io と同じにする
   const kept = (body: string | ArrayBuffer) =>
-    new Response(body, { headers: { "cache-control": "public, max-age=31536000, immutable" } });
+    new Response(body, { headers: { "cache-control": "public, max-age=86400" } });
   // キャッシュは読みを省くだけ。match に失敗したら store から読み、put の失敗は無視する
   const match = (at: string) => cache.match(at).catch(() => undefined);
   const put = (at: string, body: string | ArrayBuffer) => cache.put(at, kept(body)).catch(() => {});
