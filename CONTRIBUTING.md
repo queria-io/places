@@ -23,6 +23,12 @@ curl -G http://localhost:8787/v1/autocomplete --data-urlencode "q=しんじゅ�
 
 手元の設定は `worker/wrangler.dev.jsonc` です。索引は `https://data.queria.io/datasets/queria/places_search/` から HTTP の Range で読みます。data.queria.io の上限は IP アドレスごとに 1 分 300 回のファイルの読みです。手元ではジオコーダーを呼ばないので、住所の候補は返しません。
 
+### デプロイ
+
+Cloudflare の Workers Builds が、`main` に入った変更を `npx wrangler deploy` で本番（`queria-places-search`）にデプロイします。PR をマージすると本番に出ます。`main` 以外のブランチへの push では `npx wrangler versions upload` を実行し、本番に出さないバージョン（プレビューの URL）だけを作ります。どちらもルートは `worker/` で、ビルドのコマンドはありません。
+
+Worker は索引を `refs/heads/main` が指すバージョンから読むので、Sync で索引が新しくなってもデプロイは要りません。索引の列やファイルの分け方を変えるときは、索引の変更と Worker の変更を別の PR にします。同じ PR にすると、マージの直後に新しい Worker が古い索引を読みます。索引の PR をマージして Sync が終わったら、すぐに Worker の PR をマージします。
+
 ## データセット（直下）
 
 索引は dbt で作ります（`models/`）。Python の部品のテストは `uv sync && uv run pytest` で実行します。`worker/test/fixture/` の小さな索引は `uv run python worker/test/make-fixture.py` で作り直します。
