@@ -143,6 +143,40 @@ describe("cachedStore", () => {
     expect(reads).toEqual([`${file}@3+2`, "versions/v1/tables.json"]);
   });
 
+  it("無いファイルは置かず、毎回読む", async () => {
+    const { cache, kept } = memoryCache();
+    const reads: string[] = [];
+    const missing: Store = {
+      text: async (key) => {
+        reads.push(key);
+        return null;
+      },
+      size: async () => null,
+      range: async () => new ArrayBuffer(0),
+    };
+    const s = cachedStore(missing, cache, "https://fdl.invalid/object/test/");
+    expect(await s.text("versions/v1/version.json")).toBeNull();
+    expect(await s.text("versions/v1/version.json")).toBeNull();
+    expect(reads).toHaveLength(2);
+    expect(kept.size).toBe(0);
+  });
+
+  it("Cache API に失敗したら store から読む", async () => {
+    const { store, reads } = counting();
+    const broken = {
+      match: async () => {
+        throw new Error("cache is down");
+      },
+      put: async () => {
+        throw new Error("cache is down");
+      },
+    };
+    const s = cachedStore(store, broken, "https://fdl.invalid/object/test/");
+    expect(await s.text("versions/v1/tables.json")).toBe("text of versions/v1/tables.json");
+    expect(new Uint8Array(await s.range("tables/a.parquet", 1, 1))).toEqual(new Uint8Array([1]));
+    expect(reads).toHaveLength(2);
+  });
+
   it("refs と expired.json は毎回読む", async () => {
     const { store, reads } = counting();
     const { cache, kept } = memoryCache();

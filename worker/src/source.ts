@@ -93,23 +93,28 @@ export const cachedStore = (
   // Cache API は cache-control に従うので、変わらないものとして長く置く
   const kept = (body: string | ArrayBuffer) =>
     new Response(body, { headers: { "cache-control": "public, max-age=31536000, immutable" } });
+  // キャッシュは読みを省くだけ。match に失敗したら store から読み、put の失敗は無視する
+  const match = (at: string) => cache.match(at).catch(() => undefined);
+  const put = (at: string, body: string | ArrayBuffer) => cache.put(at, kept(body)).catch(() => {});
   return {
     text: async (key) => {
       if (!immutable(key)) return store.text(key);
-      const hit = await cache.match(url("text", key));
+      const at = url("text", key);
+      const hit = await match(at);
       if (hit) return hit.text();
       const text = await store.text(key);
-      if (text !== null) await cache.put(url("text", key), kept(text));
+      // 無いファイルは置かない。置くと次から "" が返り、無いことが分からなくなる
+      if (text !== null) await put(at, text);
       return text;
     },
     size: (key) => store.size(key),
     range: async (key, offset, length) => {
       if (!immutable(key)) return store.range(key, offset, length);
       const at = url("range", key, `?offset=${offset}&length=${length}`);
-      const hit = await cache.match(at);
+      const hit = await match(at);
       if (hit) return hit.arrayBuffer();
       const bytes = await store.range(key, offset, length);
-      await cache.put(at, kept(bytes));
+      await put(at, bytes);
       return bytes;
     },
   };
