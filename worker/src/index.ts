@@ -8,6 +8,7 @@ import { cors } from "hono/cors";
 import { addresses, withAddresses } from "./address";
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
+import { currentPlaceId } from "./place-id";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
 import { loadTables, type Tables, Unavailable } from "./source";
 
@@ -142,7 +143,7 @@ export const makeApp = (load: Load) => {
 
   const Place = Suggestion.extend({
     country: z.string().openapi({ description: "国 (ISO 3166-1 alpha-2)", example: "JP" }),
-    source: z.string().openapi({
+    source_type: z.string().openapi({
       description: "出典の種類 (pref・city・town・former・station・school・overture など)",
       example: "station",
     }),
@@ -462,7 +463,7 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(placeRoute, async (c) => {
-    const { place_id: id } = c.req.valid("param");
+    const id = await currentPlaceId(c.req.valid("param").place_id);
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
     if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
@@ -506,7 +507,7 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(batchRoute, async (c) => {
-    const { place_ids: ids } = c.req.valid("json");
+    const ids = await Promise.all(c.req.valid("json").place_ids.map(currentPlaceId));
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const found = await readPlaces(await t.place(), [...new Set(ids)]);
     return c.json(

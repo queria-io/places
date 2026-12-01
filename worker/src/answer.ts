@@ -24,8 +24,8 @@ const ATTRIBUTION_BY_SOURCE: Record<string, readonly string[]> = {
   ],
   bus: ["「国土数値情報（バス停留所データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   school: ["「国土数値情報（学校データ）」（国土交通省）を加工して作成", MUNICIPALITY],
-  medical: ["「医療情報ネット オープンデータ」（厚生労働省）を加工して作成", MUNICIPALITY],
-  medical_nlftp: ["「国土数値情報（医療機関データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  medical_net: ["「医療情報ネット オープンデータ」（厚生労働省）を加工して作成", MUNICIPALITY],
+  medical: ["「国土数値情報（医療機関データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   public: [
     "「国土数値情報（市区町村役場等及び公的集会施設データ）」（国土交通省）を加工して作成",
     MUNICIPALITY,
@@ -92,7 +92,7 @@ export type PlaceRow = Place & {
 export const detail = (p: PlaceRow) => ({
   ...suggestion(p),
   country: p.country,
-  source: p.source,
+  source_type: p.source,
   source_id: p.source_id,
   reading: p.reading,
   lg_code: p.lg_code,

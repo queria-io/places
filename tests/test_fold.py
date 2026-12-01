@@ -64,8 +64,8 @@ def test_same_places():
         ("bus-1", "東京駅", 139.7671, 35.6812, 1.0, "bus_stop", True),
         ("station-1", "東京駅", 139.7672, 35.6812, 0.5, "train_station", False),
         # importance が同じなら、ID を出典のコードから作った方を残す
-        ("a-medical_nlftp", "新宿病院", 139.70, 35.70, 1.5, "hospital", True),
-        ("b-medical", "新宿病院", 139.7001, 35.70, 1.5, "hospital", False),
+        ("a-medical", "新宿病院", 139.70, 35.70, 1.5, "hospital", True),
+        ("b-medical_net", "新宿病院", 139.7001, 35.70, 1.5, "hospital", False),
     ]
     # 300m 以内の同じ名前は、importance の高い方を残す。2.4km 離れた同じ名前、駅とバス停は別の場所
-    assert same_places(places) == [("poi-1", "public-1"), ("a-medical_nlftp", "b-medical")]
+    assert same_places(places) == [("poi-1", "public-1"), ("a-medical", "b-medical_net")]

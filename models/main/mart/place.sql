@@ -190,7 +190,7 @@ listed AS (
     FROM {{ ref('stg_nlftp_school') }}
     UNION ALL
     -- 病院・診療所・歯科診療所 (医療情報ネット)。助産所と薬局は載せない
-    SELECT 'medical', id, name, NULL,
+    SELECT 'medical_net', id, name, NULL,
         CASE facility_type WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
         1.5, geometry, 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html'
     FROM {{ ref('stg_mhlw_iryo_joho_net_facility') }}
@@ -198,7 +198,7 @@ listed AS (
     UNION ALL
     -- 医療情報ネットに載っていない医療機関を国土数値情報で補う。両方に載る医療機関は place_same が
     -- 医療情報ネットの方を残す (ID がコードから作られる方を残すため)
-    SELECT 'medical_nlftp', NULL, institution_name, address,
+    SELECT 'medical', NULL, institution_name, address,
         CASE medical_class WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
         1.5, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P04-v3_0.html'
     FROM {{ ref('stg_nlftp_medical_institution') }}
