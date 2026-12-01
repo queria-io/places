@@ -39,6 +39,14 @@ describe("GET /v1/autocomplete", () => {
     expect(body.source.attribution.some((a) => a.includes("鉄道データ"))).toBe(true);
   });
 
+  it("lang=en で種類の表示名を英語にする", async () => {
+    const body = (await (await get("/v1/autocomplete?q=しんじゅく&limit=1&lang=en")).json()) as {
+      places: { type_label: string }[];
+    };
+    expect(body.places[0].type_label).toBe("Train station");
+    expect((await get("/v1/autocomplete?q=しんじゅく&lang=fr")).status).toBe(400);
+  });
+
   it("type を繰り返して絞る", async () => {
     const res = await get("/v1/autocomplete?q=新宿&type=sublocality&type=locality");
     const body = (await res.json()) as { places: { type: string }[] };

@@ -1,8 +1,12 @@
-// 種類 (type) の日本語の表示名。同じ名前の候補 (「つくば駅」の駅と ATM など) を見分けられるように、応答に type_label として載せる。
-// 公的な一覧の種類と住所の種類は place.sql・address.ts で決めたもの、ほかは Overture の basic_category。
-// 表に無い種類 (Overture が新しく足したものなど) は type をそのまま返す。並べ方には使わない
+// 種類 (type) の表示名。同じ名前の候補 (「つくば駅」の駅と ATM など) を見分けられるように、応答に type_label として載せる。
+// 言語は lang で選ぶ (ja・en)。公的な一覧の種類と住所の種類は place.sql・address.ts で決めたもの、ほかは Overture の basic_category。
+// 並べ方には使わない
 
-const TYPE_LABELS: Readonly<Record<string, string>> = {
+/** 表示名の言語 */
+export const LANGS = ["ja", "en"] as const;
+export type Lang = (typeof LANGS)[number];
+
+const JA: Readonly<Record<string, string>> = {
   // 住所・行政区域
   administrative_area_level_1: "都道府県",
   locality: "市区町村",
@@ -277,5 +281,27 @@ const TYPE_LABELS: Readonly<Record<string, string>> = {
   rodeo: "ロデオ",
 };
 
-/** 種類の表示名。表に無い種類は type をそのまま返す */
-export const typeLabel = (type: string): string => TYPE_LABELS[type] ?? type;
+/** 英語は type の語をそのまま並べる (atm → ATM、bus_stop → Bus stop)。語から読めない種類だけ表に持つ */
+const EN: Readonly<Record<string, string>> = {
+  administrative_area_level_1: "Prefecture",
+  locality: "Municipality",
+  former_locality: "Former municipality",
+  sublocality: "Town",
+  street_address: "Address",
+  atm: "ATM",
+  b2b_service: "B2B service",
+  ev_charging_station: "EV charging station",
+  rv_park: "RV park",
+  point_of_interest: "Place",
+};
+
+const sentence = (type: string): string => {
+  const words = type.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** 種類の表示名。日本語の表に無い種類 (Overture が新しく足したものなど) は英語の表示名を返す */
+export const typeLabel = (type: string, lang: Lang = "ja"): string => {
+  const en = EN[type] ?? sentence(type);
+  return lang === "ja" ? (JA[type] ?? en) : en;
+};
