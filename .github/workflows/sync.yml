@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Worker は refs/heads/main が指すバージョンを読むので、Sync のあとにデプロイは要らない
+  # Worker は refs/heads/main が指すバージョンを読むので、Sync のあとにデプロイは要らない。
+  # Worker のデプロイは Workers Builds が main への push で行う (CONTRIBUTING.md のデプロイ)
   sync:
     # Queria への書き込みは GitHub Actions の OIDC で 1 時間のトークンを取って行う
     permissions:
