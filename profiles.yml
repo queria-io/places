@@ -60,3 +60,7 @@ places_search:
           alias: codh
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_MHLW', 'https://data.queria.io/datasets/queria/mhlw/metadata.db') }}"
+          alias: mhlw
+          is_ducklake: true
+          read_only: true

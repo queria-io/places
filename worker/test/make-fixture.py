@@ -58,7 +58,9 @@ def main():
     FIXTURE.mkdir(exist_ok=True)
     columns = ["source_key", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
     places = [_with_id(dict(zip(columns, p))) for p in PLACES]
-    same = same_places((p["place_id"], p["name"], p["lng"], p["lat"], p["importance"], p["primary_type"]) for p in places)
+    same = same_places(
+        (p["place_id"], p["name"], p["lng"], p["lat"], p["importance"], p["primary_type"], False) for p in places
+    )
     left_out = {place_id for place_id, _ in same}
     keys = [
         {"key": key, "whole": whole, **{c: p[c] for c in place_key.COLUMNS}, "key_bucket": place_key.key_bucket(key)}
