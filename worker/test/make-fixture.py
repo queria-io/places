@@ -27,15 +27,15 @@ from places_search.same import same_places  # noqa: E402
 
 # source_key (種類と元のコード。place.sql と同じ), kind, name, address, reading, lng, lat, primary_type, importance
 PLACES = [
-    ("pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "administrative_area_level_1", 7.1),
-    ("city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "locality", 5.5),
-    ("city-132128", "city", "日野市", "東京都", "ヒノシ", 139.39, 35.67, "locality", 5.3),
-    ("city-253839", "city", "日野町", "滋賀県蒲生郡", "ヒノチョウ", 136.25, 35.01, "locality", 4.3),
+    ("pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "prefecture", 7.1),
+    ("city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "municipality", 5.5),
+    ("city-132128", "city", "日野市", "東京都", "ヒノシ", 139.39, 35.67, "municipality", 5.3),
+    ("city-253839", "city", "日野町", "滋賀県蒲生郡", "ヒノチョウ", 136.25, 35.01, "municipality", 4.3),
     # 合併で無くなった旧市町村。検索のキーを持たず、/v1/places でだけ引ける
-    ("former-08B0001", "former_city", "筑波町", "茨城県筑波郡", "ツクバマチ", 140.10, 36.22, "former_locality", 3.0),
-    ("town-131041-0023", "town", "西新宿", "東京都新宿区", "ニシシンジュク", 139.69, 35.69, "sublocality", 4.3),
-    ("town-131041-0024", "town", "新宿", "東京都新宿区", "シンジュク", 139.71, 35.69, "sublocality", 4.2),
-    ("town-122017-0100", "town", "大字三沢", "千葉県", "ミサワ", 140.1, 35.6, "sublocality", 2.0),
+    ("former-08B0001", "former_city", "筑波町", "茨城県筑波郡", "ツクバマチ", 140.10, 36.22, "former_municipality", 3.0),
+    ("town-131041-0023", "town", "西新宿", "東京都新宿区", "ニシシンジュク", 139.69, 35.69, "machiaza", 4.3),
+    ("town-131041-0024", "town", "新宿", "東京都新宿区", "シンジュク", 139.71, 35.69, "machiaza", 4.2),
+    ("town-122017-0100", "town", "大字三沢", "千葉県", "ミサワ", 140.1, 35.6, "machiaza", 2.0),
     ("station-003766", "station", "新宿駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 6.5),
     ("station-003790", "station", "新宿三丁目駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 5.3),
     ("station-005000", "station", "つつじヶ丘駅", "東京都調布市", None, 139.57, 35.65, "train_station", 4.5),
@@ -43,8 +43,8 @@ PLACES = [
     ("overture-00000000-0000-4000-8000-000000000002", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
     ("overture-00000000-0000-4000-8000-000000000003", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
     # 公的な一覧と Overture の両方にある役所。Overture の方は place_same で索引から外れる
-    ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "city_hall", 1.5),
-    ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "city_hall", 0.9),
+    ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "government_office", 1.5),
+    ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "government_office", 0.9),
 ]
 
 READINGS = {

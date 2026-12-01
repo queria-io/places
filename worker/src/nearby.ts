@@ -3,30 +3,12 @@
 import { type ParquetFile, readWhere } from "@queria-io/fdl-js";
 
 import { distanceKm, type Place, PLACE_COLUMNS } from "./search";
+import { LISTED_TYPES } from "./types";
 
 const ZOOM = 14;
 const TILES = 2 ** ZOOM;
 /** POI (Overture) の cell に足す値。公的な一覧の場所の後ろにまとめてある */
 const POI_OFFSET = 2 ** 28;
-
-/** 公的な一覧から作った場所の種類。これだけに絞った問い合わせは POI を読まない */
-export const LISTED_TYPES: ReadonlySet<string> = new Set([
-  "administrative_area_level_1",
-  "locality",
-  "sublocality",
-  "train_station",
-  "bus_stop",
-  "university",
-  "school",
-  "hospital",
-  "dentist",
-  "doctor",
-  "community_center",
-  "city_hall",
-  "welfare_facility",
-  "evacuation_site",
-  "natural_feature",
-]);
 
 /** 半径の上限 (m)。POI を含むときは数が多いので小さくする */
 export const MAX_RADIUS = 5000;

@@ -59,8 +59,8 @@ def test_same_places():
 
     places = [
         ("poi-1", "新宿区役所", 139.7037, 35.6939, 0.9, "government_office", False),
-        ("public-1", "新宿区役所", 139.7036, 35.6938, 1.5, "city_hall", True),
-        ("public-2", "新宿区役所", 139.7300, 35.6938, 1.5, "city_hall", True),
+        ("public-1", "新宿区役所", 139.7036, 35.6938, 1.5, "government_office", True),
+        ("public-2", "新宿区役所", 139.7300, 35.6938, 1.5, "government_office", True),
         ("poi-2", "ｾﾌﾞﾝｲﾚﾌﾞﾝ", 139.70, 35.69, 0.5, "convenience_store", False),
         ("bus-1", "東京駅", 139.7671, 35.6812, 1.0, "bus_stop", True),
         ("station-1", "東京駅", 139.7672, 35.6812, 0.5, "train_station", False),

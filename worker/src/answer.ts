@@ -1,6 +1,7 @@
 // 応答の形。Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}}) にそろえる
 import type { AddressPlace } from "./address";
 import type { Place } from "./search";
+import { typeLabel } from "./types";
 
 const ABR = "「アドレス・ベース・レジストリ」（デジタル庁）を加工して作成";
 /** 駅・施設の所在地 (市区町村) は行政区域データから付ける */
@@ -87,6 +88,7 @@ export const suggestion = (p: Place | AddressPlace) => ({
   address: p.address,
   kind: p.kind,
   type: p.primary_type,
+  type_label: typeLabel(p.primary_type),
   lat: p.lat,
   lng: p.lng,
 });

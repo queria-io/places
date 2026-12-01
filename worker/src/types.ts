@@ -1,0 +1,23 @@
+// 場所の種類 (type) の一覧。リポジトリ直下の types.json が正で、索引を作る place.sql も同じファイルを読む。
+// 店・施設は Overture の basic_category、行政区画・バス停・避難場所などは Queria が足した種類
+import TYPES from "../../types.json";
+
+export type PlaceType = {
+  type: string;
+  label: string;
+  defined_by: string;
+  listed: boolean;
+  description: string | null;
+};
+
+export const PLACE_TYPES: readonly PlaceType[] = TYPES;
+
+const LABELS: ReadonlyMap<string, string> = new Map(PLACE_TYPES.map((t) => [t.type, t.label]));
+
+/** 種類の表示名。一覧に無い種類は type をそのまま返す */
+export const typeLabel = (type: string): string => LABELS.get(type) ?? type;
+
+/** 公的な一覧から作った場所だけが持つ種類。これだけに絞った問い合わせは POI を読まない */
+export const LISTED_TYPES: ReadonlySet<string> = new Set(
+  PLACE_TYPES.filter((t) => t.listed).map((t) => t.type),
+);
