@@ -41,6 +41,18 @@ describe("GET /v1/autocomplete", () => {
     expect(body.places.map((s) => s.type)).toEqual(["locality", "sublocality"]);
   });
 
+  it("leaves former municipalities out of search and nearby, but reads one by its ID", async () => {
+    const found = (await (await get("/v1/autocomplete?q=筑波町")).json()) as {
+      places: { place_id: string }[];
+    };
+    expect(found.places.map((p) => p.place_id)).not.toContain("former-08B0001");
+    const near = (await (await get("/v1/nearby?lat=36.22&lng=140.10&radius=1000")).json()) as {
+      places: { place_id: string }[];
+    };
+    expect(near.places.map((p) => p.place_id)).not.toContain("former-08B0001");
+    expect((await get("/v1/places/former-08B0001")).status).toBe(200);
+  });
+
   it("誤りは共通の形で返す", async () => {
     const res = await get("/v1/autocomplete?q=&limit=0");
     expect(res.status).toBe(400);
