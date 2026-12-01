@@ -30,7 +30,7 @@ matched AS (
 top AS (
     SELECT prefix, place_id, score FROM matched
     QUALIFY row_number() OVER (PARTITION BY prefix ORDER BY score DESC, place_id) <= 20
-        OR (source <> 'overture'
+        OR (source NOT IN ('overture', 'poi')
             AND row_number() OVER (PARTITION BY prefix, primary_type ORDER BY score DESC, place_id) <= 20)
 ),
 

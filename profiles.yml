@@ -48,19 +48,11 @@ places_search:
           alias: e_stat
           is_ducklake: true
           read_only: true
-        - path: "ducklake:{{ env_var('UPSTREAM_OVERTUREMAPS', 'https://data.queria.io/datasets/queria/overturemaps/metadata.db') }}"
-          alias: overturemaps
-          is_ducklake: true
-          read_only: true
-        - path: "ducklake:{{ env_var('UPSTREAM_GSI', 'https://data.queria.io/datasets/queria/gsi/metadata.db') }}"
-          alias: gsi
+        - path: "ducklake:{{ env_var('UPSTREAM_POI', 'https://data.queria.io/datasets/queria/poi/metadata.db') }}"
+          alias: poi
           is_ducklake: true
           read_only: true
         - path: "ducklake:{{ env_var('UPSTREAM_CODH', 'https://data.queria.io/datasets/queria/codh/metadata.db') }}"
           alias: codh
-          is_ducklake: true
-          read_only: true
-        - path: "ducklake:{{ env_var('UPSTREAM_MHLW', 'https://data.queria.io/datasets/queria/mhlw/metadata.db') }}"
-          alias: mhlw
           is_ducklake: true
           read_only: true

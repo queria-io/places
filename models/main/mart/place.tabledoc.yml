@@ -1,8 +1,8 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
 title: 場所
 description: |-
-  検索の対象にする場所です。1 行が 1 件の場所で、place_id の順に並べています。都道府県・市区町村・町字はアドレス・ベース・レジストリ、旧市町村は歴史的行政区域データセット、駅と公的な一覧の施設は国土数値情報・指定緊急避難場所データ・医療情報ネット・介護サービス情報公表システム・障害福祉サービス等情報公表システム、そのほかの施設は Overture の Places から作ります。
-sources: [address-br, nlftp, census, gsi, geoshape, overture, mhlw]
+  検索の対象にする場所です。1 行が 1 件の場所で、place_id の順に並べています。都道府県・市区町村・町字はアドレス・ベース・レジストリ、旧市町村は歴史的行政区域データセット、駅は国土数値情報、施設（店・公的な一覧の施設・店でない場所）は Queria の「営業中の店（統合 POI）」から作ります。営業中の店は、保健所の台帳・公的な施設一覧（国土数値情報・医療情報ネット・介護サービス・障害福祉サービス・指定緊急避難場所など）・各社の公式の店舗一覧・Overture の Places を突き合わせたものです。
+sources: [address-br, nlftp, census, gsi, geoshape, overture, poi, mhlw]
 primary_key: [place_id]
 columns:
   - name: place_id
@@ -14,7 +14,7 @@ columns:
     description: "ISO 3166-1 alpha-2 の国コード (JP)"
   - name: source
     title: 出典の種類
-    description: "pref・city・town・former・station・bus・school・medical_net・medical・care・disability・public・welfare・evacuation・lake・overture のどれか"
+    description: "pref・city・town・former・station・bus・school・medical_net・medical・care・disability・public・welfare・evacuation・lake・childcare・public_city・overture・poi のどれか"
   - name: source_id
     title: 出典のコード
     description: "都道府県コード、市区町村コード、町字 (市区町村コード-大字町丁目コード)、駅のグループコード、学校コード、避難場所の共通 ID、歴史的行政区域の ID、Overture の GERS ID など"
@@ -38,7 +38,7 @@ columns:
     title: 緯度
   - name: primary_type
     title: 種類
-    description: "train_station・bus_stop・hospital・evacuation_site など。Overture の施設は basic_category"
+    description: "train_station・bus_stop・hospital・evacuation_site など。Overture の施設は basic_category。ただし営業中の店（統合 POI）で台帳か公式の店舗一覧と突き合わせ、業種が Overture の分類と食い違う店は、AllThePlaces の分類か産業分類の中分類から決めた種類"
   - name: lines
     title: 路線
     description: "駅に乗り入れる路線を「・」でつないだもの。駅以外は NULL"

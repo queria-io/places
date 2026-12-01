@@ -169,125 +169,153 @@ former_city AS (
     QUALIFY row_number() OVER (PARTITION BY f.geoshape_city_id ORDER BY f.valid_to DESC) = 1
 ),
 
--- 公的な一覧の施設。所在地は点の入る市区町村にする (一覧ごとに住所の書き方が違うため)。
--- ID は一覧のコード (学校コード、避難場所の共通 ID、医療情報ネットの ID、介護保険・障害福祉サービスの事業所番号) から作る。
--- コードの無い一覧は、市区町村コードと、名前と一覧の住所 (公共施設・福祉施設) から作る。
--- 座標は年ごとに動くので ID に入れない。同じ市区町村の同じ名前で、一覧の住所の無いもの (上りと下りのバス停、
--- 1 つの湖の複数の面) は 1 件にまとめ、座標はその平均にする
-listed AS (
-    SELECT 'bus' AS source, NULL AS code, stop_name AS name, NULL AS listed_address, 'bus_stop' AS primary_type,
-        1.0 AS importance, geometry
-    FROM {{ ref('stg_nlftp_bus_stop') }}
-    UNION ALL
-    SELECT 'school', school_code, school_name, NULL,
-        CASE WHEN school_class LIKE '%大学%' THEN 'university' ELSE 'school' END, 1.5, geometry
-    FROM {{ ref('stg_nlftp_school') }}
-    UNION ALL
-    -- 病院・診療所・歯科診療所 (医療情報ネット)。助産所と薬局は載せない
-    SELECT 'medical_net', id, name, NULL,
-        CASE facility_type WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
-        1.5, geometry
-    FROM {{ ref('stg_mhlw_iryo_joho_net_facility') }}
-    WHERE facility_type IN ('病院', '診療所', '歯科診療所')
-    UNION ALL
-    -- 医療情報ネットに載っていない医療機関を国土数値情報で補う。両方に載る医療機関は place_same が
-    -- 医療情報ネットの方を残す (ID がコードから作られる方を残すため)
-    SELECT 'medical', NULL, institution_name, address,
-        CASE medical_class WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
-        1.5, geometry
-    FROM {{ ref('stg_nlftp_medical_institution') }}
-    UNION ALL
-    SELECT 'public', NULL, facility_name, address,
-        CASE WHEN facility_class LIKE '%公民館%' OR facility_class LIKE '%集会%' THEN 'community_center'
-            ELSE 'city_hall' END,
-        1.5, geometry
-    FROM {{ ref('stg_nlftp_public_facility') }}
-    UNION ALL
-    -- 介護サービス事業所。1 行は事業所 × サービス種類なので、事業所番号ごとに 1 件にする。
-    -- 名前はサービス種類の名前の順で最初の行のもの
-    SELECT 'care', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
-        arg_min(geometry, service_type)
-    FROM {{ ref('stg_mhlw_kaigo_establishment') }}
-    WHERE establishment_number IS NOT NULL AND geometry IS NOT NULL
-    GROUP BY establishment_number
-    UNION ALL
-    -- 障害福祉サービス等事業所。介護と同じく事業所番号ごとに 1 件にする
-    SELECT 'disability', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
-        arg_min(geometry, service_type)
-    FROM {{ ref('stg_mhlw_shougai_establishment') }}
-    WHERE geometry IS NOT NULL
-    GROUP BY establishment_number
-    UNION ALL
-    -- 国土数値情報の福祉施設のうち、介護サービス・障害福祉サービスの事業所の一覧に載る種類を除いたもの
-    -- (保育所、児童館、有料老人ホーム、老人福祉センター、地域包括支援センターなど)
-    SELECT 'welfare', NULL, institution_name, address, 'welfare_facility', 1.5, geometry
-    FROM {{ ref('stg_nlftp_welfare') }}
-    WHERE middle_class NOT IN (
-        '介護保険等の施設', '老人デイサービスセンター', '老人短期入所施設',
-        '障害者サービス施設', '障害者支援施設', '児童発達支援センター', '障害児入所施設'
-    )
-    UNION ALL
-    SELECT 'evacuation', site_id, site_name, NULL, 'evacuation_site', 1.5, geometry
-    FROM {{ ref('stg_gsi_emergency_evacuation_site') }}
-    UNION ALL
-    SELECT 'lake', NULL, lake_name, NULL, 'natural_feature', 3.0, ST_PointOnSurface(geometry)
-    FROM {{ ref('stg_nlftp_lake') }}
+-- 施設は Queria の「営業中の店（統合 POI）」(poi) だけから作る。poi.places.place が店と公的な一覧の施設、
+-- poi.places.landmark が店でない場所 (ATM・駐車場・公園・寺社など Overture の行と、バス停・湖沼・指定緊急避難場所)。
+-- 店の種類の対応。AllThePlaces（各社の公式の店舗一覧）の分類と、dataset-poi の産業分類の中分類から種類を決める
+alltheplaces_type (category, primary_type) AS (
+    VALUES
+        ('shop=convenience', 'convenience_store'), ('shop=supermarket', 'food_and_beverage_store'),
+        ('shop=confectionery', 'food_and_beverage_store'), ('shop=chocolate', 'food_and_beverage_store'),
+        ('shop=coffee', 'food_and_beverage_store'), ('amenity=fast_food', 'fast_food_restaurant'),
+        ('amenity=restaurant', 'restaurant'), ('amenity=cafe', 'cafe'), ('amenity=pub', 'bar'),
+        ('amenity=ice_cream', 'casual_eatery'), ('amenity=pharmacy', 'pharmacy_and_drug_store'),
+        ('shop=chemist', 'pharmacy_and_drug_store'), ('shop=cosmetics', 'personal_care_and_beauty_store'),
+        ('shop=optician', 'vision_or_eye_care_clinic'), ('shop=furniture', 'shopping'),
+        ('shop=sports', 'sporting_goods_store'), ('shop=toys', 'toys_and_games_store'),
+        ('shop=games', 'toys_and_games_store'), ('shop=anime', 'arts_crafts_and_hobby_store'),
+        ('shop=jewelry', 'fashion_and_apparel_store'), ('shop=watches', 'fashion_and_apparel_store'),
+        ('shop=fashion_accessories', 'fashion_and_apparel_store'), ('shop=variety_store', 'discount_store'),
+        ('shop=clothes', 'fashion_and_apparel_store'), ('shop=shoes', 'fashion_and_apparel_store'),
+        ('shop=mobile_phone', 'electronics_store'), ('shop=electronics', 'electronics_store'),
+        ('shop=bicycle', 'sporting_goods_store'), ('shop=car', 'auto_dealer'), ('shop=car_parts', 'vehicle_parts_store'),
+        ('shop=motorcycle', 'auto_dealer'), ('shop=truck', 'auto_dealer'), ('amenity=fuel', 'gas_station'),
+        ('shop=car_repair', 'automotive_service'), ('shop=motorcycle_repair', 'automotive_service'),
+        ('shop=truck_repair', 'automotive_service'), ('amenity=car_rental', 'rental_service'),
+        ('amenity=bank', 'bank_or_credit_union'), ('shop=money_lender', 'financial_service'),
+        ('shop=pawnbroker', 'financial_service'), ('amenity=bureau_de_change', 'financial_service'),
+        ('shop=lottery', 'specialty_store'), ('shop=funeral_directors', 'family_service'),
+        ('shop=dry_cleaning', 'laundry_service'), ('shop=beauty', 'personal_or_beauty_service'),
+        ('amenity=clinic', 'doctor'), ('amenity=prep_school', 'tutoring_service'),
+        ('amenity=language_school', 'specialty_school'), ('leisure=fitness_centre', 'gym'),
+        ('leisure=amusement_arcade', 'arcade'), ('amenity=karaoke_box', 'arts_and_entertainment'),
+        ('amenity=cinema', 'movie_theater'), ('tourism=hotel', 'hotel'), ('tourism=hostel', 'lodging'),
+        ('office=estate_agent', 'real_estate_service'), ('craft=caterer', 'food_service')
 ),
 
-located AS (
-    SELECT
-        l.*,
-        coalesce(m.lg_code, '00000') AS lg_code,
-        m.prefecture_name || coalesce(m.county_name, '') || m.city_name || coalesce(m.ward_name, '') AS address
-    FROM listed AS l
-    LEFT JOIN {{ ref('stg_nlftp_municipality') }} AS m ON ST_Contains(m.geometry, l.geometry)
-    WHERE l.name IS NOT NULL AND l.name <> '' AND l.geometry IS NOT NULL
-    QUALIFY row_number() OVER (PARTITION BY l.source, l.code, l.name, l.listed_address, l.geometry ORDER BY m.lg_code) = 1
+-- 産業分類の中分類（と dataset-poi の分類）ごとの種類。業種が Overture の分類と食い違うときに使う
+industry_type (industry_code, category_group, primary_type) AS (
+    VALUES
+        ('76', NULL, 'restaurant'), ('77', NULL, 'restaurant'), ('58', NULL, 'food_and_beverage_store'),
+        ('78', 'クリーニング', 'laundry_service'), ('78', '理美容', 'personal_or_beauty_service'),
+        ('75', NULL, 'hotel'), ('80', NULL, 'arts_and_entertainment'), ('60', '医療', 'pharmacy_and_drug_store'),
+        ('60', '自動車', 'gas_station'), ('89', NULL, 'automotive_service'), ('62', NULL, 'bank_or_credit_union'),
+        ('68', NULL, 'real_estate_service'), ('82', NULL, 'specialty_school')
 ),
 
-facility AS (
+-- 公的な一覧の種類ごとの出典の名前 (ID の元の文字列に使う。変えない)
+list_source (list_source, source) AS (
+    VALUES
+        ('care', 'care'), ('disability', 'disability'), ('school', 'school'), ('medical', 'medical_net'),
+        ('medical_nlftp', 'medical'), ('public_nlftp', 'public'), ('welfare', 'welfare'),
+        ('childcare', 'childcare'), ('public', 'public_city')
+),
+
+-- poi.places.place の行。期限切れの許可にだけ対応の付いた店 (closed) は使わない。
+-- ID の元 (source_key) は、公的な一覧のコード > 公的な一覧の市区町村コードと名前 > Overture の GERS ID > poi_id の順に採る。
+-- 一覧のコードと名前から作る形は、一覧を直接読んでいたときと同じ (学校コード・事業所番号・医療情報ネットの ID はそのまま)
+store AS (
     SELECT
-        source || '-' || coalesce(code, lg_code || '-' || left(md5(name || coalesce('|' || listed_address, '')), 12)) AS source_key,
+        CASE
+            WHEN l.source IS NOT NULL AND s.list_code IS NOT NULL THEN l.source || '-' || s.list_code
+            WHEN l.source IS NOT NULL
+                THEN l.source || '-' || s.city_code || '-' || left(md5(s.name || coalesce('|' || s.address, '')), 12)
+            WHEN s.overture_id IS NOT NULL THEN 'overture-' || s.overture_id
+            ELSE 'poi-' || s.poi_id
+        END AS source_key,
+        'poi' AS kind,
+        s.name,
+        c.pref_name || coalesce(c.county_name, '') || c.city_name || coalesce(c.ward_name, '') AS address,
+        NULL AS reading,
+        s.local_government_code AS lg_code,
+        s.longitude AS lng,
+        s.latitude AS lat,
+        CASE
+            WHEN s.list_source IN ('care', 'disability', 'welfare', 'childcare') THEN 'welfare_facility'
+            WHEN s.list_source = 'school' AND s.business_types LIKE '%大学%' THEN 'university'
+            WHEN s.list_source = 'school' THEN 'school'
+            WHEN s.list_source IN ('medical', 'medical_nlftp') AND s.business_types LIKE '%薬局%'
+                THEN 'pharmacy_and_drug_store'
+            WHEN s.list_source IN ('medical', 'medical_nlftp') AND s.business_types LIKE '%(病院)%' THEN 'hospital'
+            WHEN s.list_source IN ('medical', 'medical_nlftp') AND s.business_types LIKE '%歯科%' THEN 'dentist'
+            WHEN s.list_source IN ('medical', 'medical_nlftp') THEN 'doctor'
+            WHEN s.list_source = 'public_nlftp' AND regexp_matches(s.business_types, '公民館|集会') THEN 'community_center'
+            WHEN s.list_source IN ('public_nlftp', 'public') THEN 'city_hall'
+            -- 業種が Overture の分類と同じ中分類なら、細かい Overture の分類のままにする。食い違えば
+            -- 公式の店舗一覧の分類、無ければ中分類の代表の種類にする
+            WHEN s.industry_code_source <> 'overture' AND s.industry_code IS DISTINCT FROM s.overture_industry_code
+                THEN coalesce(a.primary_type, i.primary_type, ig.primary_type, s.basic_category, 'point_of_interest')
+            ELSE coalesce(s.basic_category, 'point_of_interest')
+        END AS primary_type,
+        NULL AS lines,
+        -- 公的な一覧の施設は 1.5、台帳・公式の店舗一覧だけの店は 1.0、Overture と対応した店は Overture の確からしさ
+        CASE
+            WHEN s.list_source IS NOT NULL THEN 1.5
+            WHEN s.overture_id IS NULL THEN 1.0
+            ELSE s.overture_confidence
+        END AS importance,
+        -- 元のデータにコードが無く、ID を名前から作った場所。名前が変わると ID も変わる
+        s.list_source IS NOT NULL AND s.list_code IS NULL AS id_from_name
+    FROM {{ ref('stg_poi_place') }} AS s
+    LEFT JOIN list_source AS l ON l.list_source = s.list_source
+    LEFT JOIN alltheplaces_type AS a ON a.category = s.alltheplaces_category
+    LEFT JOIN industry_type AS i ON i.industry_code = s.industry_code AND i.category_group = s.category_group
+    LEFT JOIN industry_type AS ig ON ig.industry_code = s.industry_code AND ig.category_group IS NULL
+    LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = s.local_government_code
+    WHERE s.status <> 'closed' AND s.name IS NOT NULL AND s.latitude IS NOT NULL
+    -- 一覧に同じコードで複数の行がある施設 (同じ学校コードの分校など) は 1 件にする
+    QUALIFY row_number() OVER (PARTITION BY source_key ORDER BY s.poi_id) = 1
+),
+
+-- poi.places.landmark の行。Overture の行は GERS ID、一覧の行はコード (避難場所の共通 ID) か、市区町村コードと名前から
+-- ID を作る。同じ市区町村の同じ名前のバス停 (上りと下り) と湖沼 (1 つの湖の複数の面) は 1 件にまとめ、座標はその平均にする
+landmark AS (
+    SELECT
+        CASE
+            WHEN source = 'overture' THEN 'overture-' || source_id
+            ELSE source || '-' || coalesce(source_id, city_code || '-' || left(md5(name), 12))
+        END AS source_key,
         'poi' AS kind,
         any_value(name) AS name,
-        any_value(address) AS address,
+        any_value(c.pref_name || coalesce(c.county_name, '') || c.city_name || coalesce(c.ward_name, '')) AS address,
         NULL AS reading,
-        -- ID の元 (source_key) は 5 桁のコードで作る (変えない)。列は検査数字を付けた 6 桁
-        {{ local_government_code("nullif(any_value(lg_code), '00000')") }} AS lg_code,
-        avg(ST_X(geometry)) AS lng,
-        avg(ST_Y(geometry)) AS lat,
-        any_value(primary_type) AS primary_type,
+        any_value(l.local_government_code) AS lg_code,
+        avg(l.longitude) AS lng,
+        avg(l.latitude) AS lat,
+        any_value(CASE source
+            WHEN 'bus' THEN 'bus_stop' WHEN 'lake' THEN 'natural_feature' WHEN 'evacuation' THEN 'evacuation_site'
+            ELSE coalesce(basic_category, 'point_of_interest')
+        END) AS primary_type,
         NULL AS lines,
-        any_value(importance) AS importance,
-        -- 元のデータにコードが無く、ID を名前から作った場所。名前が変わると ID も変わる
-        code IS NULL AS id_from_name
-    FROM located
-    GROUP BY ALL
+        any_value(CASE source
+            WHEN 'bus' THEN 1.0 WHEN 'lake' THEN 3.0 WHEN 'evacuation' THEN 1.5 ELSE overture_confidence
+        END) AS importance,
+        any_value(source IN ('bus', 'lake')) AS id_from_name
+    FROM {{ ref('stg_poi_landmark') }} AS l
+    LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = l.local_government_code
+    -- 湖沼は国土数値情報の湖沼を使う
+    WHERE NOT (source = 'overture' AND coalesce(basic_category, '') = 'lake')
+    GROUP BY 1
 ),
 
 poi AS (
-    SELECT
-        'overture-' || p.id AS source_key,
-        'poi' AS kind,
-        coalesce(p.name_ja, p.name) AS name,
-        c.pref_name || coalesce(c.county_name, '') || c.city_name || coalesce(c.ward_name, '') AS address,
-        NULL AS reading,
-        p.local_government_code AS lg_code,
-        p.longitude AS lng,
-        p.latitude AS lat,
-        coalesce(p.basic_category, 'point_of_interest') AS primary_type,
-        NULL AS lines,
-        p.confidence AS importance
-    FROM {{ ref('stg_overturemaps_place') }} AS p
-    LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = p.local_government_code
-    WHERE p.exclude_reason IS NULL
-        AND coalesce(p.name_ja, p.name) <> ''
-        -- 公的な一覧のある種類 (駅・学校・病院と診療所・公民館・湖沼)
-        AND coalesce(p.basic_category, '') NOT IN (
-            'train_station', 'elementary_school', 'middle_school', 'high_school', 'college_university',
-            'preschool', 'kindergarten', 'hospital', 'dental_clinic', 'primary_care_or_general_clinic',
-            'pediatric_clinic', 'community_center', 'lake'
-        )
+    SELECT * FROM store
+    -- 公的な一覧のある種類 (学校・病院と診療所・公民館) は、一覧に載らない Overture の行を載せない
+    WHERE NOT (source_key LIKE 'overture-%' AND primary_type IN (
+        'elementary_school', 'middle_school', 'high_school', 'college_university', 'preschool', 'kindergarten',
+        'hospital', 'dental_clinic', 'primary_care_or_general_clinic', 'pediatric_clinic', 'community_center'
+    ))
+    UNION ALL BY NAME
+    SELECT * FROM landmark
 )
 
 -- source_key は種類と元のデータのコード (station-003766、overture-<GERS ID>)。
@@ -311,7 +339,6 @@ FROM (
         UNION ALL BY NAME SELECT * FROM town
         UNION ALL BY NAME SELECT * FROM former_city
         UNION ALL BY NAME SELECT * FROM station
-        UNION ALL BY NAME SELECT * FROM facility
         UNION ALL BY NAME SELECT * FROM poi
     )
 )
