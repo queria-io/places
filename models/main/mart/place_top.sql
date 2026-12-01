@@ -18,6 +18,7 @@ matched AS (
     SELECT
         p.prefix,
         k.place_id,
+        any_value(k.source) AS source,
         any_value(k.primary_type) AS primary_type,
         max(k.importance + CASE WHEN k.key = p.prefix AND k.whole THEN 1 ELSE 0 END) AS score
     FROM {{ ref('place_key') }} AS k, range(1, 61) AS r(n)
@@ -29,7 +30,7 @@ matched AS (
 top AS (
     SELECT prefix, place_id, score FROM matched
     QUALIFY row_number() OVER (PARTITION BY prefix ORDER BY score DESC, place_id) <= 20
-        OR (NOT starts_with(place_id, 'poi-')
+        OR (source <> 'overture'
             AND row_number() OVER (PARTITION BY prefix, primary_type ORDER BY score DESC, place_id) <= 20)
 ),
 

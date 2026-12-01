@@ -16,7 +16,7 @@ from sudachipy import Dictionary, SplitMode
 
 from places_search.fold import fold
 
-COLUMNS = ["place_id", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
+COLUMNS = ["place_id", "source", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
 
 _PREF_SUFFIX = re.compile(r"(都|府|県)$")
 _PREF_READING_SUFFIX = re.compile(r"(ト|フ|ケン)$")

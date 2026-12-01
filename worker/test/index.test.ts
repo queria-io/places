@@ -23,7 +23,7 @@ describe("GET /v1/autocomplete", () => {
       source: { dataset: string; attribution: string[] };
     };
     expect(body.places[0]).toEqual({
-      place_id: "station-003766",
+      place_id: "9e393e15-cdb7-576e-8f7a-667184a7e349",
       name: "新宿駅",
       address: "東京都新宿区",
       kind: "station",
@@ -49,21 +49,28 @@ describe("GET /v1/autocomplete", () => {
   });
 });
 
+const TOKYO = "55113188-9522-5f6b-bcad-fb0823a1ee14";
+
 describe("/v1/places", () => {
   it("ID から詳細を返す", async () => {
-    const res = await get("/v1/places/station-003766");
-    const body = (await res.json()) as { place: { lines: string[]; source_url: string } };
+    const res = await get("/v1/places/9e393e15-cdb7-576e-8f7a-667184a7e349");
+    const body = (await res.json()) as {
+      place: { country: string; source: string; source_id: string; lines: string[] };
+    };
+    expect(body.place).toMatchObject({ country: "JP", source: "station", source_id: "003766" });
     expect(body.place.lines).toEqual(["JR山手線", "小田急小田原線"]);
   });
 
   it("無い ID は 404", async () => {
-    const res = await get("/v1/places/station-000000");
+    const res = await get("/v1/places/00000000-0000-5000-8000-000000000000");
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("not_found");
   });
 
   it("batch は渡した順・同じ数で返す", async () => {
-    const res = await post("/v1/places/batch", { place_ids: ["pref-13", "nope-1", "pref-13"] });
+    const res = await post("/v1/places/batch", {
+      place_ids: [TOKYO, "nope-1", TOKYO],
+    });
     const body = (await res.json()) as {
       results: ({ place: { name: string } } | { error: { code: string } })[];
     };

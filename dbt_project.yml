@@ -4,7 +4,7 @@ version: "1.0.0"
 profile: "places_search"
 
 model-paths: ["models"]
-macro-paths: ["shared/macros"]
+macro-paths: ["shared/macros", "macros"]
 
 clean-targets:
   - "target"

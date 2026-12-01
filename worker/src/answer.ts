@@ -7,10 +7,10 @@ const ABR = "「アドレス・ベース・レジストリ」（デジタル庁�
 const MUNICIPALITY = "「国土数値情報（行政区域データ）」（国土交通省）を加工して作成";
 
 /**
- * 出典の表示。ID の頭 (種類) ごとに元のデータセットが決まる。所在地の出典も含める
+ * 出典の表示。source (ID の元にした種類) ごとに元のデータセットが決まる。所在地の出典も含める
  * (旧市町村の「現」の市区町村と Overture の施設の所在地はアドレス・ベース・レジストリから付ける)
  */
-const ATTRIBUTION_BY_PREFIX: Record<string, readonly string[]> = {
+const ATTRIBUTION_BY_SOURCE: Record<string, readonly string[]> = {
   pref: [ABR],
   city: [ABR],
   town: [ABR],
@@ -32,21 +32,18 @@ const ATTRIBUTION_BY_PREFIX: Record<string, readonly string[]> = {
   welfare: ["「国土数値情報（福祉施設データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   lake: ["「国土数値情報（湖沼データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   evacuation: ["「指定緊急避難場所データ」（国土地理院）を加工して作成", MUNICIPALITY],
-  poi: ["Overture Maps Foundation, overturemaps.org", ABR],
+  overture: ["Overture Maps Foundation, overturemaps.org", ABR],
   /** ジオコーダーから足した住所の候補 (ID を持たない番地・丁目) */
   address: [ABR],
 };
 
-const prefixOf = (placeId: string | null): string =>
-  placeId === null ? "address" : placeId.slice(0, placeId.indexOf("-"));
-
 /** 答えに含めた場所の出典。並びは決まった順にする (同じ答えが同じ文字列になるように) */
-export const attributionOf = (placeIds: readonly (string | null)[]): string[] => {
-  const prefixes = new Set(placeIds.map(prefixOf));
+export const attributionOf = (sources: readonly string[]): string[] => {
+  const used = new Set(sources);
   return [
     ...new Set(
-      Object.entries(ATTRIBUTION_BY_PREFIX)
-        .filter(([p]) => prefixes.has(p))
+      Object.entries(ATTRIBUTION_BY_SOURCE)
+        .filter(([s]) => used.has(s))
         .flatMap(([, a]) => a),
     ),
   ];
@@ -55,10 +52,10 @@ export const attributionOf = (placeIds: readonly (string | null)[]): string[] =>
 /** データセットの名前。Queria の API で共通の「所有者/名前」の形 */
 export const DATASET = "queria/places_search";
 
-export const sourceOf = (version: string, placeIds: readonly (string | null)[]) => ({
+export const sourceOf = (version: string, places: readonly { source: string }[]) => ({
   dataset: DATASET,
   version,
-  attribution: attributionOf(placeIds),
+  attribution: attributionOf(places.map((p) => p.source)),
 });
 
 /** 候補 1 件。地図を動かせるように座標も返す (lat・lng はジオコーダーと同じく平らに置く) */
@@ -74,6 +71,8 @@ export const suggestion = (p: Place | AddressPlace) => ({
 
 /** place の行。詳細に使う列 */
 export type PlaceRow = Place & {
+  country: string;
+  source_id: string;
   reading: string | null;
   lg_code: string | null;
   lines: string | null;
@@ -83,6 +82,9 @@ export type PlaceRow = Place & {
 /** 1 件の詳細 */
 export const detail = (p: PlaceRow) => ({
   ...suggestion(p),
+  country: p.country,
+  source: p.source,
+  source_id: p.source_id,
   reading: p.reading,
   lg_code: p.lg_code,
   lines: p.lines ? p.lines.split("・") : null,

@@ -15,7 +15,7 @@ city_population AS (
 
 pref AS (
     SELECT
-        'pref-' || p.pref_code AS place_id,
+        'pref-' || p.pref_code AS source_key,
         'prefecture' AS kind,
         p.pref_name AS name,
         NULL AS address,
@@ -42,7 +42,7 @@ wards AS (
 
 city AS (
     SELECT
-        'city-' || c.lg_code AS place_id,
+        'city-' || c.lg_code AS source_key,
         'city' AS kind,
         c.city_name || coalesce(c.ward_name, '') AS name,
         c.pref_name || coalesce(c.county_name, '') AS address,
@@ -94,7 +94,7 @@ town_population AS (
 
 town AS (
     SELECT
-        'town-' || o.lg_code || '-' || o.oaza_id AS place_id,
+        'town-' || o.lg_code || '-' || o.oaza_id AS source_key,
         'town' AS kind,
         o.name,
         o.address,
@@ -133,7 +133,7 @@ station_group AS (
 
 station AS (
     SELECT
-        'station-' || g.station_group_code AS place_id,
+        'station-' || g.station_group_code AS source_key,
         'station' AS kind,
         -- 路面電車には「広島駅」のように「駅」まで名前のうちの停留場がある。重ねて「駅駅」にしない
         CASE WHEN g.name LIKE '%駅' THEN g.name ELSE g.name || '駅' END AS name,
@@ -155,7 +155,7 @@ station AS (
 -- 合併などで無くなった市区町村。所在地には当時の都道府県と郡に、今の市区町村を添える
 former_city AS (
     SELECT
-        'former-' || f.geoshape_city_id AS place_id,
+        'former-' || f.geoshape_city_id AS source_key,
         'former_city' AS kind,
         f.name || f.suffix AS name,
         -- 政令市は区まで書くと一部の区だけを指すので、市までにする
@@ -225,12 +225,12 @@ located AS (
 
 facility AS (
     SELECT
-        source || '-' || coalesce(code, lg_code || '-' || left(md5(name || coalesce('|' || listed_address, '')), 12)) AS place_id,
+        source || '-' || coalesce(code, lg_code || '-' || left(md5(name || coalesce('|' || listed_address, '')), 12)) AS source_key,
         'poi' AS kind,
         any_value(name) AS name,
         any_value(address) AS address,
         NULL AS reading,
-        -- place_id は 5 桁のコードで作る (変えない)。列は検査数字を付けた 6 桁
+        -- ID の元 (source_key) は 5 桁のコードで作る (変えない)。列は検査数字を付けた 6 桁
         {{ local_government_code("nullif(any_value(lg_code), '00000')") }} AS lg_code,
         avg(ST_X(geometry)) AS lng,
         avg(ST_Y(geometry)) AS lat,
@@ -244,7 +244,7 @@ facility AS (
 
 poi AS (
     SELECT
-        'poi-' || p.id AS place_id,
+        'overture-' || p.id AS source_key,
         'poi' AS kind,
         coalesce(p.name_ja, p.name) AS name,
         c.pref_name || coalesce(c.county_name, '') || c.city_name || coalesce(c.ward_name, '') AS address,
@@ -268,11 +268,28 @@ poi AS (
         )
 )
 
-SELECT * FROM pref
-UNION ALL SELECT * FROM city
-UNION ALL SELECT * FROM town
-UNION ALL SELECT * FROM former_city
-UNION ALL SELECT * FROM station
-UNION ALL SELECT * FROM facility
-UNION ALL SELECT * FROM poi
+-- source_key は種類と元のデータのコード (station-003766、overture-<GERS ID>)。
+-- 場所の ID は UUID にする。Overture の施設は GERS ID をそのまま使い、ほかは国を付けた source_key (jp-station-003766) から
+-- UUID v5 で作る。作り直しても同じ場所は同じ ID になる
+SELECT
+    CASE WHEN source = 'overture' THEN source_id ELSE {{ place_uuid("'jp-' || source_key") }} END AS place_id,
+    'JP' AS country,
+    source,
+    source_id,
+    * EXCLUDE (source_key, source, source_id)
+FROM (
+    SELECT
+        split_part(source_key, '-', 1) AS source,
+        substr(source_key, strpos(source_key, '-') + 1) AS source_id,
+        *
+    FROM (
+        SELECT * FROM pref
+        UNION ALL SELECT * FROM city
+        UNION ALL SELECT * FROM town
+        UNION ALL SELECT * FROM former_city
+        UNION ALL SELECT * FROM station
+        UNION ALL SELECT * FROM facility
+        UNION ALL SELECT * FROM poi
+    )
+)
 ORDER BY place_id

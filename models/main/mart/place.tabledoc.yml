@@ -8,7 +8,16 @@ columns:
   - name: place_id
     title: 場所の ID
     description: |-
-      種類と元のデータのコードから作ります（pref-13、city-131041、town-131041-0024、station-<駅のグループコード>、school-<学校コード>、evacuation-<共通 ID>、poi-<Overture の ID>、former-<歴史的行政区域の ID>）。元のデータにコードの無いバス停・医療機関・公共施設・福祉施設・湖沼は、種類・市区町村コード・名前のハッシュから作ります。データを作り直しても同じ場所は同じ ID です。名前か市区町村が変わると ID も変わります。
+      UUID です。Overture の施設は Overture の GERS ID をそのまま使います。ほかの場所は、国・出典の種類・出典のコードをつないだ文字列（jp-station-003766）から UUID v5 で作ります（名前空間は 2793c141-cbcf-5565-9130-086d989b3960）。元のデータにコードの無いバス停・医療機関・公共施設・福祉施設・湖沼は、出典のコードを市区町村コードと名前のハッシュから作ります。データを作り直しても同じ場所は同じ ID です。出典のコード（名前のハッシュを含む）が変わると ID も変わります。
+  - name: country
+    title: 国
+    description: "ISO 3166-1 alpha-2 の国コード (JP)"
+  - name: source
+    title: 出典の種類
+    description: "pref・city・town・former・station・bus・school・medical・public・welfare・evacuation・lake・overture のどれか"
+  - name: source_id
+    title: 出典のコード
+    description: "都道府県コード、市区町村コード、町字 (市区町村コード-大字町丁目コード)、駅のグループコード、学校コード、避難場所の共通 ID、歴史的行政区域の ID、Overture の GERS ID など"
   - name: kind
     title: 大きな種類
     description: "prefecture・city・former_city・town・station・poi のどれか"

@@ -22,9 +22,10 @@ spec.loader.exec_module(place_key)
 import sys  # noqa: E402
 
 sys.path.insert(0, str(ROOT))
+from places_search.place_id import place_uuid  # noqa: E402
 from places_search.same import same_places  # noqa: E402
 
-# place_id, kind, name, address, reading, lng, lat, primary_type, importance
+# source_key (種類と元のコード。place.sql と同じ), kind, name, address, reading, lng, lat, primary_type, importance
 PLACES = [
     ("pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "administrative_area_level_1", 7.1),
     ("city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "locality", 5.5),
@@ -36,12 +37,12 @@ PLACES = [
     ("station-003766", "station", "新宿駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 6.5),
     ("station-003790", "station", "新宿三丁目駅", "東京都新宿区", None, 139.70, 35.69, "train_station", 5.3),
     ("station-005000", "station", "つつじヶ丘駅", "東京都調布市", None, 139.57, 35.65, "train_station", 4.5),
-    ("poi-1", "poi", "スターバックス 新宿南口店", "東京都渋谷区", None, 139.70, 35.69, "cafe", 0.9),
-    ("poi-2", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
-    ("poi-3", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
+    ("overture-00000000-0000-4000-8000-000000000001", "poi", "スターバックス 新宿南口店", "東京都渋谷区", None, 139.70, 35.69, "cafe", 0.9),
+    ("overture-00000000-0000-4000-8000-000000000002", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
+    ("overture-00000000-0000-4000-8000-000000000003", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
     # 公的な一覧と Overture の両方にある役所。Overture の方は place_same で索引から外れる
     ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "city_hall", 1.5),
-    ("poi-4", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "city_hall", 0.9),
+    ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "city_hall", 0.9),
 ]
 
 READINGS = {
@@ -55,19 +56,19 @@ READINGS = {
 
 def main():
     FIXTURE.mkdir(exist_ok=True)
-    columns = ["place_id", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
-    places = [dict(zip(columns, p)) for p in PLACES]
+    columns = ["source_key", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
+    places = [_with_id(dict(zip(columns, p))) for p in PLACES]
     same = same_places((p["place_id"], p["name"], p["lng"], p["lat"], p["importance"], p["primary_type"]) for p in places)
     left_out = {place_id for place_id, _ in same}
     keys = [
-        {"key": key, "whole": whole, **p, "key_bucket": place_key.key_bucket(key)}
+        {"key": key, "whole": whole, **{c: p[c] for c in place_key.COLUMNS}, "key_bucket": place_key.key_bucket(key)}
         for p in places
         if p["place_id"] not in left_out
         for key, whole in place_key.keys_of(p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""))
     ]
     con = duckdb.connect()
     con.execute("SET threads = 1")
-    con.execute("CREATE TABLE place_key AS SELECT * FROM read_json_auto(?)", [_json(keys)])
+    con.execute("CREATE TABLE place_key AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(keys)])
     # place_top は 4,096 行を超える接頭辞に作る。テストでは「シ」だけに作る (本番の place_top.sql と同じ並び)
     con.execute("""
         CREATE TABLE place_top AS
@@ -78,14 +79,14 @@ def main():
         ) ORDER BY score DESC
     """)
     # place は詳細を引く表。本番と同じく place_id の順
-    con.execute("CREATE TABLE place_base AS SELECT * FROM read_json_auto(?)", [_json(places)])
+    con.execute("CREATE TABLE place_base AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(places)])
     con.execute("""
         CREATE TABLE place AS
-        SELECT place_id, kind, name, address, reading,
-            CASE WHEN kind = 'city' THEN substr(place_id, 6) END AS lg_code,
+        SELECT place_id, 'JP' AS country, source, source_id, kind, name, address, reading,
+            CASE WHEN kind = 'city' THEN source_id END AS lg_code,
             lng, lat, primary_type,
-            CASE WHEN place_id = 'station-003766' THEN 'JR山手線・小田急小田原線' END AS lines,
-            importance, 'https://example.invalid/' || place_id AS source_url
+            CASE WHEN source_id = '003766' THEN 'JR山手線・小田急小田原線' END AS lines,
+            importance, 'https://example.invalid/' || source || '/' || source_id AS source_url
         FROM place_base
     """)
     con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")
@@ -112,6 +113,14 @@ def main():
             f"COPY (SELECT * FROM {table} ORDER BY {order}) TO '{FIXTURE / table}.parquet' "
             "(FORMAT parquet, ROW_GROUP_SIZE 4096, COMPRESSION zstd)"
         )
+
+
+def _with_id(place: dict) -> dict:
+    """place.sql と同じく、source_key から出典・出典のコード・ID を作る"""
+    key = place.pop("source_key")
+    source, source_id = key.split("-", 1)
+    place_id = source_id if source == "overture" else place_uuid(f"jp-{key}")
+    return {"place_id": place_id, "source": source, "source_id": source_id, **place}
 
 
 def _json(rows) -> str:
