@@ -46,7 +46,10 @@ export type Load = (
   waitUntil?: (p: Promise<unknown>) => void,
 ) => Promise<{ version: string; tables: Tables }>;
 
-/** フッターは拠点のキャッシュに置く。キーは置き場からのパスなので、置き場をキャッシュのキーに含める */
+/**
+ * フッターと、中身の変わらないオブジェクト (行グループ・バージョンのファイル) は拠点のキャッシュに置く。
+ * キーは置き場からのパスなので、置き場をキャッシュのキーに含める
+ */
 const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway }, waitUntil) =>
   loadTables(
     DATASET,
@@ -58,6 +61,7 @@ const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway }, waitUntil) =>
       `https://fdl.invalid/footer/${encodeURIComponent(DATASET)}/`,
     ),
     waitUntil,
+    caches.default,
   );
 
 export const makeApp = (load: Load) => {
