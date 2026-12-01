@@ -88,7 +88,7 @@ def main():
             CASE WHEN kind = 'city' THEN source_id END AS lg_code,
             lng, lat, primary_type,
             CASE WHEN source_id = '003766' THEN 'JR山手線・小田急小田原線' END AS lines,
-            importance, 'https://example.invalid/' || source || '/' || source_id AS source_url
+            importance
         FROM place_base
     """)
     con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")

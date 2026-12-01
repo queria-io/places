@@ -85,7 +85,6 @@ export type PlaceRow = Place & {
   reading: string | null;
   lg_code: string | null;
   lines: string | null;
-  source_url: string;
 };
 
 /** 1 件の詳細 */
@@ -97,7 +96,6 @@ export const detail = (p: PlaceRow) => ({
   reading: p.reading,
   lg_code: p.lg_code,
   lines: p.lines ? p.lines.split("・") : null,
-  source_url: p.source_url,
 });
 
 export type ErrorCode =

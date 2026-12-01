@@ -157,7 +157,6 @@ export const makeApp = (load: Load) => {
       .nullable()
       .openapi({ description: "所在する市区町村の地方公共団体コード (6 桁、検査数字つき)" }),
     lines: z.array(z.string()).nullable().openapi({ description: "駅の路線" }),
-    source_url: z.string().openapi({ description: "元のデータの説明のページ" }),
   }).openapi("Place");
 
   const errors = (codes: (400 | 404 | 429 | 502)[]) =>
