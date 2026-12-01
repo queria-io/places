@@ -194,3 +194,36 @@ describe("GET /v1/search", () => {
     expect((await get("/v1/search")).status).toBe(400);
   });
 });
+
+describe("API キー", () => {
+  it("照合が断ったら、索引を読まずにそのコードと状態で返す", async () => {
+    let loaded = false;
+    const guarded = makeApp(async () => {
+      loaded = true;
+      return { version: "places_search-20261130-test", tables };
+    });
+    const seen: unknown[] = [];
+    const KEYS = {
+      check: async (input: unknown) => {
+        seen.push(input);
+        return { ok: false, status: 429, code: "rate_limited", message: "no" } as const;
+      },
+    };
+    const res = await guarded.request(
+      "/v1/autocomplete?q=しんじゅく&key=qa_x",
+      {},
+      { ...env, KEYS },
+    );
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: { code: "rate_limited", message: "no" } });
+    expect(loaded).toBe(false);
+    expect(seen).toEqual([{ api: "places-search", key: "qa_x", origin: null, ip: null }]);
+  });
+
+  it("仕様書にキーの渡し方を載せる", async () => {
+    const body = (await (await get("/openapi.json")).json()) as {
+      components: { securitySchemes: Record<string, unknown> };
+    };
+    expect(Object.keys(body.components.securitySchemes)).toEqual(["ApiKeyQuery", "ApiKeyBearer"]);
+  });
+});

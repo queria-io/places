@@ -1,6 +1,6 @@
 # Queria Places Search
 
-日本の地名（都道府県・市区町村・町字）、駅、施設を、入力の途中から引く無料の API です。合併などで無くなった旧市町村は検索の候補に出さず、`/v1/places/{id}` でだけ引けます。地図の検索欄の候補と、座標の周りの場所（最寄りの駅・避難場所など）を返します。登録はいりません。
+日本の地名（都道府県・市区町村・町字）、駅、施設を、入力の途中から引く API です。合併などで無くなった旧市町村は検索の候補に出さず、`/v1/places/{id}` でだけ引けます。地図の検索欄の候補と、座標の周りの場所（最寄りの駅・避難場所など）を返します。
 
 このリポジトリは、Queria が運用する API（places-search.queria.io）のソースです。
 
@@ -9,8 +9,9 @@
 - 設計方針: [DESIGN.md](DESIGN.md)
 
 ```bash
-curl -s -G https://places-search.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく"
-curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station"
+curl -s -G https://places-search.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく" \
+  -H "Authorization: Bearer $QUERIA_API_KEY"
+curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station&key=$QUERIA_API_KEY"
 ```
 
 | パス | 内容 |
@@ -26,9 +27,10 @@ curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radi
 
 ## 利用条件
 
-- 無料で提供しています
-- 負荷を抑えるため、1 つの IP アドレスから 1 分に 600 回までに制限しています。超えると 429 を返します
-- 結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示してください
+- API キーを `key` のクエリか `Authorization: Bearer` で渡します。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行します。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録します
+- 呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回です。キーなしでも IP アドレスごとに 1 分に 10 回・1 日 100 回まで試せます。超えると 429 を返します
+- 無効なキーは 401、止めたキーと登録していない Origin からの呼び出しは 403 を返します
+- 無料のキーで結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示してください
 
 ## 場所の ID
 
