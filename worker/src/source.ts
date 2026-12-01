@@ -72,6 +72,55 @@ export const openTables = (store: Store, v: Version, cache?: FooterCache): Table
   };
 };
 
+/**
+ * 中身の変わらないオブジェクトか。データファイル (Parquet) とバージョンのファイルは、バージョンごとに別のキーに置かれ、
+ * 書いたあとは変わらない。refs と expired.json は変わる
+ */
+export const immutable = (key: string): boolean =>
+  key.endsWith(".parquet") || (key.startsWith("versions/") && !key.endsWith("/expired.json"));
+
+/**
+ * 中身の変わらないオブジェクトを、拠点の Cache API に置いて読む。isolate をまたいで残るので、冷えた isolate でも
+ * よく読む行グループとバージョンのファイルは data.queria.io まで取りに行かずに済む。変わるオブジェクトは置かない
+ */
+export const cachedStore = (
+  store: Store,
+  cache: Pick<Cache, "match" | "put">,
+  base: string,
+): Store => {
+  const url = (kind: string, key: string, suffix = "") =>
+    `${base}${kind}/${encodeURI(key)}${suffix}`;
+  // data.queria.io がこれらに付ける期限 (1 日) にそろえる。中身は変わらないが、読んでよいか (凍結・非公開化) は
+  // 変わるので、それが届くまでの上限を data.queria.io と同じにする
+  const kept = (body: string | ArrayBuffer) =>
+    new Response(body, { headers: { "cache-control": "public, max-age=86400" } });
+  // キャッシュは読みを省くだけ。match に失敗したら store から読み、put の失敗は無視する
+  const match = (at: string) => cache.match(at).catch(() => undefined);
+  const put = (at: string, body: string | ArrayBuffer) => cache.put(at, kept(body)).catch(() => {});
+  return {
+    text: async (key) => {
+      if (!immutable(key)) return store.text(key);
+      const at = url("text", key);
+      const hit = await match(at);
+      if (hit) return hit.text();
+      const text = await store.text(key);
+      // 無いファイルは置かない。置くと次から "" が返り、無いことが分からなくなる
+      if (text !== null) await put(at, text);
+      return text;
+    },
+    size: (key) => store.size(key),
+    range: async (key, offset, length) => {
+      if (!immutable(key)) return store.range(key, offset, length);
+      const at = url("range", key, `?offset=${offset}&length=${length}`);
+      const hit = await match(at);
+      if (hit) return hit.arrayBuffer();
+      const bytes = await store.range(key, offset, length);
+      await put(at, bytes);
+      return bytes;
+    },
+  };
+};
+
 /** データセットごとの refs/heads/main と、開いた表。バージョンが変わらなければ、開いたファイルをそのまま使う */
 const mains = new Map<
   string,
@@ -107,10 +156,14 @@ export const loadTables = async (
   http: HttpOptions,
   cache: FooterCache,
   waitUntil?: (p: Promise<unknown>) => void,
+  objects?: Cache,
 ): Promise<{ version: string; tables: Tables }> => {
   let entry = mains.get(dataset);
   if (!entry) {
-    const store = datasetStore(dataset, http);
+    const remote = datasetStore(dataset, http);
+    const store = objects
+      ? cachedStore(remote, objects, `https://fdl.invalid/object/${encodeURIComponent(dataset)}/`)
+      : remote;
     entry = { store, main: openRef(store, "refs/heads/main") };
     mains.set(dataset, entry);
   }

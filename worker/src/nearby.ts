@@ -13,7 +13,6 @@ const POI_OFFSET = 2 ** 28;
 export const LISTED_TYPES: ReadonlySet<string> = new Set([
   "administrative_area_level_1",
   "locality",
-  "former_locality",
   "sublocality",
   "train_station",
   "bus_stop",

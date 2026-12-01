@@ -41,9 +41,10 @@ def test_keys_of_later_words_of_a_facility():
     assert keys["スタハツクス新宿南口店"] is True
 
 
-def test_keys_of_former_city_without_reading():
-    keys = dict(_place_key().keys_of("former_city", "新宿町", None, read))
-    assert keys == {"新宿": True, "シンシユク": True, "新宿町": True}
+def test_former_city_has_no_keys():
+    module = _place_key()
+    assert not module.has_keys("former_city")
+    assert module.has_keys("city")
 
 
 def test_keys_of_later_words_by_sudachi():
