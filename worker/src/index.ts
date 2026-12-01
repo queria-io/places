@@ -8,6 +8,7 @@ import { cors } from "hono/cors";
 import { addresses, withAddresses } from "./address";
 import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
 import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
+import { currentPlaceId } from "./place-id";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
 import { loadTables, type Tables, Unavailable } from "./source";
 
@@ -130,7 +131,8 @@ export const makeApp = (load: Load) => {
     .object({
       place_id: z.string().nullable().openapi({
         description:
-          "場所の ID。/v1/places/{place_id} で詳細を引ける。住所の候補のうち番地と丁目は ID を持たず null (住所の文字列と座標を保存する)",
+          "場所の ID (UUID)。/v1/places/{place_id} で詳細を引ける。Overture の施設は GERS ID、ほかは元のデータのコードから作る UUID v5。住所の候補のうち番地と丁目は ID を持たず null (住所の文字列と座標を保存する)",
+        example: "9e393e15-cdb7-576e-8f7a-667184a7e349",
       }),
       name: z.string(),
       address: z.string().nullable().openapi({ description: "所在地 (都道府県から市区町村まで)" }),
@@ -144,6 +146,15 @@ export const makeApp = (load: Load) => {
     .openapi("Suggestion");
 
   const Place = Suggestion.extend({
+    country: z.string().openapi({ description: "国 (ISO 3166-1 alpha-2)", example: "JP" }),
+    source_type: z.string().openapi({
+      description: "出典の種類 (pref・city・town・former・station・school・overture など)",
+      example: "station",
+    }),
+    source_id: z.string().openapi({
+      description: "出典でのコード (駅のグループコード、Overture の GERS ID など)",
+      example: "003766",
+    }),
     reading: z.string().nullable().openapi({ description: "読み (カタカナ)" }),
     lg_code: z
       .string()
@@ -261,10 +272,7 @@ export const makeApp = (load: Load) => {
     return c.json(
       {
         places: places.map(suggestion),
-        source: sourceOf(
-          version,
-          places.map((p) => p.place_id),
-        ),
+        source: sourceOf(version, places),
       },
       200,
       { "Cache-Control": "public, max-age=300" },
@@ -340,10 +348,7 @@ export const makeApp = (load: Load) => {
     return c.json(
       {
         places: places.map(suggestion),
-        source: sourceOf(
-          version,
-          places.map((p) => p.place_id),
-        ),
+        source: sourceOf(version, places),
       },
       200,
       { "Cache-Control": "public, max-age=300" },
@@ -418,10 +423,7 @@ export const makeApp = (load: Load) => {
     return c.json(
       {
         places: places.map((p) => ({ ...suggestion(p), distance_m: p.distance_m })),
-        source: sourceOf(
-          version,
-          places.map((p) => p.place_id),
-        ),
+        source: sourceOf(version, places),
       },
       200,
       { "Cache-Control": "public, max-age=300" },
@@ -445,7 +447,10 @@ export const makeApp = (load: Load) => {
           .string()
           .min(1)
           .max(100)
-          .openapi({ param: { name: "place_id", in: "path" }, example: "station-003986" } as never),
+          .openapi({
+            param: { name: "place_id", in: "path" },
+            example: "9e393e15-cdb7-576e-8f7a-667184a7e349",
+          } as never),
       }),
     },
     responses: {
@@ -462,11 +467,11 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(placeRoute, async (c) => {
-    const { place_id: id } = c.req.valid("param");
+    const id = await currentPlaceId(c.req.valid("param").place_id);
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
     if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
-    return c.json({ place: detail(p), source: sourceOf(version, [id]) }, 200, {
+    return c.json({ place: detail(p), source: sourceOf(version, [p]) }, 200, {
       "Cache-Control": "public, max-age=300",
     });
   });
@@ -506,7 +511,7 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(batchRoute, async (c) => {
-    const { place_ids: ids } = c.req.valid("json");
+    const ids = await Promise.all(c.req.valid("json").place_ids.map(currentPlaceId));
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const found = await readPlaces(await t.place(), [...new Set(ids)]);
     return c.json(
@@ -515,7 +520,7 @@ export const makeApp = (load: Load) => {
           const p = found.get(id);
           return p ? { place: detail(p) } : errorBody("not_found", "その ID の場所はありません");
         }),
-        source: sourceOf(version, [...found.keys()]),
+        source: sourceOf(version, [...found.values()]),
       },
       200,
       { "Cache-Control": "no-store" },

@@ -5,11 +5,11 @@
 -- 別の出典が同じ場所を持つもの (place_same) と、今は無い旧市町村 (former_city) は除く。
 -- Worker (worker/src/nearby.ts) は同じ式で cell を作って読む
 SELECT
-    ((CASE WHEN starts_with(place_id, 'poi-') THEN 268435456 ELSE 0 END)
+    ((CASE WHEN source = 'overture' THEN 268435456 ELSE 0 END)
         + list_sum(list_transform(range(14), lambda i:
             (((tx >> i) & 1) << (2 * i)) + (((ty >> i) & 1) << (2 * i + 1))
         )))::INTEGER AS cell,
-    place_id, kind, name, address, lng, lat, primary_type, importance
+    place_id, source, kind, name, address, lng, lat, primary_type, importance
 FROM (
     SELECT
         *,

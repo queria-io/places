@@ -17,7 +17,7 @@
 
 住所の途中入力の規則は Queria Geocoder の `/v1/autocomplete` だけが持ちます。places-search はサービスバインディングでそれを呼び、返った候補を `kind: "address"` の候補にして、場所の候補の後ろに足します。
 
-- 都道府県・市区町村・町字（丁目の無いもの）の候補は、このデータセットの場所の ID（`pref-`・`city-`・`town-`）を付け、場所の候補と同じ ID なら 1 件にします
+- 都道府県・市区町村・町字（丁目の無いもの）の候補は、このデータセットの場所の ID（`jp-pref-`・`jp-city-`・`jp-town-` で始まる文字列の UUID v5）を付け、場所の候補と同じ ID なら 1 件にします
 - 丁目と番地の候補は場所の ID を持たず、`place_id` は null です
 - ジオコーダーが 1.5 秒以内に答えないときや誤りを返したときは、場所の候補だけを返します
 - 種類で絞った問い合わせは、住所の種類（`administrative_area_level_1`・`locality`・`sublocality`・`street_address`）を含むときだけジオコーダーに問い合わせます
@@ -45,6 +45,10 @@ Worker は DuckDB もデータベースも使わず、Parquet の行グループ
 
 ## データモデル
 
+- 場所の ID は UUID です。Overture の施設は GERS ID をそのまま使い、ほかは国・出典の種類・出典のコード（`jp-station-003766`）から UUID v5 で作ります。作り直しても同じ場所は同じ ID になり、ID を引き継ぐ台帳を持ちません。v5 の規則は `macros/place_uuid.sql`・`places_search/place_id.py`・`worker/src/place-id.ts` の 3 か所にあり、`cases/place_id.json` で試験します。名前空間と元にする文字列の形は変えません
+- 元のデータに識別子の無い場所（バス停・湖沼など）は、名前か市区町村が変われば別の ID になります。名称変更か別の場所かは元のデータの管理者にしか判断できないので、前のバージョンとの突き合わせや転送表で ID を引き継ぎません。識別子のある出典に替えられるものは替えます
+- UUID にする前の ID（`station-003766`・`poi-<GERS ID>`）は、Worker が受けたときに今の ID に直して引きます（`worker/src/place-id.ts` の `currentPlaceId`）。前の ID は出典のコードをそのまま含むので、台帳なしで直せます
+- 出典の表示は ID ではなく `source` 列から作ります。`place` は国を `country`、出典のコードを `source_id` に持ちます
 - 1 件の場所は `place` の 1 行です。`place_key`・`place_top`・`place_near` は `place` から作る索引で、答えに使う列を持ちます（1 回の読み込みで答えられるように）
 - 表は毎回まるごと作り直します（`materialized='table'`）。incremental にすると DuckLake が削除ファイルを持ち、Parquet だけを読む Worker が消したはずの行まで返します
 - Worker が読むファイルは FDL の `refs/heads/main` が指すバージョンで決めます。リクエストには今わかっているバージョンで答え、`refs/heads/main` はリクエストごとに裏で読み直します（fdl-js の `openRef`）。Sync で main が進めば、読み直しが終わった次のリクエストから、デプロイなしで読む先が切り替わります

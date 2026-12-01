@@ -14,6 +14,9 @@ const post = (path: string, body: unknown) =>
     env,
   );
 
+/** 筑波町 (jp-former-08B0001 の UUID v5) */
+const FORMER = "5c4129c8-0aa4-553b-a43e-143cd8dc8cd3";
+
 describe("GET /v1/autocomplete", () => {
   it("候補と出典を返す", async () => {
     const res = await get("/v1/autocomplete?q=しんじゅく&limit=2");
@@ -23,7 +26,7 @@ describe("GET /v1/autocomplete", () => {
       source: { dataset: string; attribution: string[] };
     };
     expect(body.places[0]).toEqual({
-      place_id: "station-003766",
+      place_id: "9e393e15-cdb7-576e-8f7a-667184a7e349",
       name: "新宿駅",
       address: "東京都新宿区",
       kind: "station",
@@ -45,12 +48,12 @@ describe("GET /v1/autocomplete", () => {
     const found = (await (await get("/v1/autocomplete?q=筑波町")).json()) as {
       places: { place_id: string }[];
     };
-    expect(found.places.map((p) => p.place_id)).not.toContain("former-08B0001");
+    expect(found.places.map((p) => p.place_id)).not.toContain(FORMER);
     const near = (await (await get("/v1/nearby?lat=36.22&lng=140.10&radius=1000")).json()) as {
       places: { place_id: string }[];
     };
-    expect(near.places.map((p) => p.place_id)).not.toContain("former-08B0001");
-    expect((await get("/v1/places/former-08B0001")).status).toBe(200);
+    expect(near.places.map((p) => p.place_id)).not.toContain(FORMER);
+    expect((await get(`/v1/places/${FORMER}`)).status).toBe(200);
   });
 
   it("誤りは共通の形で返す", async () => {
@@ -61,21 +64,46 @@ describe("GET /v1/autocomplete", () => {
   });
 });
 
+const TOKYO = "55113188-9522-5f6b-bcad-fb0823a1ee14";
+
 describe("/v1/places", () => {
   it("ID から詳細を返す", async () => {
-    const res = await get("/v1/places/station-003766");
-    const body = (await res.json()) as { place: { lines: string[]; source_url: string } };
+    const res = await get("/v1/places/9e393e15-cdb7-576e-8f7a-667184a7e349");
+    const body = (await res.json()) as {
+      place: { country: string; source_type: string; source_id: string; lines: string[] };
+    };
+    expect(body.place).toMatchObject({
+      country: "JP",
+      source_type: "station",
+      source_id: "003766",
+    });
     expect(body.place.lines).toEqual(["JR山手線", "小田急小田原線"]);
   });
 
+  it("UUID にする前の ID と大文字の UUID も引ける", async () => {
+    for (const id of ["station-003766", "9E393E15-CDB7-576E-8F7A-667184A7E349"]) {
+      const body = (await (await get(`/v1/places/${id}`)).json()) as {
+        place: { place_id: string };
+      };
+      expect(body.place.place_id).toBe("9e393e15-cdb7-576e-8f7a-667184a7e349");
+    }
+    const res = await post("/v1/places/batch", {
+      place_ids: ["pref-13", "poi-00000000-0000-4000-8000-000000000001"],
+    });
+    const body = (await res.json()) as { results: { place: { name: string } }[] };
+    expect(body.results.map((r) => r.place.name)).toEqual(["東京都", "スターバックス 新宿南口店"]);
+  });
+
   it("無い ID は 404", async () => {
-    const res = await get("/v1/places/station-000000");
+    const res = await get("/v1/places/00000000-0000-5000-8000-000000000000");
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("not_found");
   });
 
   it("batch は渡した順・同じ数で返す", async () => {
-    const res = await post("/v1/places/batch", { place_ids: ["pref-13", "nope-1", "pref-13"] });
+    const res = await post("/v1/places/batch", {
+      place_ids: [TOKYO, "nope-1", TOKYO],
+    });
     const body = (await res.json()) as {
       results: ({ place: { name: string } } | { error: { code: string } })[];
     };

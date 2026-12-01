@@ -1,0 +1,26 @@
+[
+  {
+    "name": "jp-pref-13",
+    "place_id": "55113188-9522-5f6b-bcad-fb0823a1ee14"
+  },
+  {
+    "name": "jp-city-131041",
+    "place_id": "6a1c32bb-f4a6-5c07-863e-6dd5a8742d0c"
+  },
+  {
+    "name": "jp-town-131041-0024",
+    "place_id": "b1277933-693c-5df5-a6b0-1f86989a148e"
+  },
+  {
+    "name": "jp-station-003766",
+    "place_id": "9e393e15-cdb7-576e-8f7a-667184a7e349"
+  },
+  {
+    "name": "jp-public-131041-0123456789ab",
+    "place_id": "798d8b70-4186-5b3a-8ec5-2a6b3eccef06"
+  },
+  {
+    "name": "jp-東京",
+    "place_id": "40baa84a-a61c-5c5d-846a-5d04c038a4b2"
+  }
+]

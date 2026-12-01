@@ -1,5 +1,6 @@
 // 住所の候補。住所の途中入力はジオコーダー (geocoder.queria.io の /v1/autocomplete) の規則で引き、
 // 場所の候補と同じ形にして後ろに足す。ジオコーダーにはサービスバインディング (GEOCODER) で問い合わせる
+import { placeUuid } from "./place-id";
 import type { Place } from "./search";
 
 /** 住所の候補。都道府県・市区町村・町字 (丁目の無いもの) はこのデータセットの場所の ID を持つ。番地と丁目は ID を持たない */
@@ -35,20 +36,17 @@ const GEOCODER_MAX_LIMIT = 10;
 /** 住所の候補を待つ時間 (ms)。過ぎたら場所の候補だけを返す */
 const TIMEOUT_MS = 1500;
 
-/** このデータセットの場所の ID (place.sql と同じ作り方)。町字は丁目の無いもの (町字 ID の下 3 桁が 000) だけ */
-const placeIdOf = (s: GeocoderSuggestion): string | null => {
-  if (s.level === "pref") return `pref-${s.prefecture_code}`;
-  if (s.level === "city" && s.lg_code) return `city-${s.lg_code}`;
+/** このデータセットの場所の種類と元のコード (place.sql の source_key)。町字は丁目の無いもの (町字 ID の下 3 桁が 000) だけ */
+const sourceKeyOf = (s: GeocoderSuggestion): [string, string] | null => {
+  if (s.level === "pref") return ["pref", `pref-${s.prefecture_code}`];
+  if (s.level === "city" && s.lg_code) return ["city", `city-${s.lg_code}`];
   if (s.level === "machiaza" && s.lg_code && s.machiaza_id?.endsWith("000"))
-    return `town-${s.lg_code}-${s.machiaza_id.slice(0, 4)}`;
+    return ["town", `town-${s.lg_code}-${s.machiaza_id.slice(0, 4)}`];
   return null;
 };
 
-export const addressPlace = (
-  s: GeocoderSuggestion & { lat: number; lng: number },
-): AddressPlace => ({
-  place_id: placeIdOf(s),
-  kind: "address",
+const addressFields = (s: GeocoderSuggestion & { lat: number; lng: number }) => ({
+  kind: "address" as const,
   name: s.address,
   address: null,
   lng: s.lng,
@@ -56,6 +54,17 @@ export const addressPlace = (
   primary_type: TYPE_BY_LEVEL[s.level],
   importance: 0,
 });
+
+export const addressPlace = async (
+  s: GeocoderSuggestion & { lat: number; lng: number },
+): Promise<AddressPlace> => {
+  const sourceKey = sourceKeyOf(s);
+  return {
+    place_id: sourceKey ? await placeUuid(`jp-${sourceKey[1]}`) : null,
+    source: sourceKey ? sourceKey[0] : "address",
+    ...addressFields(s),
+  };
+};
 
 export const wantsAddress = (types?: readonly string[]): boolean =>
   types === undefined || types.some((t) => ADDRESS_TYPES.has(t));
@@ -78,13 +87,13 @@ export const addresses = async (
     });
     if (!res.ok) return [];
     const body = (await res.json()) as { results: GeocoderSuggestion[] };
-    return body.results
-      .filter(
-        (s): s is GeocoderSuggestion & { lat: number; lng: number } =>
-          s.lat !== null && s.lng !== null,
-      )
-      .map(addressPlace)
-      .filter((p) => types === undefined || types.includes(p.primary_type));
+    const located = body.results.filter(
+      (s): s is GeocoderSuggestion & { lat: number; lng: number } =>
+        s.lat !== null && s.lng !== null,
+    );
+    return (await Promise.all(located.map(addressPlace))).filter(
+      (p) => types === undefined || types.includes(p.primary_type),
+    );
   } catch (e) {
     // 住所の候補は足すだけなので、引けなくても場所の候補は返す
     console.error("places-search: geocoder", e);

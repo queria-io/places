@@ -7,6 +7,8 @@ import { fold } from "./fold";
 /** 候補 1 件。place_key・place_top の行のうち、答えに使う列 */
 export type Place = {
   place_id: string;
+  /** 出典 (ID の元にした種類。station・overture など)。出典の表示に使う */
+  source: string;
   kind: "prefecture" | "city" | "former_city" | "town" | "station" | "poi";
   name: string;
   address: string | null;
@@ -35,6 +37,7 @@ export type Query = {
 
 export const PLACE_COLUMNS = [
   "place_id",
+  "source",
   "kind",
   "name",
   "address",
@@ -151,6 +154,7 @@ const keep = (q: Query, rest: string[]) => (place: Place) =>
 /** 行から答えに使う列だけを取る */
 const placeOf = (r: Place): Place => ({
   place_id: r.place_id,
+  source: r.source,
   kind: r.kind,
   name: r.name,
   address: r.address,
