@@ -27,7 +27,7 @@ pref AS (
         NULL AS lines,
         log10(1 + (SELECT sum(population) FROM city_population c WHERE left(c.code5, 2) = p.pref_code))
             AS importance,
-        'https://dataset.address-br.digital.go.jp/' AS source_url
+        p.source_url
     FROM {{ ref('stg_address_br_pref') }} AS p
     WHERE p.geometry IS NOT NULL
 ),
@@ -59,7 +59,7 @@ city AS (
              WHERE d.pref_name = c.pref_name AND d.city_name = c.city_name AND c.ward_name IS NULL),
             0
         )) AS importance,
-        'https://dataset.address-br.digital.go.jp/' AS source_url
+        c.source_url
     FROM {{ ref('stg_address_br_city') }} AS c
     WHERE c.geometry IS NOT NULL
 ),
@@ -73,7 +73,8 @@ oaza AS (
         any_value(oaza_cho) AS name,
         any_value(oaza_cho_kana) AS reading,
         avg(ST_X(geometry)) AS lng,
-        avg(ST_Y(geometry)) AS lat
+        avg(ST_Y(geometry)) AS lat,
+        min(source_url) AS source_url
     FROM {{ ref('stg_address_br_town') }}
     WHERE oaza_cho IS NOT NULL AND geometry IS NOT NULL AND status_flg <> '3'
     GROUP BY lg_code, left(machiaza_id, 4)
@@ -105,7 +106,7 @@ town AS (
         'sublocality' AS primary_type,
         NULL AS lines,
         log10(1 + coalesce(p.population, 0)) AS importance,
-        'https://dataset.address-br.digital.go.jp/' AS source_url
+        o.source_url
     FROM oaza AS o
     LEFT JOIN town_population AS p USING (lg_code, oaza_id)
 ),
@@ -236,7 +237,7 @@ listed AS (
     )
     UNION ALL
     SELECT 'evacuation', site_id, site_name, NULL, 'evacuation_site', 1.5, geometry,
-        'https://www.gsi.go.jp/bousaichiri/hinanbasho.html'
+        source_url
     FROM {{ ref('stg_gsi_emergency_evacuation_site') }}
     UNION ALL
     SELECT 'lake', NULL, lake_name, NULL, 'natural_feature', 3.0, ST_PointOnSurface(geometry),
@@ -289,7 +290,7 @@ poi AS (
         coalesce(p.basic_category, 'point_of_interest') AS primary_type,
         NULL AS lines,
         p.confidence AS importance,
-        'https://docs.overturemaps.org/guides/places/' AS source_url
+        p.source_url
     FROM {{ ref('stg_overturemaps_place') }} AS p
     LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = p.local_government_code
     WHERE p.exclude_reason IS NULL
