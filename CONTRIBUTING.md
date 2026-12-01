@@ -9,7 +9,7 @@ Node.js と pnpm を使います。
 ```bash
 cd worker
 pnpm install
-pnpm test        # 試験。手元の小さな索引（test/fixture/）で動き、外に接続しない
+pnpm test        # テスト。手元の小さな索引（test/fixture/）で動き、外に接続しない
 pnpm typecheck
 pnpm check       # oxlint と oxfmt
 ```
@@ -25,11 +25,11 @@ curl -G http://localhost:8787/v1/autocomplete --data-urlencode "q=しんじゅ�
 
 ## データセット（直下）
 
-索引は dbt で作ります（`models/`）。Python の部品の試験は `uv sync && uv run pytest` で実行します。`worker/test/fixture/` の小さな索引は `uv run python worker/test/make-fixture.py` で作り直します。
+索引は dbt で作ります（`models/`）。Python の部品のテストは `uv sync && uv run pytest` で実行します。`worker/test/fixture/` の小さな索引は `uv run python worker/test/make-fixture.py` で作り直します。
 
 次のものは、片方だけ変えないでください。
 
-- 正規化の規則: `places_search/fold.py` と `worker/src/fold.ts`。`cases/fold.json` に例を足して両方で試験します
+- 正規化の規則: `places_search/fold.py` と `worker/src/fold.ts`。`cases/fold.json` に例を足して両方でテストします
 - 表の列・並び・行グループ（`dbt_project.yml` と各モデルの ORDER BY）と、`worker/src/` の読み方
 - 場所の ID（`models/main/mart/place.sql` の place_id）は利用者の手元に保存されます。作り方を変えないでください
 

@@ -9,4 +9,8 @@
   "vars": {
     "DATASET": "queria/places_search",
   },
+  // 本番と同じ上限 (src/index.ts)
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "4001", "simple": { "limit": 600, "period": 60 } },
+  ],
 }
