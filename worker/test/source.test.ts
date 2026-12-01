@@ -2,7 +2,7 @@ import type { Store } from "@queria-io/fdl-js";
 import { describe, expect, it } from "vitest";
 
 import { makeApp } from "../src/index";
-import { datasetStore, datasetUrl, loadTables, Unavailable } from "../src/source";
+import { cachedStore, datasetStore, datasetUrl, loadTables, Unavailable } from "../src/source";
 import { fixture, fixtureStore } from "./fixture";
 
 /** 呼ばれた URL とヘッダーを覚え、status を返す fetch */
@@ -99,5 +99,59 @@ describe("loadTables", () => {
     expect(await load()).toBe(first);
     await Promise.all(pending);
     expect((await load()).version).toBe("places_search-20261201-01a22e95");
+  });
+});
+
+describe("cachedStore", () => {
+  /** match と put だけを持つ、メモリの Cache */
+  const memoryCache = () => {
+    const kept = new Map<string, Response>();
+    const cache = {
+      match: async (url: RequestInfo | URL) => kept.get(String(url))?.clone(),
+      put: async (url: RequestInfo | URL, res: Response) => {
+        kept.set(String(url), res);
+      },
+    };
+    return { cache, kept };
+  };
+  /** 読んだキーを覚える store */
+  const counting = () => {
+    const reads: string[] = [];
+    const store: Store = {
+      text: async (key) => {
+        reads.push(key);
+        return `text of ${key}`;
+      },
+      size: async () => 8,
+      range: async (key, offset, length) => {
+        reads.push(`${key}@${offset}+${length}`);
+        return new Uint8Array(length).fill(offset).buffer;
+      },
+    };
+    return { store, reads };
+  };
+
+  it("中身の変わらないオブジェクトは 2 回目から Cache API から読む", async () => {
+    const { store, reads } = counting();
+    const { cache } = memoryCache();
+    const s = cachedStore(store, cache, "https://fdl.invalid/object/test/");
+    const file = "tables/main/place_key/key_bucket=2/a.parquet";
+    expect(new Uint8Array(await s.range(file, 3, 2))).toEqual(new Uint8Array([3, 3]));
+    expect(new Uint8Array(await s.range(file, 3, 2))).toEqual(new Uint8Array([3, 3]));
+    expect(await s.text("versions/v1/tables.json")).toBe("text of versions/v1/tables.json");
+    expect(await s.text("versions/v1/tables.json")).toBe("text of versions/v1/tables.json");
+    expect(reads).toEqual([`${file}@3+2`, "versions/v1/tables.json"]);
+  });
+
+  it("refs と expired.json は毎回読む", async () => {
+    const { store, reads } = counting();
+    const { cache, kept } = memoryCache();
+    const s = cachedStore(store, cache, "https://fdl.invalid/object/test/");
+    await s.text("refs/heads/main");
+    await s.text("refs/heads/main");
+    await s.text("versions/v1/expired.json");
+    await s.text("versions/v1/expired.json");
+    expect(reads).toHaveLength(4);
+    expect(kept.size).toBe(0);
   });
 });
