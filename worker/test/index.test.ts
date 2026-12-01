@@ -55,10 +55,28 @@ describe("/v1/places", () => {
   it("ID から詳細を返す", async () => {
     const res = await get("/v1/places/9e393e15-cdb7-576e-8f7a-667184a7e349");
     const body = (await res.json()) as {
-      place: { country: string; source: string; source_id: string; lines: string[] };
+      place: { country: string; source_type: string; source_id: string; lines: string[] };
     };
-    expect(body.place).toMatchObject({ country: "JP", source: "station", source_id: "003766" });
+    expect(body.place).toMatchObject({
+      country: "JP",
+      source_type: "station",
+      source_id: "003766",
+    });
     expect(body.place.lines).toEqual(["JR山手線", "小田急小田原線"]);
+  });
+
+  it("UUID にする前の ID と大文字の UUID も引ける", async () => {
+    for (const id of ["station-003766", "9E393E15-CDB7-576E-8F7A-667184A7E349"]) {
+      const body = (await (await get(`/v1/places/${id}`)).json()) as {
+        place: { place_id: string };
+      };
+      expect(body.place.place_id).toBe("9e393e15-cdb7-576e-8f7a-667184a7e349");
+    }
+    const res = await post("/v1/places/batch", {
+      place_ids: ["pref-13", "poi-00000000-0000-4000-8000-000000000001"],
+    });
+    const body = (await res.json()) as { results: { place: { name: string } }[] };
+    expect(body.results.map((r) => r.place.name)).toEqual(["東京都", "スターバックス 新宿南口店"]);
   });
 
   it("無い ID は 404", async () => {

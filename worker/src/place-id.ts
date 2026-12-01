@@ -23,3 +23,16 @@ export const placeUuid = async (name: string): Promise<string> => {
     h.slice(20, 32),
   ].join("-");
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 渡された ID を place の place_id にする。UUID は小文字にそろえる。UUID にする前の ID も引けるようにする:
+ * poi-<GERS ID> は GERS ID、ほか (station-003766 など) は国を付けた jp-station-003766 の UUID v5
+ */
+export const currentPlaceId = async (id: string): Promise<string> => {
+  if (UUID.test(id)) return id.toLowerCase();
+  if (id.startsWith("poi-")) return id.slice("poi-".length);
+  if (/^[a-z]+-./.test(id)) return placeUuid(`jp-${id}`);
+  return id;
+};

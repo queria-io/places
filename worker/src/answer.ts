@@ -83,7 +83,7 @@ export type PlaceRow = Place & {
 export const detail = (p: PlaceRow) => ({
   ...suggestion(p),
   country: p.country,
-  source: p.source,
+  source_type: p.source,
   source_id: p.source_id,
   reading: p.reading,
   lg_code: p.lg_code,
