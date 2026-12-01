@@ -52,6 +52,10 @@ places_search:
           alias: overturemaps
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_POI', 'https://data.queria.io/datasets/queria/poi/metadata.db') }}"
+          alias: poi
+          is_ducklake: true
+          read_only: true
         - path: "ducklake:{{ env_var('UPSTREAM_GSI', 'https://data.queria.io/datasets/queria/gsi/metadata.db') }}"
           alias: gsi
           is_ducklake: true

@@ -265,6 +265,66 @@ facility AS (
     GROUP BY ALL
 ),
 
+-- 店の種類の対応。AllThePlaces（各社の公式の店舗一覧）の分類と、dataset-poi の産業分類の中分類から種類を決める
+alltheplaces_type (category, primary_type) AS (
+    VALUES
+        ('shop=convenience', 'convenience_store'), ('shop=supermarket', 'food_and_beverage_store'),
+        ('shop=confectionery', 'food_and_beverage_store'), ('shop=chocolate', 'food_and_beverage_store'),
+        ('shop=coffee', 'food_and_beverage_store'), ('amenity=fast_food', 'fast_food_restaurant'),
+        ('amenity=restaurant', 'restaurant'), ('amenity=cafe', 'cafe'), ('amenity=pub', 'bar'),
+        ('amenity=ice_cream', 'casual_eatery'), ('amenity=pharmacy', 'pharmacy_and_drug_store'),
+        ('shop=chemist', 'pharmacy_and_drug_store'), ('shop=cosmetics', 'personal_care_and_beauty_store'),
+        ('shop=optician', 'vision_or_eye_care_clinic'), ('shop=furniture', 'shopping'),
+        ('shop=sports', 'sporting_goods_store'), ('shop=toys', 'toys_and_games_store'),
+        ('shop=games', 'toys_and_games_store'), ('shop=anime', 'arts_crafts_and_hobby_store'),
+        ('shop=jewelry', 'fashion_and_apparel_store'), ('shop=watches', 'fashion_and_apparel_store'),
+        ('shop=fashion_accessories', 'fashion_and_apparel_store'), ('shop=variety_store', 'discount_store'),
+        ('shop=clothes', 'fashion_and_apparel_store'), ('shop=shoes', 'fashion_and_apparel_store'),
+        ('shop=mobile_phone', 'electronics_store'), ('shop=electronics', 'electronics_store'),
+        ('shop=bicycle', 'sporting_goods_store'), ('shop=car', 'auto_dealer'), ('shop=car_parts', 'vehicle_parts_store'),
+        ('shop=motorcycle', 'auto_dealer'), ('shop=truck', 'auto_dealer'), ('amenity=fuel', 'gas_station'),
+        ('shop=car_repair', 'automotive_service'), ('shop=motorcycle_repair', 'automotive_service'),
+        ('shop=truck_repair', 'automotive_service'), ('amenity=car_rental', 'rental_service'),
+        ('amenity=bank', 'bank_or_credit_union'), ('shop=money_lender', 'financial_service'),
+        ('shop=pawnbroker', 'financial_service'), ('amenity=bureau_de_change', 'financial_service'),
+        ('shop=lottery', 'specialty_store'), ('shop=funeral_directors', 'family_service'),
+        ('shop=dry_cleaning', 'laundry_service'), ('shop=beauty', 'personal_or_beauty_service'),
+        ('amenity=clinic', 'doctor'), ('amenity=prep_school', 'tutoring_service'),
+        ('amenity=language_school', 'specialty_school'), ('leisure=fitness_centre', 'gym'),
+        ('leisure=amusement_arcade', 'arcade'), ('amenity=karaoke_box', 'arts_and_entertainment'),
+        ('amenity=cinema', 'movie_theater'), ('tourism=hotel', 'hotel'), ('tourism=hostel', 'lodging'),
+        ('office=estate_agent', 'real_estate_service'), ('craft=caterer', 'food_service')
+),
+
+-- 産業分類の中分類（と dataset-poi の分類）ごとの種類。業種が Overture の分類と食い違うときに使う
+industry_type (industry_code, category_group, primary_type) AS (
+    VALUES
+        ('76', NULL, 'restaurant'), ('77', NULL, 'restaurant'), ('58', NULL, 'food_and_beverage_store'),
+        ('78', 'クリーニング', 'laundry_service'), ('78', '理美容', 'personal_or_beauty_service'),
+        ('75', NULL, 'hotel'), ('80', NULL, 'arts_and_entertainment'), ('60', '医療', 'pharmacy_and_drug_store'),
+        ('60', '自動車', 'gas_station'), ('89', NULL, 'automotive_service'), ('62', NULL, 'bank_or_credit_union'),
+        ('68', NULL, 'real_estate_service'), ('82', NULL, 'specialty_school')
+),
+
+-- dataset-poi の店。期限切れの許可にだけ対応の付いた店（closed）と、公的な施設一覧が根拠の施設
+-- （このデータセットは公的な一覧を直接読む）は使わない
+poi_store AS (
+    SELECT
+        s.*,
+        -- 業種が Overture の分類と同じ中分類なら、細かい Overture の分類のままにする。食い違えば
+        -- 公式の店舗一覧の分類、無ければ中分類の代表の種類にする
+        CASE
+            WHEN s.industry_code_source = 'overture' OR s.industry_code IS NOT DISTINCT FROM s.overture_industry_code THEN NULL
+            ELSE coalesce(a.primary_type, i.primary_type, ig.primary_type)
+        END AS poi_type
+    FROM {{ ref('stg_poi_place') }} AS s
+    LEFT JOIN alltheplaces_type AS a ON a.category = s.alltheplaces_category
+    LEFT JOIN industry_type AS i ON i.industry_code = s.industry_code AND i.category_group = s.category_group
+    LEFT JOIN industry_type AS ig ON ig.industry_code = s.industry_code AND ig.category_group IS NULL
+    WHERE s.status <> 'closed' AND s.publish_basis <> 'public_facility_list'
+),
+
+-- Overture の施設。dataset-poi で台帳・公式の店舗一覧と突き合わせた店は、その業種で種類を決める
 poi AS (
     SELECT
         'overture-' || p.id AS source_key,
@@ -275,19 +335,43 @@ poi AS (
         p.local_government_code AS lg_code,
         p.longitude AS lng,
         p.latitude AS lat,
-        coalesce(p.basic_category, 'point_of_interest') AS primary_type,
+        coalesce(s.poi_type, p.basic_category, 'point_of_interest') AS primary_type,
         NULL AS lines,
         p.confidence AS importance
     FROM {{ ref('stg_overturemaps_place') }} AS p
     LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = p.local_government_code
+    LEFT JOIN poi_store AS s ON s.overture_id = p.id
     WHERE p.exclude_reason IS NULL
         AND coalesce(p.name_ja, p.name) <> ''
+        -- 期限切れの許可にだけ対応の付いた店
+        AND p.id NOT IN (SELECT overture_id FROM {{ ref('stg_poi_place') }} WHERE status = 'closed' AND overture_id IS NOT NULL)
         -- 公的な一覧のある種類 (駅・学校・病院と診療所・公民館・湖沼)
-        AND coalesce(p.basic_category, '') NOT IN (
+        AND coalesce(s.poi_type, p.basic_category, '') NOT IN (
             'train_station', 'elementary_school', 'middle_school', 'high_school', 'college_university',
             'preschool', 'kindergarten', 'hospital', 'dental_clinic', 'primary_care_or_general_clinic',
             'pediatric_clinic', 'community_center', 'lake'
         )
+),
+
+-- Overture に無い dataset-poi の店（台帳だけにある店と、公式の店舗一覧だけにある店）。
+-- ID は dataset-poi の poi_id（台帳の店・公式の店舗一覧の店の ID から作ったもの）から作る
+poi_only AS (
+    SELECT
+        'poi-' || s.poi_id AS source_key,
+        'poi' AS kind,
+        s.name,
+        c.pref_name || coalesce(c.county_name, '') || c.city_name || coalesce(c.ward_name, '') AS address,
+        NULL AS reading,
+        s.local_government_code AS lg_code,
+        s.longitude AS lng,
+        s.latitude AS lat,
+        coalesce(s.poi_type, 'point_of_interest') AS primary_type,
+        NULL AS lines,
+        -- 台帳か公式の店舗一覧に載る店。Overture の施設（確からしさ 0〜1）の一番上と同じにする
+        1.0 AS importance
+    FROM poi_store AS s
+    LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = s.local_government_code
+    WHERE s.overture_id IS NULL AND s.name IS NOT NULL AND s.latitude IS NOT NULL
 )
 
 -- source_key は種類と元のデータのコード (station-003766、overture-<GERS ID>)。
@@ -313,6 +397,7 @@ FROM (
         UNION ALL BY NAME SELECT * FROM station
         UNION ALL BY NAME SELECT * FROM facility
         UNION ALL BY NAME SELECT * FROM poi
+        UNION ALL BY NAME SELECT * FROM poi_only
     )
 )
 ORDER BY place_id

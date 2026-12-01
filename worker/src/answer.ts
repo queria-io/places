@@ -42,6 +42,11 @@ const ATTRIBUTION_BY_SOURCE: Record<string, readonly string[]> = {
   lake: ["「国土数値情報（湖沼データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   evacuation: ["「指定緊急避難場所データ」（国土地理院）を加工して作成", MUNICIPALITY],
   overture: ["Overture Maps Foundation, overturemaps.org", ABR],
+  /** Overture に無い店。保健所の営業許可台帳と各社の公式の店舗一覧 (AllThePlaces) から */
+  poi: [
+    "各自治体の食品営業許可台帳・環境衛生施設台帳と AllThePlaces（alltheplaces.xyz）を Queria が突き合わせた「営業中の店（統合 POI）」を加工して作成",
+    ABR,
+  ],
   /** ジオコーダーから足した住所の候補 (ID を持たない番地・丁目) */
   address: [ABR],
 };

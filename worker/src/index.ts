@@ -148,7 +148,7 @@ export const makeApp = (load: Load) => {
   const Place = Suggestion.extend({
     country: z.string().openapi({ description: "国 (ISO 3166-1 alpha-2)", example: "JP" }),
     source_type: z.string().openapi({
-      description: "出典の種類 (pref・city・town・former・station・school・overture など)",
+      description: "出典の種類 (pref・city・town・former・station・school・overture・poi など)",
       example: "station",
     }),
     source_id: z.string().openapi({

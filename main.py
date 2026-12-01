@@ -1,6 +1,6 @@
 """場所検索の索引を作る。
 
-元は Queria の公開データセット（address_br・nlftp・e_stat・overturemaps・gsi・codh・mhlw）で、取得はしない。dbt を回すだけ。
+元は Queria の公開データセット（address_br・nlftp・e_stat・overturemaps・poi・gsi・codh・mhlw）で、取得はしない。dbt を回すだけ。
 """
 
 from dbt.cli.main import dbtRunner
