@@ -140,6 +140,11 @@ export const makeApp = (load: Load) => {
       type: z
         .string()
         .openapi({ description: "場所の種類 (train_station・bus_stop・hospital など)" }),
+      type_label: z.string().openapi({
+        description:
+          "種類の日本語の表示名 (駅・ATM・病院など)。同じ名前の候補を見分けるために名前と並べて出す。表示名の無い種類は type と同じ",
+        example: "駅",
+      }),
       lat: z.number(),
       lng: z.number(),
     })

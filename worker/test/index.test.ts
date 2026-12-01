@@ -31,6 +31,7 @@ describe("GET /v1/autocomplete", () => {
       address: "東京都新宿区",
       kind: "station",
       type: "train_station",
+      type_label: "駅",
       lat: 35.69,
       lng: 139.7,
     });
@@ -76,6 +77,7 @@ describe("/v1/places", () => {
       country: "JP",
       source_type: "station",
       source_id: "003766",
+      type_label: "駅",
     });
     expect(body.place.lines).toEqual(["JR山手線", "小田急小田原線"]);
   });
@@ -130,11 +132,14 @@ it("仕様書を出す", async () => {
 describe("GET /v1/nearby", () => {
   const near = async (query: string) =>
     (await (await get(`/v1/nearby?${query}`)).json()) as {
-      places: { name: string; distance_m: number }[];
+      places: { name: string; type_label: string; distance_m: number }[];
     };
 
   it("近い順に距離つきで返す", async () => {
     const body = await near("lat=35.69&lng=139.70&radius=1000");
+    expect(body.places.find((p) => p.name === "スターバックス 新宿南口店")?.type_label).toBe(
+      "カフェ",
+    );
     expect(body.places.map((p) => p.distance_m)).toEqual(
       body.places.map((p) => p.distance_m).toSorted((a, b) => a - b),
     );
