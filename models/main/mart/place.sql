@@ -125,7 +125,8 @@ station_group AS (
         string_agg(DISTINCT s.line_name, '・' ORDER BY s.line_name) AS lines,
         avg(ST_X(s.geometry)) AS lng,
         avg(ST_Y(s.geometry)) AS lat,
-        coalesce(sum(p.passenger_count), 0) AS passengers
+        coalesce(sum(p.passenger_count), 0) AS passengers,
+        min(s.source_url) AS source_url
     FROM {{ ref('stg_nlftp_station') }} AS s
     LEFT JOIN passenger AS p USING (station_code)
     GROUP BY s.station_group_code
@@ -146,7 +147,7 @@ station AS (
         'train_station' AS primary_type,
         g.lines,
         log10(1 + g.passengers) AS importance,
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html' AS source_url
+        g.source_url
     FROM station_group AS g
     LEFT JOIN {{ ref('stg_nlftp_municipality') }} AS m ON ST_Contains(m.geometry, ST_Point(g.lng, g.lat))
     QUALIFY row_number() OVER (PARTITION BY g.station_group_code ORDER BY m.lg_code) = 1
@@ -167,7 +168,7 @@ former_city AS (
         'former_locality' AS primary_type,
         NULL AS lines,
         2.0 AS importance,
-        'https://geoshape.ex.nii.ac.jp/city/' AS source_url
+        f.source_url
     FROM {{ ref('stg_codh_municipality') }} AS f
     LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = f.current_lg_code
     WHERE NOT f.is_current AND f.lng IS NOT NULL
@@ -181,18 +182,18 @@ former_city AS (
 -- 1 つの湖の複数の面) は 1 件にまとめ、座標はその平均にする
 listed AS (
     SELECT 'bus' AS source, NULL AS code, stop_name AS name, NULL AS listed_address, 'bus_stop' AS primary_type,
-        1.0 AS importance, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-v3_0.html' AS source_url
+        1.0 AS importance, geometry, source_url
     FROM {{ ref('stg_nlftp_bus_stop') }}
     UNION ALL
     SELECT 'school', school_code, school_name, NULL,
         CASE WHEN school_class LIKE '%大学%' THEN 'university' ELSE 'school' END, 1.5, geometry,
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P29-2021.html'
+        source_url
     FROM {{ ref('stg_nlftp_school') }}
     UNION ALL
     -- 病院・診療所・歯科診療所 (医療情報ネット)。助産所と薬局は載せない
     SELECT 'medical_net', id, name, NULL,
         CASE facility_type WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
-        1.5, geometry, 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html'
+        1.5, geometry, source_url
     FROM {{ ref('stg_mhlw_iryo_joho_net_facility') }}
     WHERE facility_type IN ('病院', '診療所', '歯科診療所')
     UNION ALL
@@ -200,26 +201,26 @@ listed AS (
     -- 医療情報ネットの方を残す (ID がコードから作られる方を残すため)
     SELECT 'medical', NULL, institution_name, address,
         CASE medical_class WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
-        1.5, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P04-v3_0.html'
+        1.5, geometry, source_url
     FROM {{ ref('stg_nlftp_medical_institution') }}
     UNION ALL
     SELECT 'public', NULL, facility_name, address,
         CASE WHEN facility_class LIKE '%公民館%' OR facility_class LIKE '%集会%' THEN 'community_center'
             ELSE 'city_hall' END,
-        1.5, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-2022.html'
+        1.5, geometry, source_url
     FROM {{ ref('stg_nlftp_public_facility') }}
     UNION ALL
     -- 介護サービス事業所。1 行は事業所 × サービス種類なので、事業所番号ごとに 1 件にする。
     -- 名前はサービス種類の名前の順で最初の行のもの
     SELECT 'care', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
-        arg_min(geometry, service_type), 'https://www.mhlw.go.jp/stf/kaigo-kouhyou_opendata.html'
+        arg_min(geometry, service_type), arg_min(source_url, service_type)
     FROM {{ ref('stg_mhlw_kaigo_establishment') }}
     WHERE establishment_number IS NOT NULL AND geometry IS NOT NULL
     GROUP BY establishment_number
     UNION ALL
     -- 障害福祉サービス等事業所。介護と同じく事業所番号ごとに 1 件にする
     SELECT 'disability', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
-        arg_min(geometry, service_type), 'https://www.wam.go.jp/content/wamnet/pcpub/top/sfkopendata/'
+        arg_min(geometry, service_type), arg_min(source_url, service_type)
     FROM {{ ref('stg_mhlw_shougai_establishment') }}
     WHERE geometry IS NOT NULL
     GROUP BY establishment_number
@@ -227,7 +228,7 @@ listed AS (
     -- 国土数値情報の福祉施設のうち、介護サービス・障害福祉サービスの事業所の一覧に載る種類を除いたもの
     -- (保育所、児童館、有料老人ホーム、老人福祉センター、地域包括支援センターなど)
     SELECT 'welfare', NULL, institution_name, address, 'welfare_facility', 1.5, geometry,
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P14-v2_1.html'
+        source_url
     FROM {{ ref('stg_nlftp_welfare') }}
     WHERE middle_class NOT IN (
         '介護保険等の施設', '老人デイサービスセンター', '老人短期入所施設',
@@ -239,7 +240,7 @@ listed AS (
     FROM {{ ref('stg_gsi_emergency_evacuation_site') }}
     UNION ALL
     SELECT 'lake', NULL, lake_name, NULL, 'natural_feature', 3.0, ST_PointOnSurface(geometry),
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-2005.html'
+        source_url
     FROM {{ ref('stg_nlftp_lake') }}
 ),
 

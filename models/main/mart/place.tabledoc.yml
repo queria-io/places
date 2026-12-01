@@ -47,6 +47,7 @@ columns:
     description: "候補を並べる重み。人口・乗降客数の常用対数、施設は種類ごとの値、Overture の施設は confidence"
   - name: source_url
     title: 出典の URL
+    description: "この場所を読んだ元のファイルの掲載ページ (無ければファイルの URL)。元のデータセットの source_file から引きます。都道府県・市区町村・町字・避難場所・Overture の施設は、元のデータセットに source_file が入るまで出典のページを書いています"
   - name: id_from_name
     title: 名前から作った ID
     description: "元のデータにコードが無く、出典のコードを市区町村コードと名前のハッシュから作った場所は true。名前が変わると ID も変わります。place_same は、同じ場所を出典のコードから作った ID の方で残します"
