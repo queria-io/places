@@ -26,8 +26,7 @@ pref AS (
         'administrative_area_level_1' AS primary_type,
         NULL AS lines,
         log10(1 + (SELECT sum(population) FROM city_population c WHERE left(c.code5, 2) = p.pref_code))
-            AS importance,
-        'https://dataset.address-br.digital.go.jp/' AS source_url
+            AS importance
     FROM {{ ref('stg_address_br_pref') }} AS p
     WHERE p.geometry IS NOT NULL
 ),
@@ -58,8 +57,7 @@ city AS (
              INNER JOIN wards AS d ON d.lg_code_5 = w.code5
              WHERE d.pref_name = c.pref_name AND d.city_name = c.city_name AND c.ward_name IS NULL),
             0
-        )) AS importance,
-        'https://dataset.address-br.digital.go.jp/' AS source_url
+        )) AS importance
     FROM {{ ref('stg_address_br_city') }} AS c
     WHERE c.geometry IS NOT NULL
 ),
@@ -104,8 +102,7 @@ town AS (
         o.lat,
         'sublocality' AS primary_type,
         NULL AS lines,
-        log10(1 + coalesce(p.population, 0)) AS importance,
-        'https://dataset.address-br.digital.go.jp/' AS source_url
+        log10(1 + coalesce(p.population, 0)) AS importance
     FROM oaza AS o
     LEFT JOIN town_population AS p USING (lg_code, oaza_id)
 ),
@@ -145,8 +142,7 @@ station AS (
         g.lat,
         'train_station' AS primary_type,
         g.lines,
-        log10(1 + g.passengers) AS importance,
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html' AS source_url
+        log10(1 + g.passengers) AS importance
     FROM station_group AS g
     LEFT JOIN {{ ref('stg_nlftp_municipality') }} AS m ON ST_Contains(m.geometry, ST_Point(g.lng, g.lat))
     QUALIFY row_number() OVER (PARTITION BY g.station_group_code ORDER BY m.lg_code) = 1
@@ -166,8 +162,7 @@ former_city AS (
         f.lat,
         'former_locality' AS primary_type,
         NULL AS lines,
-        2.0 AS importance,
-        'https://geoshape.ex.nii.ac.jp/city/' AS source_url
+        2.0 AS importance
     FROM {{ ref('stg_codh_municipality') }} AS f
     LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = f.current_lg_code
     WHERE NOT f.is_current AND f.lng IS NOT NULL
@@ -175,40 +170,67 @@ former_city AS (
 ),
 
 -- 公的な一覧の施設。所在地は点の入る市区町村にする (一覧ごとに住所の書き方が違うため)。
--- ID は一覧のコードがあればそれ、無ければ市区町村コードと、名前と一覧の住所 (医療機関・公共施設・福祉施設) から作る。
+-- ID は一覧のコード (学校コード、避難場所の共通 ID、医療情報ネットの ID、介護保険・障害福祉サービスの事業所番号) から作る。
+-- コードの無い一覧は、市区町村コードと、名前と一覧の住所 (公共施設・福祉施設) から作る。
 -- 座標は年ごとに動くので ID に入れない。同じ市区町村の同じ名前で、一覧の住所の無いもの (上りと下りのバス停、
 -- 1 つの湖の複数の面) は 1 件にまとめ、座標はその平均にする
 listed AS (
     SELECT 'bus' AS source, NULL AS code, stop_name AS name, NULL AS listed_address, 'bus_stop' AS primary_type,
-        1.0 AS importance, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-v3_0.html' AS source_url
+        1.0 AS importance, geometry
     FROM {{ ref('stg_nlftp_bus_stop') }}
     UNION ALL
     SELECT 'school', school_code, school_name, NULL,
-        CASE WHEN school_class LIKE '%大学%' THEN 'university' ELSE 'school' END, 1.5, geometry,
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P29-2021.html'
+        CASE WHEN school_class LIKE '%大学%' THEN 'university' ELSE 'school' END, 1.5, geometry
     FROM {{ ref('stg_nlftp_school') }}
     UNION ALL
+    -- 病院・診療所・歯科診療所 (医療情報ネット)。助産所と薬局は載せない
+    SELECT 'medical_net', id, name, NULL,
+        CASE facility_type WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
+        1.5, geometry
+    FROM {{ ref('stg_mhlw_iryo_joho_net_facility') }}
+    WHERE facility_type IN ('病院', '診療所', '歯科診療所')
+    UNION ALL
+    -- 医療情報ネットに載っていない医療機関を国土数値情報で補う。両方に載る医療機関は place_same が
+    -- 医療情報ネットの方を残す (ID がコードから作られる方を残すため)
     SELECT 'medical', NULL, institution_name, address,
         CASE medical_class WHEN '病院' THEN 'hospital' WHEN '歯科診療所' THEN 'dentist' ELSE 'doctor' END,
-        1.5, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P04-v3_0.html'
+        1.5, geometry
     FROM {{ ref('stg_nlftp_medical_institution') }}
     UNION ALL
     SELECT 'public', NULL, facility_name, address,
         CASE WHEN facility_class LIKE '%公民館%' OR facility_class LIKE '%集会%' THEN 'community_center'
             ELSE 'city_hall' END,
-        1.5, geometry, 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-2022.html'
+        1.5, geometry
     FROM {{ ref('stg_nlftp_public_facility') }}
     UNION ALL
-    SELECT 'welfare', NULL, institution_name, address, 'welfare_facility', 1.5, geometry,
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P14-v2_1.html'
-    FROM {{ ref('stg_nlftp_welfare') }}
+    -- 介護サービス事業所。1 行は事業所 × サービス種類なので、事業所番号ごとに 1 件にする。
+    -- 名前はサービス種類の名前の順で最初の行のもの
+    SELECT 'care', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
+        arg_min(geometry, service_type)
+    FROM {{ ref('stg_mhlw_kaigo_establishment') }}
+    WHERE establishment_number IS NOT NULL AND geometry IS NOT NULL
+    GROUP BY establishment_number
     UNION ALL
-    SELECT 'evacuation', site_id, site_name, NULL, 'evacuation_site', 1.5, geometry,
-        'https://www.gsi.go.jp/bousaichiri/hinanbasho.html'
+    -- 障害福祉サービス等事業所。介護と同じく事業所番号ごとに 1 件にする
+    SELECT 'disability', establishment_number, arg_min(name, service_type), NULL, 'welfare_facility', 1.5,
+        arg_min(geometry, service_type)
+    FROM {{ ref('stg_mhlw_shougai_establishment') }}
+    WHERE geometry IS NOT NULL
+    GROUP BY establishment_number
+    UNION ALL
+    -- 国土数値情報の福祉施設のうち、介護サービス・障害福祉サービスの事業所の一覧に載る種類を除いたもの
+    -- (保育所、児童館、有料老人ホーム、老人福祉センター、地域包括支援センターなど)
+    SELECT 'welfare', NULL, institution_name, address, 'welfare_facility', 1.5, geometry
+    FROM {{ ref('stg_nlftp_welfare') }}
+    WHERE middle_class NOT IN (
+        '介護保険等の施設', '老人デイサービスセンター', '老人短期入所施設',
+        '障害者サービス施設', '障害者支援施設', '児童発達支援センター', '障害児入所施設'
+    )
+    UNION ALL
+    SELECT 'evacuation', site_id, site_name, NULL, 'evacuation_site', 1.5, geometry
     FROM {{ ref('stg_gsi_emergency_evacuation_site') }}
     UNION ALL
-    SELECT 'lake', NULL, lake_name, NULL, 'natural_feature', 3.0, ST_PointOnSurface(geometry),
-        'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-2005.html'
+    SELECT 'lake', NULL, lake_name, NULL, 'natural_feature', 3.0, ST_PointOnSurface(geometry)
     FROM {{ ref('stg_nlftp_lake') }}
 ),
 
@@ -237,7 +259,8 @@ facility AS (
         any_value(primary_type) AS primary_type,
         NULL AS lines,
         any_value(importance) AS importance,
-        any_value(source_url) AS source_url
+        -- 元のデータにコードが無く、ID を名前から作った場所。名前が変わると ID も変わる
+        code IS NULL AS id_from_name
     FROM located
     GROUP BY ALL
 ),
@@ -254,8 +277,7 @@ poi AS (
         p.latitude AS lat,
         coalesce(p.basic_category, 'point_of_interest') AS primary_type,
         NULL AS lines,
-        p.confidence AS importance,
-        'https://docs.overturemaps.org/guides/places/' AS source_url
+        p.confidence AS importance
     FROM {{ ref('stg_overturemaps_place') }} AS p
     LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = p.local_government_code
     WHERE p.exclude_reason IS NULL
@@ -276,7 +298,8 @@ SELECT
     'JP' AS country,
     source,
     source_id,
-    * EXCLUDE (source_key, source, source_id)
+    * EXCLUDE (source_key, source, source_id, id_from_name),
+    coalesce(id_from_name, false) AS id_from_name
 FROM (
     SELECT
         split_part(source_key, '-', 1) AS source,
@@ -284,12 +307,12 @@ FROM (
         *
     FROM (
         SELECT * FROM pref
-        UNION ALL SELECT * FROM city
-        UNION ALL SELECT * FROM town
-        UNION ALL SELECT * FROM former_city
-        UNION ALL SELECT * FROM station
-        UNION ALL SELECT * FROM facility
-        UNION ALL SELECT * FROM poi
+        UNION ALL BY NAME SELECT * FROM city
+        UNION ALL BY NAME SELECT * FROM town
+        UNION ALL BY NAME SELECT * FROM former_city
+        UNION ALL BY NAME SELECT * FROM station
+        UNION ALL BY NAME SELECT * FROM facility
+        UNION ALL BY NAME SELECT * FROM poi
     )
 )
 ORDER BY place_id

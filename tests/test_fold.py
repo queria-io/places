@@ -58,12 +58,15 @@ def test_same_places():
     from places_search.same import same_places
 
     places = [
-        ("poi-1", "新宿区役所", 139.7037, 35.6939, 0.9, "government_office"),
-        ("public-1", "新宿区役所", 139.7036, 35.6938, 1.5, "city_hall"),
-        ("public-2", "新宿区役所", 139.7300, 35.6938, 1.5, "city_hall"),
-        ("poi-2", "ｾﾌﾞﾝｲﾚﾌﾞﾝ", 139.70, 35.69, 0.5, "convenience_store"),
-        ("bus-1", "東京駅", 139.7671, 35.6812, 1.0, "bus_stop"),
-        ("station-1", "東京駅", 139.7672, 35.6812, 0.5, "train_station"),
+        ("poi-1", "新宿区役所", 139.7037, 35.6939, 0.9, "government_office", False),
+        ("public-1", "新宿区役所", 139.7036, 35.6938, 1.5, "city_hall", True),
+        ("public-2", "新宿区役所", 139.7300, 35.6938, 1.5, "city_hall", True),
+        ("poi-2", "ｾﾌﾞﾝｲﾚﾌﾞﾝ", 139.70, 35.69, 0.5, "convenience_store", False),
+        ("bus-1", "東京駅", 139.7671, 35.6812, 1.0, "bus_stop", True),
+        ("station-1", "東京駅", 139.7672, 35.6812, 0.5, "train_station", False),
+        # importance が同じなら、ID を出典のコードから作った方を残す
+        ("a-medical", "新宿病院", 139.70, 35.70, 1.5, "hospital", True),
+        ("b-medical_net", "新宿病院", 139.7001, 35.70, 1.5, "hospital", False),
     ]
     # 300m 以内の同じ名前は、importance の高い方を残す。2.4km 離れた同じ名前、駅とバス停は別の場所
-    assert same_places(places) == [("poi-1", "public-1")]
+    assert same_places(places) == [("poi-1", "public-1"), ("a-medical", "b-medical_net")]

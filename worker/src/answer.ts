@@ -24,12 +24,21 @@ const ATTRIBUTION_BY_SOURCE: Record<string, readonly string[]> = {
   ],
   bus: ["「国土数値情報（バス停留所データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   school: ["「国土数値情報（学校データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  medical_net: ["「医療情報ネット オープンデータ」（厚生労働省）を加工して作成", MUNICIPALITY],
   medical: ["「国土数値情報（医療機関データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   public: [
     "「国土数値情報（市区町村役場等及び公的集会施設データ）」（国土交通省）を加工して作成",
     MUNICIPALITY,
   ],
   welfare: ["「国土数値情報（福祉施設データ）」（国土交通省）を加工して作成", MUNICIPALITY],
+  care: [
+    "「介護サービス情報公表システム」オープンデータ（厚生労働省）を加工して作成",
+    MUNICIPALITY,
+  ],
+  disability: [
+    "「障害福祉サービス等情報公表システム」オープンデータ（厚生労働省）を加工して作成",
+    MUNICIPALITY,
+  ],
   lake: ["「国土数値情報（湖沼データ）」（国土交通省）を加工して作成", MUNICIPALITY],
   evacuation: ["「指定緊急避難場所データ」（国土地理院）を加工して作成", MUNICIPALITY],
   overture: ["Overture Maps Foundation, overturemaps.org", ABR],
@@ -76,7 +85,6 @@ export type PlaceRow = Place & {
   reading: string | null;
   lg_code: string | null;
   lines: string | null;
-  source_url: string;
 };
 
 /** 1 件の詳細 */
@@ -88,7 +96,6 @@ export const detail = (p: PlaceRow) => ({
   reading: p.reading,
   lg_code: p.lg_code,
   lines: p.lines ? p.lines.split("・") : null,
-  source_url: p.source_url,
 });
 
 export type ErrorCode =

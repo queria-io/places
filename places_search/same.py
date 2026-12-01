@@ -1,7 +1,8 @@
 """Places that several sources hold twice (a city hall in the public facility list and in Overture).
 
 A place is the same as another when its folded name is the same, it lies within SAME_PLACE_M of a
-place that ranks higher (higher importance, then smaller place_id), and both are of the same type or
+place that ranks higher (higher importance, then an ID made from the source's code before one made
+from the name, then smaller place_id), and both are of the same type or
 neither is a stop. A station or a bus stop is often named after the place it serves (東京駅 the bus stop,
 練馬区役所 the bus stop), so a stop is the same only as a stop of the same type. The search indexes leave out the
 lower one; the place table keeps both, so both IDs still resolve.
@@ -34,7 +35,7 @@ def _comparable(a: tuple[str, str], b: tuple[str, str]) -> bool:
 def same_places(places) -> list[tuple[str, str]]:
     """(place_id, same_as) for each place that a higher-ranked place with the same name already covers.
 
-    places: iterable of (place_id, name, lng, lat, importance, primary_type)
+    places: iterable of (place_id, name, lng, lat, importance, primary_type, id_from_name)
     """
     groups = defaultdict(list)
     for p in places:
@@ -44,7 +45,7 @@ def same_places(places) -> list[tuple[str, str]]:
         if len(group) < 2:
             continue
         kept = defaultdict(list)
-        for place_id, _, lng, lat, _, kind in sorted(group, key=lambda p: (-p[4], p[0])):
+        for place_id, _, lng, lat, _, kind, _ in sorted(group, key=lambda p: (-p[4], p[6], p[0])):
             x, y = math.floor(lng * math.cos(math.radians(lat)) / _CELL), math.floor(lat / _CELL)
             near = [
                 k
