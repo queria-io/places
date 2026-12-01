@@ -46,6 +46,7 @@ Worker は DuckDB もデータベースも使わず、Parquet の行グループ
 ## データモデル
 
 - 場所の ID は UUID です。Overture の施設は GERS ID をそのまま使い、ほかは国・出典の種類・出典のコード（`jp-station-003766`）から UUID v5 で作ります。作り直しても同じ場所は同じ ID になり、ID を引き継ぐ台帳を持ちません。v5 の規則は `macros/place_uuid.sql`・`places_search/place_id.py`・`worker/src/place-id.ts` の 3 か所にあり、`cases/place_id.json` で試験します。名前空間と元にする文字列の形は変えません
+- 元のデータに識別子の無い場所（バス停・湖沼など）は、名前か市区町村が変われば別の ID になります。名称変更か別の場所かは元のデータの管理者にしか判断できないので、前のバージョンとの突き合わせや転送表で ID を引き継ぎません。識別子のある出典に替えられるものは替えます
 - 出典の表示は ID ではなく `source` 列から作ります。`place` は国を `country`、出典のコードを `source_id` に持ちます
 - 1 件の場所は `place` の 1 行です。`place_key`・`place_top`・`place_near` は `place` から作る索引で、答えに使う列を持ちます（1 回の読み込みで答えられるように）
 - 表は毎回まるごと作り直します（`materialized='table'`）。incremental にすると DuckLake が削除ファイルを持ち、Parquet だけを読む Worker が消したはずの行まで返します
