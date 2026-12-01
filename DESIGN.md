@@ -24,7 +24,7 @@
 
 ## 種類の表示名
 
-候補には `type`（`train_station`・`atm` など）と並べて、日本語の表示名 `type_label`（駅・ATM など）を返します。駅と同じ名前の施設（名前が「つくば駅」の ATM など）が索引に約 2,800 件あり、名前と所在地だけでは区別できないためです。表は `worker/src/type-label.ts` にあり、公的な一覧の種類・住所の種類・Overture の `basic_category` を持ちます。表に無い種類（Overture が新しく足したものなど）は `type` をそのまま返します。表示名は並べ方に使いません。
+候補には `type`（`train_station`・`atm` など）と並べて、表示名 `type_label`（駅・ATM など）を返します。駅と同じ名前の施設（名前が「つくば駅」の ATM など）が索引に約 2,800 件あり、名前と所在地だけでは区別できないためです。表は `worker/src/type-label.ts` にあり、公的な一覧の種類・住所の種類・Overture の `basic_category` を持ちます。表に無い種類（Overture が新しく足したものなど）は `type` をそのまま返します。表示名は並べ方に使いません。
 
 ## 並べ方
 
