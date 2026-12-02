@@ -331,7 +331,7 @@ poi AS (
     SELECT * FROM (SELECT * FROM store UNION ALL BY NAME SELECT * FROM landmark)
     -- 公的な一覧のある種類 (types.json の listed: 駅・学校・病院と診療所・公民館など) は、一覧に載らない行を載せない
     WHERE NOT ((source_key LIKE 'overture-%' OR source_key LIKE 'poi-%')
-        AND primary_type IN (SELECT type FROM read_json('types.json') WHERE listed))
+        AND primary_type IN (SELECT type FROM read_json('reference/types.json') WHERE listed))
 )
 
 -- source_key は種類と元のデータのコード (station-003766、overture-<GERS ID>)。
