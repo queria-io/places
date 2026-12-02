@@ -12,7 +12,7 @@
 - 空白で区切った複数の語は、前方一致する検索キーが最も少ない語でキーを引き、ほかの語が名前か所在地に含まれる候補に絞ります（「日野 滋賀」「新宿 南口」）
 - 前方一致が多い接頭辞（4,096 行を超えるもの）は、`place_top` に上位 20 件と、公的な一覧の種類（駅・病院など）ごとの上位 20 件を前もって並べます。種類で絞った問い合わせ（駅だけ）も、この中から答えます
 - 施設（店・公的な一覧の施設・店でない場所）は Queria の「営業中の店（統合 POI）」（poi）だけから作ります。`poi.places.place` が店と公的な一覧の施設、`poi.places.landmark` が ATM・駐車場・公園・寺社などの Overture の行とバス停・湖沼・指定緊急避難場所です。一覧と Overture の突き合わせ、重複・閉店の判定は poi が行います。期限切れの許可にだけ対応の付いた店は載せません
-- 種類（`type`）はリポジトリ直下の `types.json` が正で、`place.sql`・Worker・`/v1/types` が同じファイルを読みます。店・施設は Overture の basic_category を使い、Overture に無い行政区画（`prefecture`・`municipality`・`former_municipality`・`machiaza`）・住所（`address`）・バス停・避難場所などだけを Queria が足します（`defined_by`）。索引に一覧に無い種類があると、ビルドの試験（`tests/place_type_known.sql`）が止めます
+- 種類（`type`）は `reference/types.json` が正で、`place.sql`・Worker・`/v1/types` が同じファイルを読みます。店・施設は Overture の basic_category を使い、Overture に無い行政区画（`prefecture`・`municipality`・`former_municipality`・`machiaza`）・住所（`address`）・バス停・避難場所などだけを Queria が足します（`defined_by`）。索引に一覧に無い種類があると、ビルドの試験（`tests/place_type_known.sql`）が止めます
 - 公的な一覧の施設は、一覧の施設の種別から Overture の分類に当てます（学校は小学校・中学校・高校・大学・幼稚園と保育所、医療機関は病院・診療所・歯科・薬局、福祉施設は入所する高齢者の施設とそれ以外、公共施設は公民館・図書館・博物館・公園とそれ以外）。公的な一覧から作る種類（`listed`）は、一覧に載らない Overture と poi の行を載せません。店の種類は、poi の業種（産業分類の中分類）が Overture の分類と同じなら Overture の細かい分類のまま、食い違うときは公式の店舗一覧（AllThePlaces）の分類から決めた種類、無ければ中分類の代表の種類（76 は restaurant など）にします
 - 別の出典が同じ場所を重ねて持つとき（公的な一覧と Overture の両方にある役所など）は、ビルドのときに、正規化した名前が同じで、importance の高い場所（同じなら ID を出典のコードから作った場所）から 300m 以内にあり、種類が同じか、どちらも駅・バス停でないものを `place_same` に出し、検索の索引から外します。Worker は重なりを判定しません
 
