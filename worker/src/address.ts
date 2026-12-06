@@ -2,6 +2,7 @@
 // 場所の候補と同じ形にして後ろに足す。ジオコーダーにはサービスバインディング (GEOCODER) で問い合わせる
 import { placeUuid } from "./place-id";
 import type { Place } from "./search";
+import { typeFilter } from "./types";
 
 /** 住所の候補。都道府県・市区町村・町字 (丁目の無いもの) はこのデータセットの場所の ID を持つ。番地と丁目は ID を持たない */
 export type AddressPlace = Omit<Place, "place_id" | "kind"> & {
@@ -75,6 +76,7 @@ export const addresses = async (
   input: string,
   limit: number,
   types?: readonly string[],
+  excludeTypes?: readonly string[],
 ): Promise<AddressPlace[]> => {
   if (geocoder === undefined || !wantsAddress(types)) return [];
   const params = new URLSearchParams({
@@ -91,8 +93,8 @@ export const addresses = async (
       (s): s is GeocoderSuggestion & { lat: number; lng: number } =>
         s.lat !== null && s.lng !== null,
     );
-    return (await Promise.all(located.map(addressPlace))).filter(
-      (p) => types === undefined || types.includes(p.primary_type),
+    return (await Promise.all(located.map(addressPlace))).filter((p) =>
+      typeFilter(types, excludeTypes)(p.primary_type),
     );
   } catch (e) {
     // 住所の候補は足すだけなので、引けなくても場所の候補は返す

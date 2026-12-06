@@ -21,3 +21,9 @@ export const typeLabel = (type: string): string => LABELS.get(type) ?? type;
 export const LISTED_TYPES: ReadonlySet<string> = new Set(
   PLACE_TYPES.filter((t) => t.listed).map((t) => t.type),
 );
+
+/** type で選び exclude_type で除く。どちらも無ければすべて通す */
+export const typeFilter =
+  (types?: readonly string[], exclude?: readonly string[]) =>
+  (type: string): boolean =>
+    (types === undefined || types.includes(type)) && !(exclude?.includes(type) ?? false);

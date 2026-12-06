@@ -206,6 +206,41 @@ describe("GET /v1/nearby", () => {
     expect((await get("/v1/nearby?lat=35.69&lng=139.70&industry=7")).status).toBe(400);
   });
 
+  it("除く種類を外す", async () => {
+    const types = async (query: string) =>
+      (
+        (await (await get(`/v1/nearby?${query}`)).json()) as { places: { type: string }[] }
+      ).places.map((p) => p.type);
+    const all = await types("lat=35.69&lng=139.70&radius=1000");
+    const rest = await types("lat=35.69&lng=139.70&radius=1000&exclude_type=train_station");
+    expect(all).toContain("train_station");
+    expect(rest).toEqual(all.filter((t) => t !== "train_station"));
+  });
+
+  it("範囲の中の場所だけを返し、広すぎる範囲と lat・lng との併用は 400", async () => {
+    const body = await near("bbox=139.695,35.685,139.705,35.695");
+    expect(body.places.length).toBeGreaterThan(0);
+    const wide = await near("lat=35.69&lng=139.70&radius=1000");
+    expect(body.places.length).toBeLessThanOrEqual(wide.places.length);
+    expect((await get("/v1/nearby?bbox=139.6,35.6,139.8,35.8")).status).toBe(400);
+    expect((await get("/v1/nearby?bbox=139.705,35.685,139.695,35.695")).status).toBe(400);
+    expect((await get("/v1/nearby?bbox=139.695,35.685,139.705,35.695&lat=35.69")).status).toBe(400);
+  });
+
+  it("page_token で続きを引く", async () => {
+    const all = (await near("lat=35.69&lng=139.70&radius=1000&limit=20")).places;
+    const first = (await (
+      await get("/v1/nearby?lat=35.69&lng=139.70&radius=1000&limit=1")
+    ).json()) as {
+      places: { name: string }[];
+      next_page_token: string | null;
+    };
+    expect(first.places.map((p) => p.name)).toEqual([all[0]?.name]);
+    expect(first.next_page_token).toBe("1");
+    const second = await near("lat=35.69&lng=139.70&radius=1000&limit=20&page_token=1");
+    expect(second.places.map((p) => p.name)).toEqual(all.slice(1).map((p) => p.name));
+  });
+
   it("POI を含む半径の上限を超えると 400", async () => {
     expect((await get("/v1/nearby?lat=35.69&lng=139.70&radius=5000")).status).toBe(400);
     expect(
@@ -219,6 +254,20 @@ describe("GET /v1/search", () => {
     const res = await get("/v1/search?q=新宿南口");
     const body = (await res.json()) as { places: { name: string }[] };
     expect(body.places.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
+  });
+
+  it("bbox を渡すとその範囲の中から引く", async () => {
+    const names = async (bbox: string) =>
+      (
+        (await (await get(`/v1/search?q=スターバックス&bbox=${bbox}`)).json()) as {
+          places: { name: string }[];
+        }
+      ).places.map((p) => p.name);
+    expect(await names("139.695,35.685,139.705,35.695")).toEqual(["スターバックス 新宿南口店"]);
+    expect(await names("140.095,36.215,140.105,36.225")).toEqual([]);
+    expect(
+      (await get("/v1/search?q=a&bbox=139.695,35.685,139.705,35.695&lat=35.69&lng=139.7")).status,
+    ).toBe(400);
   });
 
   it("産業分類で絞るときは周りの場所から引き、中心が無ければ 400", async () => {
