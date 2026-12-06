@@ -43,6 +43,7 @@ Worker は DuckDB もデータベースも使わず、Parquet の行グループ
 - DuckDB は分けて書くとき、複数のファイルに交互に入る行の並びを保ちません。`place_key.py` は `key_bucket`・key の順に並べて返し、1 つのファイルの行を続けて渡します
 - 前方一致が 3 行グループを超える短い入力（「シ」「新宿」）は、前もって上位 20 件を並べた `place_top` を読みます
 - `place_near` はズーム 14 のタイルの番号（x と y のビットを交互に並べた Z 順）の順に並べます。Overture の施設は後ろにまとめるので、種類を公的な一覧の場所に絞った問い合わせは Overture の施設を読みません。手元の計測で、東京駅の周り 500m の全種類が 8 回・1.2MB・150ms、駅だけの 1,000m が 3 回・256KB・75ms です。全種類は半径 1,000m、公的な一覧の種類だけなら 5,000m までにします
+- `place_near` は産業分類の列（`industry_code`・`industry_detail_code`）も持ち、`industry` で絞る問い合わせだけがこの 2 列を読みます。`/v1/search` は検索キーの索引に産業分類を持たないので、`industry` で絞るときは中心から 1,000m の場所のうち名前か所在地に語を含むものを返します
 - `place` は place_id の順に並べ、ID から 1 行を読みます
 - フッターと、中身の変わらないオブジェクト（Parquet の行グループの Range と、`versions/<ID>/` の下の `version.json`・`tables.json`）は Cache API に置き、拠点の中で使い回します。`refs/heads/main` と `expired.json` は変わるので置きません。置く期限は、data.queria.io がこれらに付ける期限と同じ 1 日です。データセットの凍結や非公開化は、遅くとも 1 日で届きます。Cache API の読み書きに失敗したら、data.queria.io から読みます
 

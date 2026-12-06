@@ -286,7 +286,14 @@ store AS (
             ELSE s.overture_confidence
         END AS importance,
         -- 元のデータにコードが無く、ID を名前から作った場所。名前が変わると ID も変わる
-        s.list_source IS NOT NULL AND s.list_code IS NULL AS id_from_name
+        s.list_source IS NOT NULL AND s.list_code IS NULL AS id_from_name,
+        -- 詳細の属性。poi の列をそのまま使う。店以外の場所は NULL
+        s.phone,
+        s.websites,
+        s.alltheplaces_brand AS brand,
+        s.industry_code,
+        s.industry_detail_code,
+        s.industry_detail_name
     FROM {{ ref('stg_poi_place') }} AS s
     LEFT JOIN list_source AS l ON l.list_source = s.list_source
     LEFT JOIN alltheplaces_type AS a ON a.category = s.alltheplaces_category

@@ -90,7 +90,14 @@ def main():
             CASE WHEN kind = 'city' THEN source_id END AS lg_code,
             lng, lat, primary_type,
             CASE WHEN source_id = '003766' THEN 'JR山手線・小田急小田原線' END AS lines,
-            importance
+            importance,
+            CASE WHEN primary_type = 'cafe' THEN '03-0000-0000' END AS phone,
+            CASE WHEN primary_type = 'cafe' THEN 'https://example.com/a https://example.com/b' END AS websites,
+            CASE WHEN primary_type = 'cafe' THEN 'スターバックス' END AS brand,
+            CASE primary_type WHEN 'cafe' THEN '76' WHEN 'restaurant' THEN '76' END AS industry_code,
+            CASE primary_type WHEN 'cafe' THEN '7671' WHEN 'restaurant' THEN '7611' END AS industry_detail_code,
+            CASE primary_type WHEN 'cafe' THEN '喫茶店' WHEN 'restaurant' THEN '食堂，レストラン（専門料理店を除く）' END
+                AS industry_detail_name
         FROM place_base
     """)
     con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")

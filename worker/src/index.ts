@@ -170,6 +170,31 @@ export const makeApp = (load: Load) => {
       .nullable()
       .openapi({ description: "所在する市区町村の地方公共団体コード (6 桁、検査数字つき)" }),
     lines: z.array(z.string()).nullable().openapi({ description: "駅の路線" }),
+    phone: z.string().nullable().openapi({
+      description:
+        "電話番号。営業許可の台帳にあればそれ、無ければ Overture の 1 件目。店と施設のほかは null",
+    }),
+    websites: z
+      .array(z.string())
+      .nullable()
+      .openapi({ description: "Web サイトの URL (Overture)" }),
+    brand: z.string().nullable().openapi({
+      description: "ブランド名。各社の公式の店舗一覧 (AllThePlaces) と対応の付いた店だけ",
+      example: "スターバックス",
+    }),
+    industry_code: z.string().nullable().openapi({
+      description: "日本標準産業分類の中分類 (2 桁)",
+      example: "76",
+    }),
+    industry_detail_code: z.string().nullable().openapi({
+      description:
+        "日本標準産業分類 (平成 25 年改定) の細分類 (4 桁)。経済センサス‐活動調査 (令和 3 年) と同じ改定",
+      example: "7671",
+    }),
+    industry_detail_name: z.string().nullable().openapi({
+      description: "細分類の名称",
+      example: "喫茶店",
+    }),
   }).openapi("Place");
 
   const errors = (codes: (400 | 404 | 429 | 502)[]) =>
@@ -209,6 +234,17 @@ export const makeApp = (load: Load) => {
       type: "array",
       items: { type: "string" },
       description: "この種類の場所だけを返す。type=train_station&type=bus_stop のように繰り返す",
+    } as never);
+
+  const industryParam = z
+    .string()
+    .regex(/^\d{2,4}$/)
+    .optional()
+    .openapi({
+      param: { name: "industry", in: "query" },
+      example: "7671",
+      description:
+        "日本標準産業分類 (平成 25 年改定) のコードで絞る。2 桁は中分類、3 桁は小分類、4 桁は細分類。産業分類の付いた店と施設だけが当たる。細分類の付いていない店 (屋号だけの飲食店など) は 2 桁でだけ当たる",
     } as never);
 
   const limitParam = (fallback: number) =>
@@ -293,8 +329,7 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/search",
     summary: "文字で場所を検索し、近い順に寄せて返す",
-    description:
-      "/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)",
+    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (lat と lng が要る。読みでは引かず、住所の候補は足さない)`,
     request: {
       query: z.object({
         q: z
@@ -309,6 +344,7 @@ export const makeApp = (load: Load) => {
         lat: number("lat", -90, 90),
         lng: number("lng", -180, 180),
         type: typeParam,
+        industry: industryParam,
         limit: limitParam(10),
       }),
     },
@@ -328,12 +364,33 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(searchRoute, async (c) => {
-    const { q, lat, lng, type, limit } = c.req.valid("query");
+    const { q, lat, lng, type, industry, limit } = c.req.valid("query");
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
     const near = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
+    if (industry !== undefined && near === undefined) {
+      return fail(
+        c,
+        "invalid_request",
+        "industry で絞るときは lat と lng を渡してください",
+      ) as never;
+    }
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
+    // 産業分類で絞るときは、周りの場所から名前か所在地に語を含むものを近い順に返す (検索キーの索引は産業分類を持たない)
+    if (industry !== undefined && near !== undefined) {
+      const places = await nearby(await t.near(), {
+        center: near,
+        radius: MAX_RADIUS_WITH_POI,
+        types: type,
+        industry,
+        match: (p) => containsAll(p, q),
+        limit: limit ?? 10,
+      });
+      return c.json({ places: places.map(suggestion), source: sourceOf(version, places) }, 200, {
+        "Cache-Control": "public, max-age=300",
+      });
+    }
     const mode = searchMode(near !== undefined);
     // 「公園」のようによくある語は、中心があれば周りの場所から名前に含むものを近い順に返す
     // (前もって並べた上位の候補は中心を見ていないため)
@@ -369,7 +426,7 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/nearby",
     summary: "座標の周りの場所を近い順に返す",
-    description: `中心から半径 radius (m) の中の場所を近い順に返す。最寄りの駅は type=train_station、避難場所は type=evacuation_site のように種類で絞る。半径は ${MAX_RADIUS} m まで。公的な一覧に無い種類 (飲食店など) を含むとき (type を渡さないときも) は ${MAX_RADIUS_WITH_POI} m まで`,
+    description: `中心から半径 radius (m) の中の場所を近い順に返す。最寄りの駅は type=train_station、避難場所は type=evacuation_site のように種類で絞る。industry=7671 (喫茶店) のように日本標準産業分類でも絞れる。半径は ${MAX_RADIUS} m まで。公的な一覧に無い種類 (飲食店など) を含むとき (type を渡さないときも) は ${MAX_RADIUS_WITH_POI} m まで`,
     request: {
       query: z.object({
         lat: number("lat", -90, 90),
@@ -386,6 +443,7 @@ export const makeApp = (load: Load) => {
             description: "半径 (m)。既定は 500",
           } as never),
         type: typeParam,
+        industry: industryParam,
         limit: limitParam(10),
       }),
     },
@@ -412,7 +470,7 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(nearbyRoute, async (c) => {
-    const { lat, lng, radius = 500, type, limit } = c.req.valid("query");
+    const { lat, lng, radius = 500, type, industry, limit } = c.req.valid("query");
     if (lat === undefined || lng === undefined) {
       return fail(c, "invalid_request", "lat と lng を渡してください") as never;
     }
@@ -428,6 +486,7 @@ export const makeApp = (load: Load) => {
       center: { lat, lng },
       radius,
       types: type,
+      industry,
       limit: limit ?? 10,
     });
     return c.json(
