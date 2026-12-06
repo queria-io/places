@@ -3,6 +3,7 @@
 import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl-js";
 
 import { fold } from "./fold";
+import { typeFilter } from "./types";
 
 /** 候補 1 件。place_key・place_top の行のうち、答えに使う列 */
 export type Place = {
@@ -32,6 +33,8 @@ export type Query = {
   near?: { lng: number; lat: number };
   /** primary_type がこのどれかの候補だけを返す */
   types?: readonly string[];
+  /** primary_type がこのどれかの候補を除く */
+  excludeTypes?: readonly string[];
   limit: number;
 };
 
@@ -149,7 +152,7 @@ const matchesRest = (place: Place, rest: string[]): boolean => {
 };
 
 const keep = (q: Query, rest: string[]) => (place: Place) =>
-  (q.types === undefined || q.types.includes(place.primary_type)) && matchesRest(place, rest);
+  typeFilter(q.types, q.excludeTypes)(place.primary_type) && matchesRest(place, rest);
 
 /** 行から答えに使う列だけを取る */
 const placeOf = (r: Place): Place => ({
