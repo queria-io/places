@@ -2,16 +2,16 @@
 
 日本の地名（都道府県・市区町村・町字）、駅、施設を、入力の途中から引く API です。合併などで無くなった旧市町村は検索の候補に出さず、`/v1/places/{id}` でだけ引けます。地図の検索欄の候補と、座標の周りの場所（最寄りの駅・避難場所など）を返します。
 
-このリポジトリは、Queria が運用する API（places-search.queria.io）のソースです。
+このリポジトリは、Queria が運用する API（places.queria.io）のソースです。places-search.queria.io でも同じ API を受けます。
 
-- API の説明: https://places-search.queria.io/docs
-- API 仕様（OpenAPI）: https://places-search.queria.io/openapi.json
+- API の説明: https://places.queria.io/docs
+- API 仕様（OpenAPI）: https://places.queria.io/openapi.json
 - 設計方針: [DESIGN.md](DESIGN.md)
 
 ```bash
-curl -s -G https://places-search.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく" \
+curl -s -G https://places.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく" \
   -H "Authorization: Bearer $QUERIA_API_KEY"
-curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station&key=$QUERIA_API_KEY"
+curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station&key=$QUERIA_API_KEY"
 ```
 
 | パス | 内容 |
