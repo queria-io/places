@@ -48,7 +48,7 @@ PLACES = [
 ]
 
 # 本番の reference/brand_alias.csv から、テストで使うものだけ
-BRAND_ALIASES = {"スターバックス": ["スタバ"]}
+BRAND_ALIASES = {place_key.fold("スターバックス"): ["スタバ"]}
 
 READINGS = {
     "新宿": "シンジュク",
