@@ -55,6 +55,15 @@ describe("GET /v1/autocomplete", () => {
     expect(near.places.every((p) => known.has(p.type))).toBe(true);
   });
 
+  it("チェーンの略称でも店を引く", async () => {
+    const res = await get("/v1/autocomplete?q=すたば");
+    const body = (await res.json()) as { places: { name: string }[] };
+    expect(body.places.map((p) => p.name)).toEqual([
+      "スターバックス 新宿南口店",
+      "スターバックス 京都駅店",
+    ]);
+  });
+
   it("type を繰り返して絞る", async () => {
     const res = await get("/v1/autocomplete?q=新宿&type=machiaza&type=municipality");
     const body = (await res.json()) as { places: { type: string }[] };
