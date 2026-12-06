@@ -20,7 +20,7 @@ curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000
 | `GET /v1/search` | `/v1/autocomplete` と同じ索引で引く。`lat`・`lng` を渡すと近さを強く効かせて並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `lat`・`lng` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す。`bbox` を渡すとその範囲の中から引く |
 | `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`lat`・`lng`・`radius` の代わりに `bbox`（西,南,東,北）で地図の表示範囲を渡せる。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞り、`exclude_type` で種類を除く。続きは応答の `next_page_token` を `page_token` に渡して引く |
 | `GET /v1/types` | 場所の種類（`type`）の一覧と表示名を返す。一覧は [`reference/types.json`](reference/types.json) |
-| `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典、店と施設は電話番号・Web サイト・ブランド・日本標準産業分類）を返す |
+| `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典、店と施設は電話番号・Web サイト・ブランド・日本標準産業分類、チェーンの店は営業時間）を返す |
 | `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
 
 `/v1/autocomplete`・`/v1/search`・`/v1/nearby` の `type`（この種類だけ）と `exclude_type`（この種類を除く）は、`type=cafe&type=restaurant` のように繰り返して複数の種類を渡せます。

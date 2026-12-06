@@ -104,7 +104,8 @@ def main():
             CASE primary_type WHEN 'cafe' THEN '76' WHEN 'restaurant' THEN '76' END AS industry_code,
             CASE primary_type WHEN 'cafe' THEN '7671' WHEN 'restaurant' THEN '7611' END AS industry_detail_code,
             CASE primary_type WHEN 'cafe' THEN '喫茶店' WHEN 'restaurant' THEN '食堂，レストラン（専門料理店を除く）' END
-                AS industry_detail_name
+                AS industry_detail_name,
+            CASE WHEN primary_type = 'cafe' THEN 'Mo-Su 07:00-22:00' END AS opening_hours
         FROM place_base
     """)
     con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")
