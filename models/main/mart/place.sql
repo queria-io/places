@@ -293,7 +293,8 @@ store AS (
         s.alltheplaces_brand AS brand,
         s.industry_code,
         s.industry_detail_code,
-        s.industry_detail_name
+        s.industry_detail_name,
+        s.opening_hours
     FROM {{ ref('stg_poi_place') }} AS s
     LEFT JOIN list_source AS l ON l.list_source = s.list_source
     LEFT JOIN alltheplaces_type AS a ON a.category = s.alltheplaces_category

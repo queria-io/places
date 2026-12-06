@@ -69,3 +69,6 @@ columns:
     title: 産業分類（細分類）の名称
     description: "industry_detail_code の日本標準産業分類での名称"
     dimension: categorical
+  - name: opening_hours
+    title: 営業時間
+    description: "各社の公式の店舗一覧（AllThePlaces）の営業時間。OpenStreetMap の opening_hours の書式（Mo-Fr 09:00-21:00 など）。一覧と対応の付いていない場所は NULL"

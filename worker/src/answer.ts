@@ -107,6 +107,7 @@ export type PlaceRow = Place & {
   industry_code?: string | null;
   industry_detail_code?: string | null;
   industry_detail_name?: string | null;
+  opening_hours?: string | null;
 };
 
 /** 1 件の詳細 */
@@ -124,6 +125,7 @@ export const detail = (p: PlaceRow) => ({
   industry_code: p.industry_code ?? null,
   industry_detail_code: p.industry_detail_code ?? null,
   industry_detail_name: p.industry_detail_name ?? null,
+  opening_hours: p.opening_hours ?? null,
 });
 
 export type ErrorCode =

@@ -197,6 +197,11 @@ export const makeApp = (load: Load) => {
       description: "細分類の名称",
       example: "喫茶店",
     }),
+    opening_hours: z.string().nullable().openapi({
+      description:
+        "営業時間。各社の公式の店舗一覧 (AllThePlaces) と対応の付いた店だけ。OpenStreetMap の opening_hours の書式",
+      example: "Mo-Su 07:00-22:00",
+    }),
   }).openapi("Place");
 
   const errors = (codes: (400 | 404 | 429 | 502)[]) =>
