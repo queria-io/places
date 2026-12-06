@@ -35,7 +35,7 @@ describe("GET /v1/autocomplete", () => {
       lat: 35.69,
       lng: 139.7,
     });
-    expect(body.source.dataset).toBe("queria/places_search");
+    expect(body.source.dataset).toBe("queria/places");
     expect(body.source.attribution.some((a) => a.includes("鉄道データ"))).toBe(true);
   });
 
