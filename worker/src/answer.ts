@@ -100,12 +100,13 @@ export type PlaceRow = Place & {
   reading: string | null;
   lg_code: string | null;
   lines: string | null;
-  phone: string | null;
-  websites: string | null;
-  brand: string | null;
-  industry_code: string | null;
-  industry_detail_code: string | null;
-  industry_detail_name: string | null;
+  /** 店と施設の属性。列を足す前の索引では無いので省略できる */
+  phone?: string | null;
+  websites?: string | null;
+  brand?: string | null;
+  industry_code?: string | null;
+  industry_detail_code?: string | null;
+  industry_detail_name?: string | null;
 };
 
 /** 1 件の詳細 */
@@ -117,12 +118,12 @@ export const detail = (p: PlaceRow) => ({
   reading: p.reading,
   lg_code: p.lg_code,
   lines: p.lines ? p.lines.split("・") : null,
-  phone: p.phone,
+  phone: p.phone ?? null,
   websites: p.websites ? p.websites.split(" ") : null,
-  brand: p.brand,
-  industry_code: p.industry_code,
-  industry_detail_code: p.industry_detail_code,
-  industry_detail_name: p.industry_detail_name,
+  brand: p.brand ?? null,
+  industry_code: p.industry_code ?? null,
+  industry_detail_code: p.industry_detail_code ?? null,
+  industry_detail_name: p.industry_detail_name ?? null,
 });
 
 export type ErrorCode =

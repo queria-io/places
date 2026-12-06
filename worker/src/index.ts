@@ -244,7 +244,7 @@ export const makeApp = (load: Load) => {
       param: { name: "industry", in: "query" },
       example: "7671",
       description:
-        "日本標準産業分類 (平成 25 年改定) のコードで絞る。2 桁は中分類、3 桁は小分類、4 桁は細分類。産業分類の付いた店と施設だけが当たる",
+        "日本標準産業分類 (平成 25 年改定) のコードで絞る。2 桁は中分類、3 桁は小分類、4 桁は細分類。産業分類の付いた店と施設だけが当たる。細分類の付いていない店 (屋号だけの飲食店など) は 2 桁でだけ当たる",
     } as never);
 
   const limitParam = (fallback: number) =>
@@ -329,7 +329,7 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/search",
     summary: "文字で場所を検索し、近い順に寄せて返す",
-    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (lat と lng が要る。住所の候補は足さない)`,
+    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (lat と lng が要る。読みでは引かず、住所の候補は足さない)`,
     request: {
       query: z.object({
         q: z
