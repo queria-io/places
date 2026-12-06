@@ -96,7 +96,7 @@ export const addresses = async (
     );
   } catch (e) {
     // 住所の候補は足すだけなので、引けなくても場所の候補は返す
-    console.error("places-search: geocoder", e);
+    console.error("places: geocoder", e);
     return [];
   }
 };

@@ -22,8 +22,8 @@ spec.loader.exec_module(place_key)
 import sys  # noqa: E402
 
 sys.path.insert(0, str(ROOT))
-from places_search.place_id import place_uuid  # noqa: E402
-from places_search.same import same_places  # noqa: E402
+from places.place_id import place_uuid  # noqa: E402
+from places.same import same_places  # noqa: E402
 
 # source_key (種類と元のコード。place.sql と同じ), kind, name, address, reading, lng, lat, primary_type, importance
 PLACES = [

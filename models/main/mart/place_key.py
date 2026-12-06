@@ -1,6 +1,6 @@
 """Search keys of the places. One row is one key of one place, sorted by key.
 
-The Worker reads the rows whose key starts with the folded input (places_search/fold.py and
+The Worker reads the rows whose key starts with the folded input (places/fold.py and
 worker/src/fold.ts). Each place gets keys for its name, for the usual short forms of the name
 (新宿区 → 新宿, 大字三沢 → 三沢, 新宿駅 → 新宿), and for the readings of those. Readings come from the
 address base registry for prefectures, cities and towns, and from Sudachi for the others
@@ -14,7 +14,7 @@ import re
 import pyarrow as pa
 from sudachipy import Dictionary, SplitMode
 
-from places_search.fold import fold
+from places.fold import fold
 
 COLUMNS = ["place_id", "source", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
 

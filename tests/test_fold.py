@@ -2,7 +2,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from places_search.fold import fold
+from places.fold import fold
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -55,7 +55,7 @@ def test_keys_of_later_words_by_sudachi():
 
 
 def test_same_places():
-    from places_search.same import same_places
+    from places.same import same_places
 
     places = [
         ("poi-1", "新宿区役所", 139.7037, 35.6939, 0.9, "government_office", False),

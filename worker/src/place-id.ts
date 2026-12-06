@@ -1,5 +1,5 @@
 // 場所の ID。国・種類・元のコード (jp-station-003766) から UUID v5 (RFC 9562) を作る。
-// dbt (macros/place_uuid.sql) と places_search/place_id.py も同じ規則で作り、cases/place_id.json で試験する
+// dbt (macros/place_uuid.sql) と places/place_id.py も同じ規則で作り、cases/place_id.json で試験する
 
 /** 名前空間。uuid5(NAMESPACE_URL, "https://places-search.queria.io/")。変えない */
 const NAMESPACE = "2793c141cbcf55659130086d989b3960";
