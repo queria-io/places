@@ -4,7 +4,7 @@ from pathlib import Path
 import duckdb
 import jinja2
 
-from places_search.place_id import place_uuid
+from places.place_id import place_uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = json.loads((ROOT / "cases/place_id.json").read_text())

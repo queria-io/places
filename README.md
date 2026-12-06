@@ -1,17 +1,17 @@
-# Queria Places Search
+# Queria Places
 
 日本の地名（都道府県・市区町村・町字）、駅、施設を、入力の途中から引く API です。合併などで無くなった旧市町村は検索の候補に出さず、`/v1/places/{id}` でだけ引けます。地図の検索欄の候補と、座標の周りの場所（最寄りの駅・避難場所など）を返します。
 
-このリポジトリは、Queria が運用する API（places-search.queria.io）のソースです。自分の Cloudflare アカウントで同じ API を動かすこともできます（[セルフホスト](#セルフホスト)）。
+このリポジトリは、Queria が運用する API（places.queria.io）のソースです。前の名前の places-search.queria.io でも同じ API を受けます。自分の Cloudflare アカウントで同じ API を動かすこともできます（[セルフホスト](#セルフホスト)）。
 
-- API の説明: https://places-search.queria.io/docs
-- API 仕様（OpenAPI）: https://places-search.queria.io/openapi.json
+- API の説明: https://places.queria.io/docs
+- API 仕様（OpenAPI）: https://places.queria.io/openapi.json
 - 設計方針: [DESIGN.md](DESIGN.md)
 
 ```bash
-curl -s -G https://places-search.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく" \
+curl -s -G https://places.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく" \
   -H "Authorization: Bearer $QUERIA_API_KEY"
-curl -s "https://places-search.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station&key=$QUERIA_API_KEY"
+curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station&key=$QUERIA_API_KEY"
 ```
 
 | パス | 内容 |
@@ -58,16 +58,16 @@ npx wrangler login
 pnpm self-host
 ```
 
-`https://places-search.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/wrangler.self-host.jsonc`](worker/wrangler.self-host.jsonc) にあります。
+`https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/wrangler.self-host.jsonc`](worker/wrangler.self-host.jsonc) にあります。
 
-- 索引は Queria が公開しているデータセット（`https://data.queria.io/datasets/queria/places_search/`）から HTTP の Range で読みます。データのコピーもバケットも要りません。Queria の毎月の更新にそのまま追従します
+- 索引は Queria が公開しているデータセット（`https://data.queria.io/datasets/queria/places/`）から HTTP の Range で読みます。データのコピーもバケットも要りません。Queria の毎月の更新にそのまま追従します
 - 住所の候補は Queria Geocoder が返します。同じアカウントに [Queria Geocoder をセルフホスト](https://github.com/queria-io/geocoder#セルフホスト)し、設定の `services` のコメントを外してデプロイし直すと、住所の候補も返します。設定しないときは住所の候補を返しません
 - data.queria.io の上限は IP アドレスごとに 1 分 300 回のデータファイルの読みです。足りないときは、Queria の API トークン（`qk_`）を secret の `QUERIA_TOKEN` に入れます（`npx wrangler secret put QUERIA_TOKEN -c wrangler.self-host.jsonc`）。上限がトークンごとに 1 分 3,000 回になります
 - API キーの照合と回数の上限は付けていません。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかけます
 
 ## 構成
 
-- 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places_search`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
+- 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
 - `worker/`: Cloudflare Workers の API。FDL の `refs/heads/main` が指すバージョンの Parquet を、data.queria.io から HTTP の Range で読みます
 
 ```bash

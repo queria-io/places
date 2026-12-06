@@ -1,4 +1,4 @@
-// 索引の置き場。Queria の places_search データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
+// 索引の置き場。Queria の places データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
 // Parquet を、data.queria.io から HTTP の Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
   type FooterCache,
@@ -32,9 +32,9 @@ export type Tables = Index & {
   place: () => Promise<ParquetFile[]>;
 };
 
-/** 応答に載せるバージョン (places_search-日付-ID の頭 8 桁) */
+/** 応答に載せるバージョン (places-日付-ID の頭 8 桁) */
 export const versionName = (v: Version): string =>
-  `places_search-${v.record.created_at.slice(0, 10).replaceAll("-", "")}-${v.record.id.slice(0, 8)}`;
+  `places-${v.record.created_at.slice(0, 10).replaceAll("-", "")}-${v.record.id.slice(0, 8)}`;
 
 /** 索引を読めなかった (502 internal で返す)。トークンの失効・上限の超過・data.queria.io の障害もここに入る */
 export class Unavailable extends Error {}

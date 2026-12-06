@@ -109,7 +109,7 @@ export const makeApp = (load: Load) => {
   // API キーと Origin を照合し、回数の上限を数える (src/keys.ts)。索引を読む前に断る
   app.use("/v1/*", async (c, next) => {
     if (c.req.method === "OPTIONS") return next();
-    const checked = await checkKey(c.env.KEYS, "places-search", c.req.raw);
+    const checked = await checkKey(c.env.KEYS, "places", c.req.raw);
     if (!checked.ok) return fail(c, checked.code, checked.message);
     return next();
   });
@@ -651,7 +651,7 @@ export const makeApp = (load: Load) => {
     openapi: "3.1.0",
     security: [{ ApiKeyQuery: [] }, { ApiKeyBearer: [] }, {}],
     info: {
-      title: "Queria Places Search",
+      title: "Queria Places",
       version: API_VERSION,
       description: [
         "日本の地名 (都道府県・市区町村・町字)・駅・施設を引くAPI。合併などで無くなった旧市町村は検索に出さず、/v1/places/{place_id} でだけ引ける。",
@@ -676,7 +676,7 @@ export const makeApp = (load: Load) => {
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Queria Places Search API</title>
+  <title>Queria Places API</title>
   </head>
   <body>
   <script id="api-reference" data-url="/openapi.json"></script>

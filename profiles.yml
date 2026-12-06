@@ -1,10 +1,10 @@
-places_search:
+places:
   target: default
   outputs:
     default:
       type: duckdb
       path: ":memory:"
-      database: places_search
+      database: places
       schema: main
       threads: 1
       extensions:
@@ -25,7 +25,7 @@ places_search:
         # FDL_DATA_PATH (data.queria.io から取り出したときは手元のフォルダ) に書き、
         # fdl commit が上げる (shared/scripts/build-fdl.sh)
         - path: "ducklake:{{ env_var('FDL_WORKING') }}"
-          alias: places_search
+          alias: places
           is_ducklake: true
           options:
             DATA_PATH: "{{ env_var('FDL_DATA_PATH') }}"

@@ -771,7 +771,7 @@ wheels = [
 ]
 
 [[package]]
-name = "places-search"
+name = "places"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

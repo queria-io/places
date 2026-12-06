@@ -1,11 +1,11 @@
-"""Places the search indexes leave out because another source holds the same place (places_search/same.py).
+"""Places the search indexes leave out because another source holds the same place (places/same.py).
 
 One row is one left-out place and the place that stands for it. place_key and place_near leave these out.
 """
 
 import pyarrow as pa
 
-from places_search.same import same_places
+from places.same import same_places
 
 
 def model(dbt, session):

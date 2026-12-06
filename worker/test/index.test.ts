@@ -4,7 +4,7 @@ import { makeApp } from "../src/index";
 import { fixture } from "./fixture";
 
 const tables = await fixture();
-const app = makeApp(async () => ({ version: "places_search-20261130-test", tables }));
+const app = makeApp(async () => ({ version: "places-20261130-test", tables }));
 const env = { DATASET: "" };
 const get = (path: string) => app.request(path, {}, env);
 const post = (path: string, body: unknown) =>
@@ -238,7 +238,7 @@ describe("API キー", () => {
     let loaded = false;
     const guarded = makeApp(async () => {
       loaded = true;
-      return { version: "places_search-20261130-test", tables };
+      return { version: "places-20261130-test", tables };
     });
     const seen: unknown[] = [];
     const KEYS = {
@@ -255,7 +255,7 @@ describe("API キー", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: { code: "rate_limited", message: "no" } });
     expect(loaded).toBe(false);
-    expect(seen).toEqual([{ api: "places-search", key: "qa_x", origin: null, ip: null }]);
+    expect(seen).toEqual([{ api: "places", key: "qa_x", origin: null, ip: null }]);
   });
 
   it("仕様書にキーの渡し方を載せる", async () => {

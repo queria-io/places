@@ -1,4 +1,4 @@
-// 検索キーの正規化。places_search/fold.py と同じ規則にする (どちらも cases/fold.json で試す)
+// 検索キーの正規化。places/fold.py と同じ規則にする (どちらも cases/fold.json で試す)
 const SMALL = "ァィゥェォッャュョヮヵヶ";
 const LARGE = "アイウエオツヤユヨワカケ";
 /** 結合文字 (濁点・半濁点・アクセント) */
