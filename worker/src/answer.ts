@@ -73,7 +73,7 @@ export const attributionOf = (sources: readonly string[]): string[] => {
 };
 
 /** データセットの名前。Queria の API で共通の「所有者/名前」の形 */
-export const DATASET = "queria/places";
+export const DATASET = "queria/places_search";
 
 export const sourceOf = (version: string, places: readonly { source: string }[]) => ({
   dataset: DATASET,

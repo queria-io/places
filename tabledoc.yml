@@ -54,4 +54,4 @@ schemas:
   - name: main
     title: メイン
 
-synonyms: [場所検索, 地名検索, Places]
+synonyms: [場所検索, 地名検索, Places, Places Search]

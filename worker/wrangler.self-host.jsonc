@@ -9,7 +9,7 @@
   "compatibility_date": "2025-12-01",
   "workers_dev": true,
   "vars": {
-    "DATASET": "queria/places",
+    "DATASET": "queria/places_search",
   },
   // 住所の候補は、同じアカウントにセルフホストした Queria Geocoder (Worker の名前は geocoder) に問い合わせる。
   // 使うときはコメントを外す。無ければ住所の候補を返さない (src/address.ts)

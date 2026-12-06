@@ -12,8 +12,9 @@
   ],
   "preview_urls": true,
   "vars": {
-    // 索引のデータセット。data.queria.io/datasets/queria/places/ の refs/heads/main が指すバージョンを読む (src/source.ts)
-    "DATASET": "queria/places",
+    // 索引のデータセット。data.queria.io/datasets/<DATASET>/ の refs/heads/main が指すバージョンを読む (src/source.ts)。
+    // queria/places の最初の Sync が終わるまでは、前の名前の queria/places_search を読む
+    "DATASET": "queria/places_search",
   },
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、1 文字ごとに呼ぶ使い方では当たらない高さ
   // 住所の候補は Queria Geocoder の /v1/autocomplete で引く (src/address.ts)
