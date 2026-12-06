@@ -16,7 +16,7 @@ curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000
 
 | パス | 内容 |
 | --- | --- |
-| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）からも引く。住所の途中（「千代田区紀尾井町1」）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` で引いて後ろに足す。`lat`・`lng` を渡すと近い候補を先に並べる |
+| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）、チェーンの名前と略称（「スタバ」「マック」）からも引く。住所の途中（「千代田区紀尾井町1」）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` で引いて後ろに足す。`lat`・`lng` を渡すと近い候補を先に並べる |
 | `GET /v1/search` | `/v1/autocomplete` と同じ索引で引く。`lat`・`lng` を渡すと近さを強く効かせて並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `lat`・`lng` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す |
 | `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞る |
 | `GET /v1/types` | 場所の種類（`type`）の一覧と表示名を返す。一覧は [`reference/types.json`](reference/types.json) |

@@ -35,7 +35,7 @@ describe("GET /v1/autocomplete", () => {
       lat: 35.69,
       lng: 139.7,
     });
-    expect(body.source.dataset).toBe("queria/places_search");
+    expect(body.source.dataset).toBe("queria/places");
     expect(body.source.attribution.some((a) => a.includes("鉄道データ"))).toBe(true);
   });
 
@@ -53,6 +53,15 @@ describe("GET /v1/autocomplete", () => {
     };
     expect(near.places.length).toBeGreaterThan(0);
     expect(near.places.every((p) => known.has(p.type))).toBe(true);
+  });
+
+  it("チェーンの略称でも店を引く", async () => {
+    const res = await get("/v1/autocomplete?q=すたば");
+    const body = (await res.json()) as { places: { name: string }[] };
+    expect(body.places.map((p) => p.name)).toEqual([
+      "スターバックス 新宿南口店",
+      "スターバックス 京都駅店",
+    ]);
   });
 
   it("type を繰り返して絞る", async () => {

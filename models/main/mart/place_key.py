@@ -6,7 +6,8 @@ worker/src/fold.ts). Each place gets keys for its name, for the usual short form
 address base registry for prefectures, cities and towns, and from Sudachi for the others
 (stations and facilities). Former municipalities get no keys: search finds the places that exist now. Each place also gets keys from each later word of its name
 (split by Sudachi), so that a word in the middle of a name finds it. Places that
-another source already holds (place_same) get no keys. Each row also carries what an autocomplete answer shows, so one read answers a query.
+another source already holds (place_same) get no keys. A store of a chain also gets keys for the
+chain's name and its other names (スタバ, マック) from reference/brand_alias.csv. Each row also carries what an autocomplete answer shows, so one read answers a query.
 """
 
 import re
@@ -14,6 +15,7 @@ import re
 import pyarrow as pa
 from sudachipy import Dictionary, SplitMode
 
+from places.brand import brand_aliases
 from places.fold import fold
 
 COLUMNS = ["place_id", "source", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
@@ -86,8 +88,17 @@ def has_keys(kind: str) -> bool:
     return kind != "former_city"
 
 
-def keys_of(kind: str, name: str, reading: str | None, read, later_words=_later_words_by_space) -> list[tuple[str, bool]]:
-    """Keys of one place. whole is false for a key that starts at a later word of the name."""
+def keys_of(
+    kind: str,
+    name: str,
+    reading: str | None,
+    read,
+    later_words=_later_words_by_space,
+    brand: str | None = None,
+    aliases: dict[str, list[str]] | None = None,
+) -> list[tuple[str, bool]]:
+    """Keys of one place. whole is false for a key that starts at a later word of the name, and for the
+    chain's name and other names (they are not the place's own name)."""
     forms = _short_forms(kind, name, reading)
     if reading is None:
         # Without a reading from the registry, read the shortest form (新宿駅 → 新宿 → シンジュク)
@@ -103,12 +114,22 @@ def keys_of(kind: str, name: str, reading: str | None, read, later_words=_later_
         k = fold(rest)[:KEY_LENGTH]
         if len(k) >= 2:
             keys.setdefault(k, False)
+    # The chain's name, its reading and its other names (CoCo壱番屋 → ココイチバンヤ, ココイチ). Only when the name
+    # has the chain's name or one of its other names in it (ドコモショップ for NTTドコモ, ENEOS for エネオス): a store
+    # matched to the wrong chain does not turn up under that chain. Aliases are looked up by the folded brand
+    texts = [brand, *(aliases or {}).get(fold(brand), [])] if brand else []
+    folded_name = fold(name)
+    if any(fold(t) and fold(t) in folded_name for t in texts):
+        for text in texts:
+            for k in (fold(text)[:KEY_LENGTH], fold(read(text))[:KEY_LENGTH]):
+                if len(k) >= 2:
+                    keys.setdefault(k, False)
     return list(keys.items())
 
 
 def model(dbt, session):
     dbt.config(materialized="table")
-    places = dbt.ref("place").to_arrow_table().select(COLUMNS)
+    places = dbt.ref("place").to_arrow_table().select([*COLUMNS, "brand"])
     # Leave out the places another source already holds (place_same)
     left_out = dbt.ref("place_same")
     same = set(left_out.to_arrow_table()["place_id"].to_pylist())
@@ -120,15 +141,15 @@ def model(dbt, session):
             ]
         )
     )
-    read, later_words = _reader(), _splitter()
+    read, later_words, aliases = _reader(), _splitter(), brand_aliases()
     index, keys, wholes = [], [], []
-    columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading")))
-    for i, (kind, name, reading) in enumerate(columns):
-        for key, whole in keys_of(kind, name, reading, read, later_words):
+    columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading", "brand")))
+    for i, (kind, name, reading, brand) in enumerate(columns):
+        for key, whole in keys_of(kind, name, reading, read, later_words, brand, aliases):
             index.append(i)
             keys.append(key)
             wholes.append(whole)
-    rows = places.take(pa.array(index, pa.int64()))
+    rows = places.select(COLUMNS).take(pa.array(index, pa.int64()))
     rows = (
         rows.add_column(0, "key", pa.array(keys, pa.string()))
         .add_column(1, "whole", pa.array(wholes))

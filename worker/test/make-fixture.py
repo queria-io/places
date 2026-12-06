@@ -47,6 +47,9 @@ PLACES = [
     ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "government_office", 0.9),
 ]
 
+# 本番の reference/brand_alias.csv から、テストで使うものだけ
+BRAND_ALIASES = {place_key.fold("スターバックス"): ["スタバ"]}
+
 READINGS = {
     "新宿": "シンジュク",
     "新宿三丁目": "シンジュクサンチョウメ",
@@ -68,7 +71,11 @@ def main():
         {"key": key, "whole": whole, **{c: p[c] for c in place_key.COLUMNS}, "key_bucket": place_key.key_bucket(key)}
         for p in places
         if p["place_id"] not in left_out and place_key.has_keys(p["kind"])
-        for key, whole in place_key.keys_of(p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""))
+        for key, whole in place_key.keys_of(
+            p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""),
+            brand="スターバックス" if p["name"].startswith("スターバックス") else None,
+            aliases=BRAND_ALIASES,
+        )
     ]
     con = duckdb.connect()
     con.execute("SET threads = 1")
