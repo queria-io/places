@@ -38,7 +38,12 @@ export const bboxCircle = ([w, s, e, n]: Bbox): {
   radius: number;
 } => {
   const center = { lng: (w + e) / 2, lat: (s + n) / 2 };
-  return { center, radius: Math.ceil(distanceKm(center, { lng: e, lat: n }) * 1000) };
+  // 経度 1 度の長さは緯度で変わるので、北と南の角のうち遠いほうまでにする
+  const corner = Math.max(
+    distanceKm(center, { lng: e, lat: n }),
+    distanceKm(center, { lng: e, lat: s }),
+  );
+  return { center, radius: Math.ceil(corner * 1000) };
 };
 
 const inBbox =

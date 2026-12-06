@@ -253,7 +253,7 @@ export const makeApp = (load: Load) => {
 
   const bboxParam = z
     .string()
-    .transform((v) => v.split(",").map(Number))
+    .transform((v) => v.split(",").map((x) => (x.trim() === "" ? Number.NaN : Number(x))))
     .pipe(
       z
         .tuple([
@@ -602,7 +602,8 @@ export const makeApp = (load: Load) => {
     return c.json(
       {
         places: places.map((p) => ({ ...suggestion(p), distance_m: p.distance_m })),
-        next_page_token: found.length > offset + n ? String(offset + n) : null,
+        next_page_token:
+          found.length > offset + n && offset + n <= MAX_OFFSET ? String(offset + n) : null,
         source: sourceOf(version, places),
       },
       200,
