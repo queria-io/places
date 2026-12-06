@@ -80,6 +80,9 @@ def test_brand_keys():
     assert keys[fold("スタバ")] is False
     assert keys[fold("スターバックス 新宿南口店")] is True
     assert fold("スタバ") not in dict(place_key.keys_of("poi", "タリーズコーヒー", None, lambda t: ""))
+    # A store whose name does not have the chain's name in it (matched to the wrong chain) gets no chain keys
+    wrong = dict(place_key.keys_of("poi", "鳥玉 豊崎店", None, lambda t: "", brand="スターバックス", aliases=aliases))
+    assert fold("スタバ") not in wrong
 
 
 def test_brand_alias_file():

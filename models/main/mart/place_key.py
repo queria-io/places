@@ -114,8 +114,9 @@ def keys_of(
         k = fold(rest)[:KEY_LENGTH]
         if len(k) >= 2:
             keys.setdefault(k, False)
-    # The chain's name, its reading and its other names (CoCo壱番屋 → ココイチバンヤ, ココイチ)
-    if brand:
+    # The chain's name, its reading and its other names (CoCo壱番屋 → ココイチバンヤ, ココイチ). Only when the name
+    # has the chain's name in it: a store matched to the wrong chain does not turn up under that chain
+    if brand and fold(brand) in fold(name):
         for text in [brand, *(aliases or {}).get(brand, [])]:
             for k in (fold(text)[:KEY_LENGTH], fold(read(text))[:KEY_LENGTH]):
                 if len(k) >= 2:
