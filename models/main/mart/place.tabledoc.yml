@@ -48,3 +48,24 @@ columns:
   - name: id_from_name
     title: 名前から作った ID
     description: "元のデータにコードが無く、出典のコードを市区町村コードと名前のハッシュから作った場所は true。名前が変わると ID も変わります。place_same は、同じ場所を出典のコードから作った ID の方で残します"
+  - name: phone
+    title: 電話番号
+    description: "店と公的な一覧の施設の電話番号。営業許可の台帳にあればそれ、無ければ Overture の 1 件目。ほかの場所は NULL"
+  - name: websites
+    title: Web サイト
+    description: "Overture の Web サイトの URL。複数あるときは半角スペースで区切ります。ほかの場所は NULL"
+  - name: brand
+    title: ブランド
+    description: "各社の公式の店舗一覧（AllThePlaces）と対応の付いた店のブランド名。対応の付いていない場所は NULL"
+  - name: industry_code
+    title: 産業分類（中分類）
+    description: "日本標準産業分類の中分類（2 桁）。台帳・公的な一覧の業種、公式の店舗一覧の分類、Overture の分類の順に決めたもの。決まらない場所と店以外の場所は NULL"
+    dimension: categorical
+  - name: industry_detail_code
+    title: 産業分類（細分類）
+    description: "日本標準産業分類（平成 25 年改定）の細分類（4 桁）。経済センサス‐活動調査（令和 3 年）と同じ改定で、頭 2 桁は industry_code と同じ。決まらない場所は NULL"
+    dimension: categorical
+  - name: industry_detail_name
+    title: 産業分類（細分類）の名称
+    description: "industry_detail_code の日本標準産業分類での名称"
+    dimension: categorical

@@ -18,12 +18,26 @@ export type NearbyQuery = {
   center: { lng: number; lat: number };
   radius: number;
   types?: readonly string[];
+  /** 日本標準産業分類のコードで絞るとき。2 桁は中分類、3 桁は小分類、4 桁は細分類 */
+  industry?: string;
   /** 名前などで絞るとき */
   match?: (place: Place) => boolean;
   limit: number;
 };
 
 export type Near = Place & { distance_m: number };
+
+type NearRow = Place & { industry_code: string | null; industry_detail_code: string | null };
+
+const INDUSTRY_COLUMNS = ["industry_code", "industry_detail_code"];
+
+/** 産業分類のコードに当たる。中分類は industry_code、小分類・細分類は industry_detail_code の頭で比べる */
+export const inIndustry =
+  (code: string) =>
+  (p: NearRow): boolean =>
+    code.length === 2
+      ? p.industry_code === code
+      : (p.industry_detail_code?.startsWith(code) ?? false);
 
 const tileX = (lng: number) => Math.floor(((lng + 180) / 360) * TILES);
 const tileY = (lat: number) => {
@@ -55,13 +69,17 @@ export const cellsAround = (q: NearbyQuery): number[] => {
 
 /** 近い順に返す */
 export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near[]> => {
+  const columns =
+    q.industry === undefined ? PLACE_COLUMNS : [...PLACE_COLUMNS, ...INDUSTRY_COLUMNS];
   const rows = (
     await Promise.all(
-      files.map((f) => readWhere<Place>(f, "cell", { in: cellsAround(q) }, PLACE_COLUMNS)),
+      files.map((f) => readWhere<NearRow>(f, "cell", { in: cellsAround(q) }, columns)),
     )
   ).flat();
+  const { industry } = q;
   return rows
     .filter((p) => q.types === undefined || q.types.includes(p.primary_type))
+    .filter(industry === undefined ? () => true : inIndustry(industry))
     .filter((p) => q.match === undefined || q.match(p))
     .map((p) => ({ ...p, distance_m: Math.round(distanceKm(q.center, p) * 1000) }))
     .filter((p) => p.distance_m <= q.radius)

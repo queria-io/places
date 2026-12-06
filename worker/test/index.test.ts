@@ -97,6 +97,25 @@ describe("/v1/places", () => {
     expect(body.place.lines).toEqual(["JR山手線", "小田急小田原線"]);
   });
 
+  it("店の電話・Web サイト・ブランド・産業分類を返し、ほかの場所は null", async () => {
+    const detailOf = async (id: string) =>
+      ((await (await get(`/v1/places/${id}`)).json()) as { place: Record<string, unknown> }).place;
+    expect(await detailOf("00000000-0000-4000-8000-000000000001")).toMatchObject({
+      phone: "03-0000-0000",
+      websites: ["https://example.com/a", "https://example.com/b"],
+      brand: "スターバックス",
+      industry_code: "76",
+      industry_detail_code: "7671",
+      industry_detail_name: "喫茶店",
+    });
+    expect(await detailOf("9e393e15-cdb7-576e-8f7a-667184a7e349")).toMatchObject({
+      phone: null,
+      websites: null,
+      brand: null,
+      industry_code: null,
+    });
+  });
+
   it("UUID にする前の ID と大文字の UUID も引ける", async () => {
     for (const id of ["station-003766", "9E393E15-CDB7-576E-8F7A-667184A7E349"]) {
       const body = (await (await get(`/v1/places/${id}`)).json()) as {
@@ -166,6 +185,18 @@ describe("GET /v1/nearby", () => {
     expect(body.places.every((p) => p.name.endsWith("駅"))).toBe(true);
   });
 
+  it("産業分類の中分類・小分類・細分類で絞る", async () => {
+    const names = async (industry: string) =>
+      (await near(`lat=35.69&lng=139.70&radius=1000&industry=${industry}`)).places.map(
+        (p) => p.name,
+      );
+    expect(await names("7671")).toEqual(["スターバックス 新宿南口店"]);
+    expect(await names("767")).toEqual(["スターバックス 新宿南口店"]);
+    expect(await names("76")).toEqual(["スターバックス 新宿南口店"]);
+    expect(await names("7611")).toEqual([]);
+    expect((await get("/v1/nearby?lat=35.69&lng=139.70&industry=7")).status).toBe(400);
+  });
+
   it("POI を含む半径の上限を超えると 400", async () => {
     expect((await get("/v1/nearby?lat=35.69&lng=139.70&radius=5000")).status).toBe(400);
     expect(
@@ -179,6 +210,13 @@ describe("GET /v1/search", () => {
     const res = await get("/v1/search?q=新宿南口");
     const body = (await res.json()) as { places: { name: string }[] };
     expect(body.places.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
+  });
+
+  it("産業分類で絞るときは周りの場所から引き、中心が無ければ 400", async () => {
+    const res = await get("/v1/search?q=スターバックス&lat=35.69&lng=139.70&industry=7671");
+    const body = (await res.json()) as { places: { name: string }[] };
+    expect(body.places.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
+    expect((await get("/v1/search?q=スターバックス&industry=7671")).status).toBe(400);
   });
 
   it("別のメソッドは 405", async () => {
