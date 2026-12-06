@@ -77,6 +77,10 @@ export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near
     )
   ).flat();
   const { industry } = q;
+  // 列を足す前の索引は産業分類の列を持たない。黙って 0 件を返さず、索引を読めないとして返す
+  if (industry !== undefined && rows.some((p) => !("industry_code" in p))) {
+    throw new Error("place_near に産業分類の列がありません");
+  }
   return rows
     .filter((p) => q.types === undefined || q.types.includes(p.primary_type))
     .filter(industry === undefined ? () => true : inIndustry(industry))
