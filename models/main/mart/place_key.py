@@ -144,34 +144,38 @@ def keys_of(
 
 def model(dbt, session):
     dbt.config(materialized="table")
-    # Read only the columns used. The whole place table (photos, hours, websites...) does not fit in the runner's memory
-    places = dbt.ref("place").project(", ".join([*COLUMNS, "brand"])).to_arrow_table()
+    place = dbt.ref("place")
+    # Python holds only what the keys are made from. The rest of each row is joined and sorted in DuckDB,
+    # which can spill to disk: the keys repeat each place's row several times
+    made_from = ("place_id", "kind", "name", "reading", "brand", *OTHER_NAMES)
+    places = place.project(", ".join(made_from)).to_arrow_table()
     # Leave out the places another source already holds (place_same)
     left_out = dbt.ref("place_same")
     same = set(left_out.project("place_id").to_arrow_table()["place_id"].to_pylist())
-    places = places.filter(
-        pa.array(
-            [
-                p not in same and has_keys(k)
-                for p, k in zip(places["place_id"].to_pylist(), places["kind"].to_pylist())
-            ]
-        )
-    )
     read, later_words, aliases = _reader(), _splitter(), brand_aliases()
-    index, keys, wholes = [], [], []
-    columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading", "brand", *OTHER_NAMES)))
-    for i, (kind, name, reading, brand, *others) in enumerate(columns):
+    ids, keys, wholes = [], [], []
+    for place_id, kind, name, reading, brand, *others in zip(*(places[c].to_pylist() for c in made_from)):
+        if place_id in same or not has_keys(kind):
+            continue
         for key, whole in keys_of(kind, name, reading, read, later_words, brand, aliases, others):
-            index.append(i)
+            ids.append(place_id)
             keys.append(key)
             wholes.append(whole)
-    rows = places.select(COLUMNS).take(pa.array(index, pa.int64()))
-    rows = (
-        rows.add_column(0, "key", pa.array(keys, pa.string()))
-        .add_column(1, "whole", pa.array(wholes))
-        .append_column("key_bucket", pa.array([key_bucket(k) for k in keys], pa.int8()))
+    del places, same
+    keyed = session.from_arrow(
+        pa.table(
+            {
+                "key_place_id": pa.array(ids, pa.string()),
+                "key": pa.array(keys, pa.string()),
+                "whole": pa.array(wholes, pa.bool_()),
+                "key_bucket": pa.array([key_bucket(k) for k in keys], pa.int8()),
+            }
+        )
     )
+    del ids, keys, wholes
     # One file's rows in a row: DuckDB keeps the order within a file only when the files are not interleaved
-    return rows.sort_by(
-        [("key_bucket", "ascending"), ("key", "ascending"), ("importance", "descending"), ("place_id", "ascending")]
+    return (
+        keyed.join(place.project(", ".join(COLUMNS)), "key_place_id = place_id::VARCHAR")
+        .project(", ".join(["key", "whole", *COLUMNS, "key_bucket"]))
+        .order("key_bucket, key, importance DESC, place_id")
     )

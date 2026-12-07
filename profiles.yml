@@ -13,6 +13,9 @@ places:
         - sqlite
         # 地理空間の型を使わないデータセットでは外す。excel など、読み込みに要る拡張はここに足す
         - spatial
+      # DuckDB が使うメモリの上限。超える分はディスクに書き出す。place_key の Python が残りを使う
+      settings:
+        memory_limit: "8GB"
       # ビルドが公開ストレージを読むときの名乗り。build-fdl.sh が
       # queria-build として渡す。無いと data.queria.io の利用統計に
       # 自分のビルドが利用者として混ざる。
