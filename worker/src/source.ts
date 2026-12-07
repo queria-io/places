@@ -8,6 +8,7 @@ import {
   openParquet,
   type ParquetFile,
   httpStore,
+  r2Store,
   type Store,
   tableFiles,
   type Version,
@@ -131,12 +132,19 @@ const mains = new Map<
 export const datasetUrl = (dataset: string): string =>
   `https://data.queria.io/datasets/${dataset}/`;
 
+/** データセットの置き場。自分の R2 バケット (セルフホスト。datasets/<dataset>/ の下に写してある) か、data.queria.io の読み方 */
+export type Origin = HttpOptions | R2Bucket;
+
+const isBucket = (origin: Origin): origin is R2Bucket => "head" in origin;
+
 /**
- * data.queria.io のデータセットの読み口。読みの失敗は Unavailable にする。
+ * データセットの読み口。読みの失敗は Unavailable にする。
  * 行グループの読みは検索の処理の中で走るので、ここで包まないと上限の超過などが 500 になる
  */
-export const datasetStore = (dataset: string, http: HttpOptions): Store => {
-  const store = httpStore(datasetUrl(dataset), http);
+export const datasetStore = (dataset: string, origin: Origin): Store => {
+  const store = isBucket(origin)
+    ? r2Store(origin, `datasets/${dataset}/`)
+    : httpStore(datasetUrl(dataset), origin);
   const unavailable = (e: unknown): never => {
     throw new Unavailable("索引を読めません", { cause: e });
   };
@@ -153,14 +161,14 @@ export const datasetStore = (dataset: string, http: HttpOptions): Store => {
  */
 export const loadTables = async (
   dataset: string,
-  http: HttpOptions,
+  origin: Origin,
   cache: FooterCache,
   waitUntil?: (p: Promise<unknown>) => void,
   objects?: Cache,
 ): Promise<{ version: string; tables: Tables }> => {
   let entry = mains.get(dataset);
   if (!entry) {
-    const remote = datasetStore(dataset, http);
+    const remote = datasetStore(dataset, origin);
     const store = objects
       ? cachedStore(remote, objects, `https://fdl.invalid/object/${encodeURIComponent(dataset)}/`)
       : remote;

@@ -27,6 +27,20 @@ describe("datasetStore", () => {
     expect(calls[0]?.headers.get("Authorization")).toBe("Bearer qk_test");
   });
 
+  it("自分の R2 バケットを渡すと、datasets/<データセット>/ の下を読み、data.queria.io は読まない", async () => {
+    const keys: string[] = [];
+    const bucket = {
+      head: async () => null,
+      get: async (key: string) => {
+        keys.push(key);
+        return { text: async () => "01a22a7f" };
+      },
+    } as unknown as R2Bucket;
+    const store = datasetStore("queria/places", bucket);
+    expect(await store.text("refs/heads/main")).toBe("01a22a7f");
+    expect(keys).toEqual(["datasets/queria/places/refs/heads/main"]);
+  });
+
   it.each([401, 403, 429, 503])("%i は Unavailable にする", async (status) => {
     const { fetch } = recording(status);
     const store = datasetStore("queria/places", { fetch });
