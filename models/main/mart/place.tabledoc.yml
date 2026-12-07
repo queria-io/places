@@ -37,6 +37,9 @@ columns:
   - name: address
     title: 所在地
     description: "都道府県から市区町村まで。旧市町村は当時の都道府県と郡に今の市区町村を添えます"
+  - name: address_en
+    title: 所在地のローマ字
+    description: "address と同じ範囲を小さい単位から書いたもの（「Chiyoda-ku, Tokyo」）。アドレス・ベース・レジストリのローマ字。都道府県と旧市町村は NULL"
   - name: reading
     title: 読み
     description: "アドレス・ベース・レジストリにある読み (カタカナ)。ほかの場所は NULL"

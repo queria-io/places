@@ -159,7 +159,10 @@ export const makeApp = (load: Load) => {
         example: "9e393e15-cdb7-576e-8f7a-667184a7e349",
       }),
       name: z.string(),
-      address: z.string().nullable().openapi({ description: "所在地 (都道府県から市区町村まで)" }),
+      address: z.string().nullable().openapi({
+        description:
+          "所在地 (都道府県から市区町村まで)。language が en なら「Chiyoda-ku, Tokyo」のようなローマ字 (無い場所は日本語)",
+      }),
       kind: Kind,
       type: z.string().openapi({
         description:

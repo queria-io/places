@@ -10,7 +10,7 @@ SELECT
         + list_sum(list_transform(range(14), lambda i:
             (((tx >> i) & 1) << (2 * i)) + (((ty >> i) & 1) << (2 * i + 1))
         )))::INTEGER AS cell,
-    place_id, source, kind, name, name_en, name_zh_hans, name_zh_hant, name_ko, address, lng, lat, primary_type, importance,
+    place_id, source, kind, name, name_en, name_zh_hans, name_zh_hant, name_ko, address, address_en, lng, lat, primary_type, importance,
     industry_code, industry_detail_code
 FROM (
     SELECT
