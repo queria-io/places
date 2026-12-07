@@ -3,11 +3,10 @@
   "name": "queria-places",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
-  // places.queria.io で出す。前の名前の places-search.queria.io も別名として受け続ける。workers.dev は計測用に残す
+  // places.queria.io で出す。workers.dev は計測用に残す
   "workers_dev": true,
   "routes": [
     { "pattern": "places.queria.io", "custom_domain": true },
-    { "pattern": "places-search.queria.io", "custom_domain": true },
   ],
   "preview_urls": true,
   "vars": {
