@@ -40,15 +40,18 @@ export const versionName = (v: Version): string =>
 /** 索引を読めなかった (502 internal で返す)。トークンの失効・上限の超過・data.queria.io の障害もここに入る */
 export class Unavailable extends Error {}
 
-/** 開いた結果を覚える。失敗は覚えず、次に呼ばれたときに開き直す */
+/**
+ * 開き終えた結果を覚える。開いている途中の Promise は覚えない。Workers では、あるリクエストが作った Promise を
+ * 別のリクエストで待つと、作ったリクエストが先に終わったとき (入力途中の autocomplete の取り消しなど) に決着せず
+ * 失敗し続けるため。同時に来たリクエストはそれぞれ開き、先に終えたものを残す
+ */
 const once = <K, T>(open: (key: K) => Promise<T>): ((key: K) => Promise<T>) => {
-  const kept = new Map<K, Promise<T>>();
-  return (key) => {
+  const kept = new Map<K, T>();
+  return async (key) => {
     const hit = kept.get(key);
-    if (hit) return hit;
-    const value = open(key);
+    if (hit !== undefined) return hit;
+    const value = await open(key);
     kept.set(key, value);
-    value.catch(() => kept.delete(key));
     return value;
   };
 };
