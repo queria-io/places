@@ -308,8 +308,10 @@ store AS (
             ELSE coalesce(s.basic_category, 'point_of_interest')
         END AS primary_type,
         NULL AS lines,
-        -- 公的な一覧の施設は 1.5、台帳・公式の店舗一覧だけの店は 1.0、Overture と対応した店は Overture の確からしさ
+        -- Wikidata の項目と対応した場所は 2.0 (Wikidata だけの landmark と同じ)、公的な一覧の施設は 1.5、
+        -- 台帳・公式の店舗一覧だけの店は 1.0、Overture と対応した店は Overture の確からしさ
         CASE
+            WHEN s.wikidata_id IS NOT NULL THEN 2.0
             WHEN s.list_source IS NOT NULL THEN 1.5
             WHEN s.overture_id IS NULL THEN 1.0
             ELSE s.overture_confidence
@@ -324,7 +326,13 @@ store AS (
         s.industry_detail_code,
         s.industry_detail_name,
         s.opening_hours,
-        s.wikidata_id
+        s.wikidata_id,
+        -- チェーンの Wikidata の項目。店の名前にチェーンの名前があるときだけ (別のチェーンに対応した店や運営会社の
+        -- 名前の行に、そのチェーンの英語名を付けない)。ハイフン・中黒・空白は比べない (セブンイレブン)
+        CASE
+            WHEN strpos(regexp_replace(s.name, '[-－‐・･\s　]', '', 'g'), regexp_replace(s.alltheplaces_brand, '[-－‐・･\s　]', '', 'g')) > 0
+                THEN s.brand_wikidata
+        END AS brand_wikidata
     FROM {{ ref('stg_poi_place') }} AS s
     LEFT JOIN list_source AS l ON l.list_source = s.list_source
     LEFT JOIN alltheplaces_type AS a ON a.category = s.alltheplaces_category
@@ -427,7 +435,7 @@ FROM (
     SELECT
         split_part(source_key, '-', 1) AS source,
         substr(source_key, strpos(source_key, '-') + 1) AS source_id,
-        * EXCLUDE (area_en, above_en),
+        * EXCLUDE (area_en, above_en, brand_wikidata, name_qid),
         -- 所在地のローマ字。日本語の所在地と同じ範囲 (市区町村の行は都道府県と郡、ほかは都道府県から市区町村まで)。
         -- 旧市町村は当時の名前のローマ字が無いので NULL
         CASE kind
@@ -444,8 +452,10 @@ FROM (
         UNION ALL BY NAME SELECT * FROM station
         UNION ALL BY NAME SELECT * FROM poi
     ) AS u
-    -- 日本語でない名前 (英語・中国語・韓国語) は Wikidata の項目の名前
-    LEFT JOIN {{ ref('stg_wikidata_name') }} AS n USING (wikidata_id)
+    -- 日本語でない名前 (英語・中国語・韓国語) は Wikidata の項目の名前。項目の無いチェーンの店はチェーンの名前
+    -- (セブン-イレブン 新宿3丁目店 → 7-Eleven)。支店名は訳せないので付けない
+    LEFT JOIN (SELECT wikidata_id AS name_qid, * EXCLUDE (wikidata_id) FROM {{ ref('stg_wikidata_name') }}) AS n
+        ON n.name_qid = coalesce(u.wikidata_id, u.brand_wikidata)
     LEFT JOIN city_roma USING (lg_code)
 )
 ORDER BY place_id

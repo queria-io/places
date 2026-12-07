@@ -25,7 +25,7 @@ columns:
     title: 名前
   - name: name_en
     title: 英語の名前
-    description: "Wikidata の項目の英語の名前。都道府県・市区町村 (全国地方公共団体コードと名前が同じ項目)、駅 (名前が同じ 800m 以内の駅の項目)、施設 (poi の wikidata_id) に付く。無い場所は NULL"
+    description: "Wikidata の項目の英語の名前。都道府県・市区町村 (全国地方公共団体コードと名前が同じ項目)、駅 (名前が同じ 800m 以内の駅の項目)、施設 (poi の wikidata_id。無いチェーンの店は、名前にチェーンの名前があればチェーンの項目 brand_wikidata の名前) に付く。無い場所は NULL"
   - name: name_zh_hans
     title: 中国語（簡体字）の名前
     description: "Wikidata の項目の zh-hans の名前。無ければ zh の名前"
