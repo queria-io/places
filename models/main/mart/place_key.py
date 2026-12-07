@@ -97,8 +97,8 @@ def keys_of(
     brand: str | None = None,
     aliases: dict[str, list[str]] | None = None,
 ) -> list[tuple[str, bool]]:
-    """Keys of one place. whole is false for a key that starts at a later word of the name, and for the
-    chain's name and other names (they are not the place's own name)."""
+    """Keys of one place. whole is false for a key that starts at a later word of the name. The chain's name
+    and other names are whole: a store answers スタバ as fully as one named スタバ does."""
     forms = _short_forms(kind, name, reading)
     if reading is None:
         # Without a reading from the registry, read the shortest form (新宿駅 → 新宿 → シンジュク)
@@ -123,7 +123,7 @@ def keys_of(
         for text in texts:
             for k in (fold(text)[:KEY_LENGTH], fold(read(text))[:KEY_LENGTH]):
                 if len(k) >= 2:
-                    keys.setdefault(k, False)
+                    keys[k] = True
     return list(keys.items())
 
 

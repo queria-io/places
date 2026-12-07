@@ -73,11 +73,11 @@ def test_same_places():
 
 
 def test_brand_keys():
-    """A chain's store gets keys for the chain's name and other names, not counted as its own name."""
+    """A chain's store gets keys for the chain's name and other names, counted as fully as its own name."""
     place_key = _place_key()
     aliases = {fold("スターバックス"): ["スタバ"]}
     keys = dict(place_key.keys_of("poi", "スターバックス 新宿南口店", None, lambda t: "", brand="スターバックス", aliases=aliases))
-    assert keys[fold("スタバ")] is False
+    assert keys[fold("スタバ")] is True
     assert keys[fold("スターバックス 新宿南口店")] is True
     assert fold("スタバ") not in dict(place_key.keys_of("poi", "タリーズコーヒー", None, lambda t: ""))
     # A store whose name does not have the chain's name in it (matched to the wrong chain) gets no chain keys
@@ -93,4 +93,4 @@ def test_brand_alias_file():
     # A store named by the chain's other name (ドコモショップ for NTTドコモ) gets the chain's keys
     place_key = _place_key()
     keys = dict(place_key.keys_of("poi", "ドコモショップ 新宿店", None, lambda t: "", brand="NTTドコモ", aliases=aliases))
-    assert keys[fold("ドコモ")] is False
+    assert keys[fold("ドコモ")] is True
