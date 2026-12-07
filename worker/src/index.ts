@@ -15,11 +15,13 @@ import { loadTables, type Tables, Unavailable } from "./source";
 import { PLACE_TYPES } from "./types";
 
 export type Env = {
-  /** 索引のデータセット (handle/name)。data.queria.io/datasets/<DATASET>/ から読む */
+  /** 索引のデータセット (handle/name)。DATA が無ければ data.queria.io/datasets/<DATASET>/ から読む */
   DATASET: string;
+  /** 索引を写した自分の R2 バケット (セルフホスト)。datasets/<DATASET>/ の下に置く。あれば data.queria.io を読まない */
+  DATA?: R2Bucket;
   /** data.queria.io (Queria の data-gateway)。無ければふつうの fetch で読む */
   DATA_GATEWAY?: Fetcher;
-  /** Queria の API トークン (任意、secret)。DATA_GATEWAY が無いとき (セルフホスト) に名乗り、data.queria.io の上限をトークンごとにする */
+  /** Queria の API トークン (任意、secret)。DATA_GATEWAY が無いときに名乗り、data.queria.io の上限をトークンごとにする */
   QUERIA_TOKEN?: string;
   /** API キーの照合と回数の上限 (src/keys.ts)。無ければ照合しない (セルフホスト・テスト・手元) */
   KEYS?: KeyService;
@@ -61,12 +63,16 @@ export type Load = (
  * フッターと、中身の変わらないオブジェクト (行グループ・バージョンのファイル) は拠点のキャッシュに置く。
  * キーは置き場からのパスなので、置き場をキャッシュのキーに含める
  */
-const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway, QUERIA_TOKEN: token }, waitUntil) =>
+const fromQueria: Load = (
+  { DATASET, DATA: bucket, DATA_GATEWAY: gateway, QUERIA_TOKEN: token },
+  waitUntil,
+) =>
   loadTables(
     DATASET,
-    gateway
-      ? { fetch: (input, init) => gateway.fetch(input, init) }
-      : { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    bucket ??
+      (gateway
+        ? { fetch: (input, init) => gateway.fetch(input, init) }
+        : { headers: token ? { Authorization: `Bearer ${token}` } : {} }),
     cacheApiFooterCache(
       caches.default,
       `https://fdl.invalid/footer/${encodeURIComponent(DATASET)}/`,

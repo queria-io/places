@@ -51,20 +51,36 @@ API のバージョンは仕様書の `info.version` に出しています（今
 
 ## セルフホスト
 
-自分の Cloudflare アカウントの Worker として、同じ API を動かせます。Node.js と pnpm を使います。
+自分の Cloudflare アカウントの Worker として、同じ API を動かせます。索引は自分の R2 バケットに写して読みます。写すのは更新のときだけで、API を呼ぶたびに data.queria.io を読むことはありません。Node.js と pnpm を使います。
 
 ```bash
 cd worker
 pnpm install
 npx wrangler login
+npx wrangler r2 bucket create places-data
+```
+
+R2 の [API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換）を作り、環境変数に入れます。
+
+```bash
+export AWS_ENDPOINT_URL=https://<アカウント ID>.r2.cloudflarestorage.com
+export AWS_ACCESS_KEY_ID=…
+export AWS_SECRET_ACCESS_KEY=…
+```
+
+索引を写して、デプロイします。
+
+```bash
+pnpm mirror
 pnpm self-host
 ```
 
 `https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/wrangler.self-host.jsonc`](worker/wrangler.self-host.jsonc) にあります。
 
-- 索引は Queria が公開しているデータセット（`https://data.queria.io/datasets/queria/places/`）から HTTP の Range で読みます。データのコピーもバケットも要りません。Queria の毎月の更新にそのまま追従します
+- `pnpm mirror` は [`fdl-js mirror`](https://github.com/queria-io/fdl-js#copying-a-dataset-to-your-own-bucket) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `s3://places-data/datasets/queria/places/` に写します。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中で写せます。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせます
+- Queria の索引は毎月更新されます。追従するときは `pnpm mirror` をもう一度実行します。写してあるファイルは飛ばすので、新しいファイルだけが写ります。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せます
+- データの更新を引き受ける代わりに、API の呼び出しに Queria への依存も料金もありません
 - 住所の候補は Queria Geocoder が返します。同じアカウントに [Queria Geocoder をセルフホスト](https://github.com/queria-io/geocoder#セルフホスト)し、設定の `services` のコメントを外してデプロイし直すと、住所の候補も返します。設定しないときは住所の候補を返しません
-- data.queria.io の上限は IP アドレスごとに 1 分 300 回のデータファイルの読みです。足りないときは、Queria の API トークン（`qk_`）を secret の `QUERIA_TOKEN` に入れます（`npx wrangler secret put QUERIA_TOKEN -c wrangler.self-host.jsonc`）。上限がトークンごとに 1 分 3,000 回になります
 - API キーの照合と回数の上限は付けていません。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかけます
 
 ## 構成
