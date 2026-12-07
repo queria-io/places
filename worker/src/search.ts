@@ -210,38 +210,51 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
   const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
   const filter = keep(q, rest);
 
-  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
-  if (matches > mode.maxRangeRows) {
-    const top = await readAll<Place & { score: number }>(await index.top(), "prefix", head, [
-      ...PLACE_COLUMNS,
-      "score",
-    ]);
-    if (top.length > 0) {
-      return answer(
-        top
-          .filter(filter)
-          // place_top の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
-          .map((r) => ({
-            place: placeOf(r),
-            score: score(r.score, false, km(r), mode.distanceWeight),
-          })),
-        q.limit,
-      );
-    }
-  }
-
-  const rows = await readAll<KeyRow>(files, "key", { prefix: head }, [
-    "key",
-    "whole",
-    ...PLACE_COLUMNS,
-  ]);
-  return answer(
+  const scoreKeys = (rows: KeyRow[]): Scored[] =>
     rows
       .filter((r) => filter(r))
       .map((r) => ({
         place: placeOf(r),
         score: score(r.importance, r.whole && r.key === head, km(r), mode.distanceWeight),
-      })),
+      }));
+
+  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
+  if (matches > mode.maxRangeRows) {
+    // place_top は中心を見ずに並べた上位 20 件なので、全国に同じ名前の店が多いチェーン (「スタバ」) では、
+    // 中心の近くの店が入らない。中心があれば、入力とキーがちょうど同じ行も読み、近い順に混ぜる
+    const [top, exactRows] = await Promise.all([
+      index
+        .top()
+        .then((f) =>
+          readAll<Place & { score: number }>(f, "prefix", head, [...PLACE_COLUMNS, "score"]),
+        ),
+      q.near && rangeRows(files, head) <= MAX_RANGE_ROWS
+        ? readAll<KeyRow>(files, "key", head, ["key", "whole", ...PLACE_COLUMNS])
+        : Promise.resolve([]),
+    ]);
+    const exact = scoreKeys(exactRows);
+    // place_top に無い接頭辞は、キーがちょうど同じ行だけで答えず、前方一致で読み直す
+    if (top.length > 0) {
+      return answer(
+        [
+          ...top
+            .filter(filter)
+            // place_top の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
+            .map((r) => ({
+              place: placeOf(r),
+              score: score(r.score, false, km(r), mode.distanceWeight),
+            })),
+          ...exact,
+        ],
+        q.limit,
+      );
+    }
+  }
+
+  return answer(
+    scoreKeys(
+      await readAll<KeyRow>(files, "key", { prefix: head }, ["key", "whole", ...PLACE_COLUMNS]),
+    ),
     q.limit,
   );
 };
