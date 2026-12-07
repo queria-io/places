@@ -12,12 +12,20 @@ export type Place = {
   source: string;
   kind: "prefecture" | "city" | "former_city" | "town" | "station" | "poi";
   name: string;
+  /** 英語・中国語 (簡体字・繁体字)・韓国語の名前 (Wikidata)。列を足す前の索引には無い */
+  name_en?: string | null;
+  name_zh_hans?: string | null;
+  name_zh_hant?: string | null;
+  name_ko?: string | null;
   address: string | null;
   lng: number;
   lat: number;
   primary_type: string;
   importance: number;
 };
+
+/** 日本語でない名前の列 */
+export const OTHER_NAME_COLUMNS = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"] as const;
 
 type KeyRow = Place & { key: string; whole: boolean };
 
@@ -43,6 +51,7 @@ export const PLACE_COLUMNS = [
   "source",
   "kind",
   "name",
+  ...OTHER_NAME_COLUMNS,
   "address",
   "lng",
   "lat",
@@ -123,7 +132,9 @@ const readAll = async <T>(
   condition: Condition,
   columns: string[],
 ): Promise<T[]> =>
-  (await Promise.all(files.map((f) => readWhere<T>(f, column, condition, columns)))).flat();
+  (
+    await Promise.all(files.map((f) => readWhere<T>(f, column, condition, present(f, columns))))
+  ).flat();
 
 type Scored = { place: Place; score: number };
 
@@ -145,9 +156,14 @@ const answer = (rows: Scored[], limit: number): Place[] =>
     .slice(0, limit)
     .map((r) => r.place);
 
-/** 2 語目以降がすべて名前か所在地に含まれる */
+/** ファイルにある列だけにする。列を足す前の索引も読めるように */
+export const present = (f: ParquetFile, columns: string[]): string[] =>
+  f.columns ? columns.filter((c) => f.columns?.some((t) => t.name === c)) : columns;
+
+/** 2 語目以降がすべて名前 (どの言語でも) か所在地に含まれる */
 const matchesRest = (place: Place, rest: string[]): boolean => {
-  const text = fold(place.name + (place.address ?? ""));
+  const names = OTHER_NAME_COLUMNS.map((c) => place[c] ?? "").join(" ");
+  const text = fold(place.name + names + (place.address ?? ""));
   return rest.every((t) => text.includes(t));
 };
 
@@ -160,6 +176,10 @@ const placeOf = (r: Place): Place => ({
   source: r.source,
   kind: r.kind,
   name: r.name,
+  name_en: r.name_en ?? null,
+  name_zh_hans: r.name_zh_hans ?? null,
+  name_zh_hant: r.name_zh_hant ?? null,
+  name_ko: r.name_ko ?? null,
   address: r.address,
   lng: r.lng,
   lat: r.lat,

@@ -5,7 +5,8 @@ worker/src/fold.ts). Each place gets keys for its name, for the usual short form
 (新宿区 → 新宿, 大字三沢 → 三沢, 新宿駅 → 新宿), and for the readings of those. Readings come from the
 address base registry for prefectures, cities and towns, and from Sudachi for the others
 (stations and facilities). Former municipalities get no keys: search finds the places that exist now. Each place also gets keys from each later word of its name
-(split by Sudachi), so that a word in the middle of a name finds it. Places that
+(split by Sudachi), so that a word in the middle of a name finds it. Names in English, Chinese and Korean
+(from Wikidata) are keys too. Places that
 another source already holds (place_same) get no keys. A store of a chain also gets keys for the
 chain's name and its other names (スタバ, マック) from reference/brand_alias.csv. Each row also carries what an autocomplete answer shows, so one read answers a query.
 """
@@ -18,7 +19,11 @@ from sudachipy import Dictionary, SplitMode
 from places.brand import brand_aliases
 from places.fold import fold
 
-COLUMNS = ["place_id", "source", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
+# Names in other languages (from Wikidata). Each is a whole key of its own, and an answer can show it
+OTHER_NAMES = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"]
+COLUMNS = [
+    "place_id", "source", "kind", "name", *OTHER_NAMES, "address", "reading", "lng", "lat", "primary_type", "importance",
+]
 
 _PREF_SUFFIX = re.compile(r"(都|府|県)$")
 _PREF_READING_SUFFIX = re.compile(r"(ト|フ|ケン)$")
@@ -96,6 +101,7 @@ def keys_of(
     later_words=_later_words_by_space,
     brand: str | None = None,
     aliases: dict[str, list[str]] | None = None,
+    other_names: list[str | None] | None = None,
 ) -> list[tuple[str, bool]]:
     """Keys of one place. whole is false for a key that starts at a later word of the name. The chain's name
     and other names are whole: a store answers スタバ as fully as one named スタバ does."""
@@ -124,6 +130,15 @@ def keys_of(
             for k in (fold(text)[:KEY_LENGTH], fold(read(text))[:KEY_LENGTH]):
                 if len(k) >= 2:
                     keys[k] = True
+    # Names in other languages (Tokyo Tower, 东京塔, 도쿄 타워) and their later words (Kokugikan)
+    for other in filter(None, other_names or []):
+        k = fold(other)[:KEY_LENGTH]
+        if k:
+            keys[k] = True
+        for rest in _later_words_by_space(other):
+            k = fold(rest)[:KEY_LENGTH]
+            if len(k) >= 2:
+                keys.setdefault(k, False)
     return list(keys.items())
 
 
@@ -143,9 +158,9 @@ def model(dbt, session):
     )
     read, later_words, aliases = _reader(), _splitter(), brand_aliases()
     index, keys, wholes = [], [], []
-    columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading", "brand")))
-    for i, (kind, name, reading, brand) in enumerate(columns):
-        for key, whole in keys_of(kind, name, reading, read, later_words, brand, aliases):
+    columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading", "brand", *OTHER_NAMES)))
+    for i, (kind, name, reading, brand, *others) in enumerate(columns):
+        for key, whole in keys_of(kind, name, reading, read, later_words, brand, aliases, others):
             index.append(i)
             keys.append(key)
             wholes.append(whole)

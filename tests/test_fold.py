@@ -94,3 +94,15 @@ def test_brand_alias_file():
     place_key = _place_key()
     keys = dict(place_key.keys_of("poi", "ドコモショップ 新宿店", None, lambda t: "", brand="NTTドコモ", aliases=aliases))
     assert keys[fold("ドコモ")] is True
+
+
+def test_keys_of_names_in_other_languages():
+    keys = dict(
+        _place_key().keys_of(
+            "poi", "両国国技館", None, lambda t: "", other_names=["Ryōgoku Kokugikan", "两国国技馆", None, "료고쿠 국기관"]
+        )
+    )
+    assert keys["ryogokukokugikan"] is True
+    assert keys["kokugikan"] is False
+    assert keys["两国国技馆"] is True
+    assert keys["료고쿠국기관"] is True

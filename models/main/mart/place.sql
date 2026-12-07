@@ -13,6 +13,14 @@ city_population AS (
     SELECT code5, sum(jinko) AS population FROM small_area GROUP BY code5
 ),
 
+-- 都道府県・市区町村の Wikidata の項目。全国地方公共団体コード (P429) と名前が同じもの (都庁などの同じコードの項目を除く)
+wikidata_lg AS (
+    SELECT lg_code, name, min(wikidata_id) AS wikidata_id
+    FROM {{ ref('stg_wikidata_place') }}
+    WHERE lg_code IS NOT NULL
+    GROUP BY lg_code, name
+),
+
 pref AS (
     SELECT
         'pref-' || p.pref_code AS source_key,
@@ -26,8 +34,10 @@ pref AS (
         'prefecture' AS primary_type,
         NULL AS lines,
         log10(1 + (SELECT sum(population) FROM city_population c WHERE left(c.code5, 2) = p.pref_code))
-            AS importance
+            AS importance,
+        w.wikidata_id
     FROM {{ ref('stg_address_br_pref') }} AS p
+    LEFT JOIN wikidata_lg AS w ON w.lg_code = p.lg_code AND w.name = p.pref_name
     WHERE p.geometry IS NOT NULL
 ),
 
@@ -57,8 +67,10 @@ city AS (
              INNER JOIN wards AS d ON d.lg_code_5 = w.code5
              WHERE d.pref_name = c.pref_name AND d.city_name = c.city_name AND c.ward_name IS NULL),
             0
-        )) AS importance
+        )) AS importance,
+        w.wikidata_id
     FROM {{ ref('stg_address_br_city') }} AS c
+    LEFT JOIN wikidata_lg AS w ON w.lg_code = c.lg_code AND w.name = c.city_name || coalesce(c.ward_name, '')
     WHERE c.geometry IS NOT NULL
 ),
 
@@ -128,6 +140,21 @@ station_group AS (
     GROUP BY s.station_group_code
 ),
 
+-- 駅の Wikidata の項目。種類が駅・停留場で、名前が同じ (「駅」を付けて比べる) 800m 以内の項目のうち最も近いもの
+wikidata_station AS (
+    SELECT g.station_group_code, w.wikidata_id
+    FROM station_group AS g
+    INNER JOIN {{ ref('stg_wikidata_place') }} AS w
+        ON w.is_station
+        AND w.name = CASE WHEN g.name LIKE '%駅' THEN g.name ELSE g.name || '駅' END
+        AND abs(w.lat - g.lat) < 0.008 AND abs(w.lng - g.lng) < 0.01
+    WHERE 6371000 * radians(sqrt(power((w.lng - g.lng) * cos(radians(g.lat)), 2) + power(w.lat - g.lat, 2))) <= 800
+    QUALIFY row_number() OVER (
+        PARTITION BY g.station_group_code
+        ORDER BY power((w.lng - g.lng) * cos(radians(g.lat)), 2) + power(w.lat - g.lat, 2), w.wikidata_id
+    ) = 1
+),
+
 station AS (
     SELECT
         'station-' || g.station_group_code AS source_key,
@@ -142,9 +169,11 @@ station AS (
         g.lat,
         'train_station' AS primary_type,
         g.lines,
-        log10(1 + g.passengers) AS importance
+        log10(1 + g.passengers) AS importance,
+        w.wikidata_id
     FROM station_group AS g
     LEFT JOIN {{ ref('stg_nlftp_municipality') }} AS m ON ST_Contains(m.geometry, ST_Point(g.lng, g.lat))
+    LEFT JOIN wikidata_station AS w USING (station_group_code)
     QUALIFY row_number() OVER (PARTITION BY g.station_group_code ORDER BY m.lg_code) = 1
 ),
 
@@ -395,6 +424,8 @@ FROM (
         UNION ALL BY NAME SELECT * FROM former_city
         UNION ALL BY NAME SELECT * FROM station
         UNION ALL BY NAME SELECT * FROM poi
-    )
+    ) AS u
+    -- 日本語でない名前 (英語・中国語・韓国語) は Wikidata の項目の名前
+    LEFT JOIN {{ ref('stg_wikidata_name') }} AS n USING (wikidata_id)
 )
 ORDER BY place_id

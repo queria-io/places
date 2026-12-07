@@ -2,7 +2,7 @@
 // models/main/mart/place_near.sql と同じ
 import { type ParquetFile, readWhere } from "@queria-io/fdl-js";
 
-import { distanceKm, type Place, PLACE_COLUMNS } from "./search";
+import { distanceKm, type Place, PLACE_COLUMNS, present } from "./search";
 import { LISTED_TYPES, typeFilter } from "./types";
 
 const ZOOM = 14;
@@ -99,7 +99,7 @@ export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near
     q.industry === undefined ? PLACE_COLUMNS : [...PLACE_COLUMNS, ...INDUSTRY_COLUMNS];
   const rows = (
     await Promise.all(
-      files.map((f) => readWhere<NearRow>(f, "cell", { in: cellsAround(q) }, columns)),
+      files.map((f) => readWhere<NearRow>(f, "cell", { in: cellsAround(q) }, present(f, columns))),
     )
   ).flat();
   const { industry } = q;
