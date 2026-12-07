@@ -108,7 +108,31 @@ export type PlaceRow = Place & {
   industry_detail_code?: string | null;
   industry_detail_name?: string | null;
   opening_hours?: string | null;
+  wikidata_id?: string | null;
+  photo_url?: string | null;
+  photo_width?: number | null;
+  photo_height?: number | null;
+  photo_author?: string | null;
+  photo_license?: string | null;
+  photo_license_url?: string | null;
+  photo_source_url?: string | null;
 };
+
+/** Wikimedia Commons の写真。表示するときは作者・ライセンス・元のページを画像の近くに出す */
+const photos = (p: PlaceRow) =>
+  p.photo_url
+    ? [
+        {
+          url: p.photo_url,
+          width: p.photo_width ?? null,
+          height: p.photo_height ?? null,
+          author: p.photo_author ?? null,
+          license: p.photo_license ?? null,
+          license_url: p.photo_license_url ?? null,
+          source_url: p.photo_source_url ?? null,
+        },
+      ]
+    : [];
 
 /** 1 件の詳細 */
 export const detail = (p: PlaceRow) => ({
@@ -126,6 +150,8 @@ export const detail = (p: PlaceRow) => ({
   industry_detail_code: p.industry_detail_code ?? null,
   industry_detail_name: p.industry_detail_name ?? null,
   opening_hours: p.opening_hours ?? null,
+  wikidata_id: p.wikidata_id ?? null,
+  photos: photos(p),
 });
 
 export type ErrorCode =

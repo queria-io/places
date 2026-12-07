@@ -4,7 +4,7 @@ title: 場所検索用 索引
 description: |-
   地名（都道府県・市区町村・旧市町村・町字）、駅、施設を、入力の途中・読み・座標から引くための索引です。Queria Places（places.queria.io）がこのテーブルを読みます。
 
-  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国土数値情報」（国土交通省）、「国勢調査」（総務省統計局）、「指定緊急避難場所データ」（国土地理院）、「医療情報ネット オープンデータ」「介護サービス情報公表システム」「障害福祉サービス等情報公表システム」（厚生労働省）、「歴史的行政区域データセットβ版」（ROIS-DS人文学オープンデータ共同利用センター）、Overture Maps Foundation の Places、Queria の「営業中の店（統合 POI）」（保健所の営業許可台帳・AllThePlaces を突き合わせたもの）。Queria が加工したものです。
+  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国土数値情報」（国土交通省）、「国勢調査」（総務省統計局）、「指定緊急避難場所データ」（国土地理院）、「医療情報ネット オープンデータ」「介護サービス情報公表システム」「障害福祉サービス等情報公表システム」（厚生労働省）、「歴史的行政区域データセットβ版」（ROIS-DS人文学オープンデータ共同利用センター）、Overture Maps Foundation の Places、Queria の「営業中の店（統合 POI）」（保健所の営業許可台帳・AllThePlaces を突き合わせたもの）、Wikidata、Wikimedia Commons（写真。ライセンスは写真ごとに photo_license 列）。Queria が加工したものです。
 topics:
   - 地名
   - 駅
@@ -47,6 +47,12 @@ sources:
   - id: poi
     title: 営業中の店（統合 POI）（Queria）
     url: https://queria.io/datasets/queria/poi
+  - id: wikidata
+    title: Wikidata
+    url: https://www.wikidata.org/
+  - id: commons
+    title: Wikimedia Commons
+    url: https://commons.wikimedia.org/
 
 spatial_coverage: [JP]
 update_frequency: monthly

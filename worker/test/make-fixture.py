@@ -107,7 +107,15 @@ def main():
             CASE primary_type WHEN 'cafe' THEN '7671' WHEN 'restaurant' THEN '7611' END AS industry_detail_code,
             CASE primary_type WHEN 'cafe' THEN '喫茶店' WHEN 'restaurant' THEN '食堂，レストラン（専門料理店を除く）' END
                 AS industry_detail_name,
-            CASE WHEN primary_type = 'cafe' THEN 'Mo-Su 07:00-22:00' END AS opening_hours
+            CASE WHEN primary_type = 'cafe' THEN 'Mo-Su 07:00-22:00' END AS opening_hours,
+            CASE WHEN primary_type = 'cafe' THEN 'Q1' END AS wikidata_id,
+            CASE WHEN primary_type = 'cafe' THEN 'https://upload.wikimedia.org/a/640px-A.jpg' END AS photo_url,
+            CASE WHEN primary_type = 'cafe' THEN 640 END AS photo_width,
+            CASE WHEN primary_type = 'cafe' THEN 480 END AS photo_height,
+            CASE WHEN primary_type = 'cafe' THEN 'Example' END AS photo_author,
+            CASE WHEN primary_type = 'cafe' THEN 'CC BY-SA 4.0' END AS photo_license,
+            CASE WHEN primary_type = 'cafe' THEN 'https://creativecommons.org/licenses/by-sa/4.0' END AS photo_license_url,
+            CASE WHEN primary_type = 'cafe' THEN 'https://commons.wikimedia.org/wiki/File:A.jpg' END AS photo_source_url
         FROM place_base
     """)
     con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")

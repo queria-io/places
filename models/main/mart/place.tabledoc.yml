@@ -72,3 +72,23 @@ columns:
   - name: opening_hours
     title: 営業時間
     description: "各社の公式の店舗一覧（AllThePlaces）の営業時間。OpenStreetMap の opening_hours の書式（Mo-Fr 09:00-21:00 など）。一覧と対応の付いていない場所は NULL"
+  - name: wikidata_id
+    title: Wikidata の QID
+    description: "施設に対応する Wikidata の項目（poi の wikidata_id）。施設のほかと、対応の無い施設は NULL"
+  - name: photo_url
+    title: 写真の URL
+    description: "Wikidata の項目の画像（P18）の Wikimedia Commons の縮小画像（幅 640px）。人が写っている印のある画像は使わない。表示するときは photo_author・photo_license・photo_source_url を画像の近くに出す"
+  - name: photo_width
+    title: 写真の幅（ピクセル）
+  - name: photo_height
+    title: 写真の高さ（ピクセル）
+  - name: photo_author
+    title: 写真の作者
+  - name: photo_license
+    title: 写真のライセンス
+    dimension: categorical
+  - name: photo_license_url
+    title: 写真のライセンスの URL
+  - name: photo_source_url
+    title: 写真の元のページ
+    description: "Wikimedia Commons のファイルのページ"
