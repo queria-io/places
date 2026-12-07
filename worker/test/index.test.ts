@@ -6,11 +6,17 @@ import { fixture } from "./fixture";
 const tables = await fixture();
 const app = makeApp(async () => ({ version: "places-20261130-test", tables }));
 const env = { DATASET: "" };
-const get = (path: string) => app.request(path, {}, env);
+/** 既定の言語は en なので、日本語の名前を確かめるテストは Accept-Language: ja で呼ぶ */
+const JA = { "Accept-Language": "ja" };
+const get = (path: string) => app.request(path, { headers: JA }, env);
 const post = (path: string, body: unknown) =>
   app.request(
     path,
-    { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } },
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json", ...JA },
+    },
     env,
   );
 
@@ -91,6 +97,48 @@ describe("GET /v1/autocomplete", () => {
 });
 
 const TOKYO = "55113188-9522-5f6b-bcad-fb0823a1ee14";
+
+describe("ほかの言語の名前", () => {
+  type Body = { places: { place_id: string; name: string }[] };
+  const names = async (path: string, headers: Record<string, string> = {}) =>
+    ((await (await app.request(path, { headers }, env)).json()) as Body).places.map((p) => p.name);
+
+  it("英語・韓国語の名前でも引ける", async () => {
+    expect(await names("/v1/autocomplete?q=shinjuku%20st", JA)).toContain("新宿駅");
+    expect(await names("/v1/autocomplete?q=신주쿠", JA)).toContain("新宿駅");
+  });
+
+  it("language で名前の言語を選び、その言語の名前が無い場所は日本語の名前を返す", async () => {
+    const found = await names("/v1/autocomplete?q=しんじゅく&language=en&limit=5");
+    expect(found).toContain("Shinjuku Station");
+    expect(found).toContain("新宿三丁目駅");
+  });
+
+  it("language が無ければ Accept-Language に合わせ、それも無ければ英語", async () => {
+    expect(
+      await names("/v1/autocomplete?q=しんじゅく&limit=1", { "Accept-Language": "ko-KR,ko;q=0.9" }),
+    ).toEqual(["신주쿠역"]);
+    expect(
+      await names("/v1/autocomplete?q=しんじゅく&limit=1", {
+        "Accept-Language": "zh-TW;q=0.5, fr",
+      }),
+    ).toEqual(["新宿站"]);
+    expect(
+      await names("/v1/autocomplete?q=しんじゅく&limit=1", { "Accept-Language": "ja" }),
+    ).toEqual(["新宿駅"]);
+    expect(await names("/v1/autocomplete?q=しんじゅく&limit=1")).toEqual(["Shinjuku Station"]);
+  });
+
+  it("詳細も language の名前を返す", async () => {
+    const res = await get("/v1/places/9e393e15-cdb7-576e-8f7a-667184a7e349?language=zh-Hans");
+    expect(((await res.json()) as { place: { name: string } }).place.name).toBe("新宿站");
+    expect(res.headers.get("Vary")).toBe("Accept-Language");
+  });
+
+  it("対応していない言語は 400", async () => {
+    expect((await get("/v1/autocomplete?q=しんじゅく&language=fr")).status).toBe(400);
+  });
+});
 
 describe("/v1/places", () => {
   it("ID から詳細を返す", async () => {

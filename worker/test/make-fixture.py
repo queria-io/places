@@ -49,6 +49,12 @@ PLACES = [
     ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "government_office", 0.9),
 ]
 
+# 英語・中国語 (簡体字・繁体字)・韓国語の名前 (本番は Wikidata の名前)
+OTHER_NAMES = {
+    "city-131041": ("Shinjuku", "新宿区", "新宿區", "신주쿠구"),
+    "station-003766": ("Shinjuku Station", "新宿站", "新宿站", "신주쿠역"),
+}
+
 # 本番の reference/brand_alias.csv から、テストで使うものだけ
 BRAND_ALIASES = {place_key.fold("スターバックス"): ["スタバ"]}
 
@@ -64,7 +70,10 @@ READINGS = {
 def main():
     FIXTURE.mkdir(exist_ok=True)
     columns = ["source_key", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
-    places = [_with_id(dict(zip(columns, p))) for p in PLACES]
+    places = [
+        _with_id(dict(zip(columns, p))) | dict(zip(place_key.OTHER_NAMES, OTHER_NAMES.get(p[0], (None,) * 4)))
+        for p in PLACES
+    ]
     same = same_places(
         (p["place_id"], p["name"], p["lng"], p["lat"], p["importance"], p["primary_type"], False) for p in places
     )
@@ -77,6 +86,7 @@ def main():
             p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""),
             brand="スターバックス" if p["name"].startswith("スターバックス") else None,
             aliases=BRAND_ALIASES,
+            other_names=[p[c] for c in place_key.OTHER_NAMES],
         )
     ]
     con = duckdb.connect()
@@ -95,7 +105,9 @@ def main():
     con.execute("CREATE TABLE place_base AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(places)])
     con.execute("""
         CREATE TABLE place AS
-        SELECT place_id, 'JP' AS country, source, source_id, kind, name, address, reading,
+        SELECT place_id, 'JP' AS country, source, source_id, kind, name,
+            name_en::VARCHAR AS name_en, name_zh_hans::VARCHAR AS name_zh_hans, name_zh_hant::VARCHAR AS name_zh_hant,
+            name_ko::VARCHAR AS name_ko, address, reading,
             CASE WHEN kind = 'city' THEN source_id END AS lg_code,
             lng, lat, primary_type,
             CASE WHEN source_id = '003766' THEN 'JR山手線・小田急小田原線' END AS lines,
