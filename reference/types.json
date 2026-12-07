@@ -4,6 +4,7 @@
     "label": "都道府県",
     "defined_by": "queria",
     "listed": true,
+    "unattended": false,
     "description": "デジタル庁のアドレス・ベース・レジストリの都道府県"
   },
   {
@@ -11,6 +12,7 @@
     "label": "市区町村",
     "defined_by": "queria",
     "listed": true,
+    "unattended": false,
     "description": "デジタル庁のアドレス・ベース・レジストリの市区町村。政令指定都市は市と区の両方"
   },
   {
@@ -18,6 +20,7 @@
     "label": "旧市町村",
     "defined_by": "queria",
     "listed": true,
+    "unattended": false,
     "description": "合併などで今は無い市町村。ROIS-DS 人文学オープンデータ共同利用センターの歴史的行政区域データセット。/v1/places でだけ引ける"
   },
   {
@@ -25,6 +28,7 @@
     "label": "町字",
     "defined_by": "queria",
     "listed": true,
+    "unattended": false,
     "description": "デジタル庁のアドレス・ベース・レジストリの町字（大字・町・丁目）"
   },
   {
@@ -32,6 +36,7 @@
     "label": "住所",
     "defined_by": "queria",
     "listed": false,
+    "unattended": false,
     "description": "番地・地番までの住所。ジオコーダーの候補で、場所の ID を持たない"
   },
   {
@@ -39,6 +44,7 @@
     "label": "バス停",
     "defined_by": "queria",
     "listed": true,
+    "unattended": false,
     "description": "国土数値情報のバス停留所。同じ市区町村の同じ名前の停留所は 1 件"
   },
   {
@@ -46,6 +52,7 @@
     "label": "避難場所",
     "defined_by": "queria",
     "listed": true,
+    "unattended": false,
     "description": "国土地理院の指定緊急避難場所"
   },
   {
@@ -53,6 +60,7 @@
     "label": "施設",
     "defined_by": "queria",
     "listed": false,
+    "unattended": false,
     "description": "種類を判定できない施設"
   },
   {
@@ -60,6 +68,7 @@
     "label": "成人向け娯楽",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -67,6 +76,7 @@
     "label": "農業サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -74,6 +84,7 @@
     "label": "航空",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -81,6 +92,7 @@
     "label": "空港",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -88,6 +100,7 @@
     "label": "酒場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -95,6 +108,7 @@
     "label": "アトラクション",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -102,6 +116,7 @@
     "label": "遊園地",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -109,6 +124,7 @@
     "label": "ペットショップ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -116,6 +132,7 @@
     "label": "動物とふれあえる施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -123,6 +140,7 @@
     "label": "ペットサービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -130,6 +148,7 @@
     "label": "アパート",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -137,6 +156,7 @@
     "label": "水族館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -144,6 +164,7 @@
     "label": "ゲームセンター",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -151,6 +172,7 @@
     "label": "ギャラリー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -158,6 +180,7 @@
     "label": "工房",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -165,6 +188,7 @@
     "label": "娯楽",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -172,6 +196,7 @@
     "label": "手芸・ホビー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -179,6 +204,7 @@
     "label": "占星術",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -186,6 +212,7 @@
     "label": "ATM",
     "defined_by": "overture",
     "listed": false,
+    "unattended": true,
     "description": null
   },
   {
@@ -193,6 +220,7 @@
     "label": "法律事務所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -200,6 +228,7 @@
     "label": "自動車販売",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -207,6 +236,7 @@
     "label": "自動車整備",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -214,6 +244,7 @@
     "label": "エネルギー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -221,6 +252,7 @@
     "label": "産業機械",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -228,6 +260,7 @@
     "label": "法人向け専門サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -235,6 +268,7 @@
     "label": "科学技術サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -242,6 +276,7 @@
     "label": "法人向けサービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -249,6 +284,7 @@
     "label": "物流",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -256,6 +292,7 @@
     "label": "銀行・信用金庫",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -263,6 +300,7 @@
     "label": "バー・居酒屋",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -270,6 +308,7 @@
     "label": "海岸",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -277,6 +316,7 @@
     "label": "民宿",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -284,6 +324,7 @@
     "label": "心療内科・精神科",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -291,6 +332,7 @@
     "label": "書店・CD・DVD",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -298,6 +340,7 @@
     "label": "醸造所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -305,6 +348,7 @@
     "label": "橋",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -312,6 +356,7 @@
     "label": "寺院",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -319,6 +364,7 @@
     "label": "建設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -326,6 +372,7 @@
     "label": "建造物",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -333,6 +380,7 @@
     "label": "カフェ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -340,6 +388,7 @@
     "label": "キャンプ場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -347,6 +396,7 @@
     "label": "校舎",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -354,6 +404,7 @@
     "label": "運河・水路",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -361,6 +412,7 @@
     "label": "カジノ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -368,6 +420,7 @@
     "label": "城",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -375,6 +428,7 @@
     "label": "軽食",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -382,6 +436,7 @@
     "label": "墓地・霊園",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -389,6 +444,7 @@
     "label": "教会",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -396,6 +452,7 @@
     "label": "市民会館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -403,6 +460,7 @@
     "label": "市民団体",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -410,6 +468,7 @@
     "label": "喫茶店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -417,6 +476,7 @@
     "label": "大学",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "文部科学省の学校コードの大学・短期大学・高等専門学校"
   },
   {
@@ -424,6 +484,7 @@
     "label": "演芸場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -431,6 +492,7 @@
     "label": "公共施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -438,6 +500,7 @@
     "label": "公民館・集会施設",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "国土数値情報と市区町村の公共施設の一覧の公民館・集会施設"
   },
   {
@@ -445,6 +508,7 @@
     "label": "整体・鍼灸",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -452,6 +516,7 @@
     "label": "マンション",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -459,6 +524,7 @@
     "label": "コンビニ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -466,6 +532,7 @@
     "label": "事業所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -473,6 +540,7 @@
     "label": "裁判所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -480,6 +548,7 @@
     "label": "文化センター",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -487,6 +556,7 @@
     "label": "クラブ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -494,6 +564,7 @@
     "label": "歯科",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "医療情報ネットと国土数値情報の歯科診療所"
   },
   {
@@ -501,6 +572,7 @@
     "label": "百貨店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -508,6 +580,7 @@
     "label": "デザイン",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -515,6 +588,7 @@
     "label": "検査機関",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -522,6 +596,7 @@
     "label": "ディスカウントストア",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -529,6 +604,7 @@
     "label": "蒸留所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -536,6 +612,7 @@
     "label": "ドッグラン",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -543,6 +620,7 @@
     "label": "教育",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -550,6 +628,7 @@
     "label": "教育施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -557,6 +636,7 @@
     "label": "教育サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -564,6 +644,7 @@
     "label": "電力",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -571,6 +652,7 @@
     "label": "家電店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -578,6 +660,7 @@
     "label": "小学校",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "文部科学省の学校コードの小学校・義務教育学校"
   },
   {
@@ -585,6 +668,7 @@
     "label": "大使館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -592,6 +676,7 @@
     "label": "救急外来",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -599,6 +684,7 @@
     "label": "救急医療施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -606,6 +692,7 @@
     "label": "環境サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -613,6 +700,7 @@
     "label": "EV 充電スタンド",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -620,6 +708,7 @@
     "label": "イベントサービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -627,6 +716,7 @@
     "label": "イベント会場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -634,6 +724,7 @@
     "label": "催事場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -641,6 +732,7 @@
     "label": "家庭向けサービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -648,6 +740,7 @@
     "label": "農場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -655,6 +748,7 @@
     "label": "直売所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -662,6 +756,7 @@
     "label": "衣料品店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -669,6 +764,7 @@
     "label": "ファストフード",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -676,6 +772,7 @@
     "label": "フェリー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -683,6 +780,7 @@
     "label": "祭りの会場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -690,6 +788,7 @@
     "label": "金融",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -697,6 +796,7 @@
     "label": "消防署",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -704,6 +804,7 @@
     "label": "フィットネススタジオ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -711,6 +812,7 @@
     "label": "花・ギフト",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -718,6 +820,7 @@
     "label": "食品店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -725,6 +828,7 @@
     "label": "飲食",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -732,6 +836,7 @@
     "label": "フードバンク",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -739,6 +844,7 @@
     "label": "フードコート",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -746,6 +852,7 @@
     "label": "給食・ケータリング",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -753,6 +860,7 @@
     "label": "キッチンカー・屋台",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -760,6 +868,7 @@
     "label": "森林",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -767,6 +876,7 @@
     "label": "砦",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -774,6 +884,7 @@
     "label": "燃料スタンド",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -781,6 +892,7 @@
     "label": "ゲームセンター・パチンコ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -788,6 +900,7 @@
     "label": "庭園",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -795,6 +908,7 @@
     "label": "ガソリンスタンド",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -802,6 +916,7 @@
     "label": "総合病院",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -809,6 +924,7 @@
     "label": "地形",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -816,6 +932,7 @@
     "label": "ゴルフ場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -823,6 +940,7 @@
     "label": "行政機関",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -830,6 +948,7 @@
     "label": "官公庁",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -837,6 +956,7 @@
     "label": "陸上交通",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -844,6 +964,7 @@
     "label": "ジム",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -851,6 +972,7 @@
     "label": "ホームセンター",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -858,6 +980,7 @@
     "label": "医療",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -865,6 +988,7 @@
     "label": "高校",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "文部科学省の学校コードの高等学校"
   },
   {
@@ -872,6 +996,7 @@
     "label": "ヒンドゥー教寺院",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -879,6 +1004,7 @@
     "label": "史跡",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -886,6 +1012,7 @@
     "label": "住まいのサービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -893,6 +1020,7 @@
     "label": "病院",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "医療情報ネットと国土数値情報の病院"
   },
   {
@@ -900,6 +1028,7 @@
     "label": "温泉",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -907,6 +1036,7 @@
     "label": "ホテル",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -914,6 +1044,7 @@
     "label": "住宅サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -921,6 +1052,7 @@
     "label": "工場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -928,6 +1060,7 @@
     "label": "旅館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -935,6 +1068,7 @@
     "label": "島",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -942,6 +1076,7 @@
     "label": "刑務所・拘置所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -949,6 +1084,7 @@
     "label": "シナゴーグ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -956,6 +1092,7 @@
     "label": "売店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -963,6 +1100,7 @@
     "label": "労働組合",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -970,6 +1108,7 @@
     "label": "湖沼",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "国土数値情報の湖沼"
   },
   {
@@ -977,6 +1116,7 @@
     "label": "地形",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -984,6 +1124,7 @@
     "label": "クリーニング・コインランドリー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -991,6 +1132,7 @@
     "label": "法務サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -998,6 +1140,7 @@
     "label": "図書館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1005,6 +1148,7 @@
     "label": "灯台",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1012,6 +1156,7 @@
     "label": "宿泊施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1019,6 +1164,7 @@
     "label": "ラウンジ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1026,6 +1172,7 @@
     "label": "製造業",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1033,6 +1180,7 @@
     "label": "マリーナ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1040,6 +1188,7 @@
     "label": "市場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1047,6 +1196,7 @@
     "label": "メディア",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1054,6 +1204,7 @@
     "label": "医療サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1061,6 +1212,7 @@
     "label": "慰霊碑",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1068,6 +1220,7 @@
     "label": "中学校",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "文部科学省の学校コードの中学校"
   },
   {
@@ -1075,6 +1228,7 @@
     "label": "基地",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1082,6 +1236,7 @@
     "label": "軍事施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1089,6 +1244,7 @@
     "label": "記念碑",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1096,6 +1252,7 @@
     "label": "山",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1103,6 +1260,7 @@
     "label": "映画館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1110,6 +1268,7 @@
     "label": "博物館・美術館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1117,6 +1276,7 @@
     "label": "ライブハウス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1124,6 +1284,7 @@
     "label": "楽器店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1131,6 +1292,7 @@
     "label": "モスク",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1138,6 +1300,7 @@
     "label": "国立公園",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1145,6 +1308,7 @@
     "label": "ガス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1152,6 +1316,7 @@
     "label": "自然保護区",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1159,6 +1324,7 @@
     "label": "ナイトスポット",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1166,6 +1332,7 @@
     "label": "ドリンクスタンド",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1173,6 +1340,7 @@
     "label": "事務用品店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1180,6 +1348,7 @@
     "label": "外来診療",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1187,6 +1356,7 @@
     "label": "公園",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1194,6 +1364,7 @@
     "label": "駐車場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": true,
     "description": null
   },
   {
@@ -1201,6 +1372,7 @@
     "label": "ホール",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1208,6 +1380,7 @@
     "label": "化粧品店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1215,6 +1388,7 @@
     "label": "美容・身の回りのサービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1222,6 +1396,7 @@
     "label": "薬局・ドラッグストア",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1229,6 +1404,7 @@
     "label": "リハビリテーション",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1236,6 +1412,7 @@
     "label": "桟橋",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1243,6 +1420,7 @@
     "label": "学習施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1250,6 +1428,7 @@
     "label": "礼拝所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1257,6 +1436,7 @@
     "label": "プラネタリウム",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1264,6 +1444,7 @@
     "label": "遊び場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1271,6 +1452,7 @@
     "label": "警察署・交番",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1278,6 +1460,7 @@
     "label": "政治団体",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1285,6 +1468,7 @@
     "label": "幼稚園・保育所",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "文部科学省の学校コードの幼稚園・認定こども園と、福祉施設・保育所の一覧の保育所"
   },
   {
@@ -1292,6 +1476,7 @@
     "label": "診療所",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "医療情報ネットと国土数値情報の診療所"
   },
   {
@@ -1299,6 +1484,7 @@
     "label": "印刷",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1306,6 +1492,7 @@
     "label": "民泊",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1313,6 +1500,7 @@
     "label": "専門サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1320,6 +1508,7 @@
     "label": "占い",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1327,6 +1516,7 @@
     "label": "噴水",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1334,6 +1524,7 @@
     "label": "広場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1341,6 +1532,7 @@
     "label": "公衆トイレ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1348,6 +1540,7 @@
     "label": "防災・安全",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1355,6 +1548,7 @@
     "label": "公共交通",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1362,6 +1556,7 @@
     "label": "公益事業",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1369,6 +1564,7 @@
     "label": "ラジオ局",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1376,6 +1572,7 @@
     "label": "鉄道施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1383,6 +1580,7 @@
     "label": "不動産",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1390,6 +1588,7 @@
     "label": "レジャー用品レンタル",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1397,6 +1596,7 @@
     "label": "遊歩道",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1404,6 +1604,7 @@
     "label": "宗教の名所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1411,6 +1612,7 @@
     "label": "宗教団体",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1418,6 +1620,7 @@
     "label": "レンタル",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1425,6 +1628,7 @@
     "label": "産婦人科",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1432,6 +1636,7 @@
     "label": "研究所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1439,6 +1644,7 @@
     "label": "リゾート",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1446,6 +1652,7 @@
     "label": "道の駅・休憩所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1453,6 +1660,7 @@
     "label": "飲食店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1460,6 +1668,7 @@
     "label": "川",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1467,6 +1676,7 @@
     "label": "ロデオ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1474,6 +1684,7 @@
     "label": "オートキャンプ場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1481,6 +1692,7 @@
     "label": "科学館",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1488,6 +1700,7 @@
     "label": "像",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1495,6 +1708,7 @@
     "label": "リサイクルショップ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1502,6 +1716,7 @@
     "label": "警備",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1509,6 +1724,7 @@
     "label": "高齢者施設",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "介護サービス情報公表システムと福祉施設の一覧の、入所・入居する高齢者の施設"
   },
   {
@@ -1516,6 +1732,7 @@
     "label": "配送サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1523,6 +1740,7 @@
     "label": "店舗",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1530,6 +1748,7 @@
     "label": "ショッピングモール",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1537,6 +1756,7 @@
     "label": "スケートパーク",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1544,6 +1764,7 @@
     "label": "スケートリンク",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1551,6 +1772,7 @@
     "label": "ジューススタンド",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1558,6 +1780,7 @@
     "label": "社交クラブ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1565,6 +1788,7 @@
     "label": "地域サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1572,6 +1796,7 @@
     "label": "専門医療",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1579,6 +1804,7 @@
     "label": "専門医療施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1586,6 +1812,7 @@
     "label": "専門病院",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1593,6 +1820,7 @@
     "label": "専門学校・教室",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1600,6 +1828,7 @@
     "label": "専門店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1607,6 +1836,7 @@
     "label": "スピリチュアル",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1614,6 +1844,7 @@
     "label": "コート",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1621,6 +1852,7 @@
     "label": "グラウンド",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1628,6 +1860,7 @@
     "label": "スポーツリーグ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1635,6 +1868,7 @@
     "label": "スポーツ施設",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1642,6 +1876,7 @@
     "label": "スポーツクラブ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1649,6 +1884,7 @@
     "label": "スポーツチーム",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1656,6 +1892,7 @@
     "label": "スポーツ用品店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1663,6 +1900,7 @@
     "label": "スポーツ・レジャー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1670,6 +1908,7 @@
     "label": "スタジアム・アリーナ",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1677,6 +1916,7 @@
     "label": "倉庫・トランクルーム",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1684,6 +1924,7 @@
     "label": "ストリートアート",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1691,6 +1932,7 @@
     "label": "スーパーセンター",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1698,6 +1940,7 @@
     "label": "卸・販売代理",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1705,6 +1948,7 @@
     "label": "外科",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1712,6 +1956,7 @@
     "label": "プール",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1719,6 +1964,7 @@
     "label": "タクシー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1726,6 +1972,7 @@
     "label": "技術サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1733,6 +1980,7 @@
     "label": "通信",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1740,6 +1988,7 @@
     "label": "テレビ局",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1747,6 +1996,7 @@
     "label": "劇場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1754,6 +2004,7 @@
     "label": "チケット売り場",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1761,6 +2012,7 @@
     "label": "玩具店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1768,6 +2020,7 @@
     "label": "駅",
     "defined_by": "overture",
     "listed": true,
+    "unattended": false,
     "description": "国土数値情報の鉄道駅。同じ名前で乗り換えられる駅は 1 件"
   },
   {
@@ -1775,6 +2028,7 @@
     "label": "交通",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1782,6 +2036,7 @@
     "label": "旅行代理店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1789,6 +2044,7 @@
     "label": "学習塾",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1796,6 +2052,7 @@
     "label": "急患診療所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1803,6 +2060,7 @@
     "label": "車両販売",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1810,6 +2068,7 @@
     "label": "カー用品",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1817,6 +2076,7 @@
     "label": "車両サービス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1824,6 +2084,7 @@
     "label": "眼科・眼鏡",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1831,6 +2092,7 @@
     "label": "予約不要の診療所",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1838,6 +2100,7 @@
     "label": "会員制倉庫店",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1845,6 +2108,7 @@
     "label": "水道",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1852,6 +2116,7 @@
     "label": "滝",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1859,6 +2124,7 @@
     "label": "ウェルネス",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1866,6 +2132,7 @@
     "label": "卸売",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1873,6 +2140,7 @@
     "label": "ワイナリー",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1880,6 +2148,7 @@
     "label": "青少年団体",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
   },
   {
@@ -1887,6 +2156,39 @@
     "label": "動物園",
     "defined_by": "overture",
     "listed": false,
+    "unattended": false,
     "description": null
+  },
+  {
+    "type": "parcel_locker",
+    "label": "宅配ロッカー",
+    "defined_by": "queria",
+    "listed": false,
+    "unattended": true,
+    "description": "poi の人のいない設備のうち宅配ロッカー"
+  },
+  {
+    "type": "rental_kiosk",
+    "label": "自動販売機・貸し出し機",
+    "defined_by": "queria",
+    "listed": false,
+    "unattended": true,
+    "description": "poi の人のいない設備のうち自動販売機・モバイルバッテリーなどの貸し出しの機械"
+  },
+  {
+    "type": "photo_booth",
+    "label": "証明写真機",
+    "defined_by": "queria",
+    "listed": false,
+    "unattended": true,
+    "description": "poi の人のいない設備のうち証明写真機"
+  },
+  {
+    "type": "unattended_facility",
+    "label": "人のいない設備",
+    "defined_by": "queria",
+    "listed": false,
+    "unattended": true,
+    "description": "poi の人のいない設備のうち、ほかの種類に当たらないもの"
   }
 ]

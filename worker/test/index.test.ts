@@ -219,6 +219,19 @@ describe("GET /v1/nearby", () => {
     expect(rest).toEqual(all.filter((t) => t !== "train_station"));
   });
 
+  it("人のいない設備は type で名指ししたときだけ返す", async () => {
+    const names = async (path: string) =>
+      ((await (await get(path)).json()) as { places: { name: string }[] }).places.map(
+        (p) => p.name,
+      );
+    const near = (query: string) => names(`/v1/nearby?lat=35.69&lng=139.70&radius=1000${query}`);
+    expect(await near("")).not.toContain("サントリー");
+    expect(await near("&type=rental_kiosk")).toEqual(["サントリー"]);
+    const auto = (query: string) => names(`/v1/autocomplete?q=サントリー${query}`);
+    expect(await auto("")).not.toContain("サントリー");
+    expect(await auto("&type=rental_kiosk")).toContain("サントリー");
+  });
+
   it("範囲の中の場所だけを返し、広すぎる範囲と lat・lng との併用は 400", async () => {
     const body = await near("bbox=139.695,35.685,139.705,35.695");
     expect(body.places.length).toBeGreaterThan(0);

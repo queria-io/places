@@ -321,8 +321,15 @@ landmark AS (
         any_value(l.local_government_code) AS lg_code,
         avg(l.longitude) AS lng,
         avg(l.latitude) AS lat,
-        any_value(CASE source
-            WHEN 'bus' THEN 'bus_stop' WHEN 'lake' THEN 'lake' WHEN 'evacuation' THEN 'evacuation_site'
+        -- 人のいない設備 (unattended_kind) は設備の種類にする。types.json で unattended の種類は、Worker が
+        -- type で名指ししたときだけ返す
+        any_value(CASE
+            WHEN source = 'bus' THEN 'bus_stop' WHEN source = 'lake' THEN 'lake'
+            WHEN source = 'evacuation' THEN 'evacuation_site'
+            WHEN unattended_kind = 'atm' THEN 'atm' WHEN unattended_kind = 'parking' THEN 'parking'
+            WHEN unattended_kind = 'locker' THEN 'parcel_locker' WHEN unattended_kind = 'kiosk' THEN 'rental_kiosk'
+            WHEN unattended_kind = 'photo_booth' THEN 'photo_booth'
+            WHEN unattended_kind IS NOT NULL THEN 'unattended_facility'
             ELSE coalesce(basic_category, 'point_of_interest')
         END) AS primary_type,
         NULL AS lines,

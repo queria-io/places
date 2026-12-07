@@ -240,7 +240,9 @@ export const makeApp = (load: Load) => {
       param: { name: "type", in: "query", style: "form", explode: true },
       type: "array",
       items: { type: "string" },
-      description: "この種類の場所だけを返す。type=train_station&type=bus_stop のように繰り返す",
+      description:
+        "この種類の場所だけを返す。type=train_station&type=bus_stop のように繰り返す。" +
+        "人のいない設備 (/v1/types の unattended が true: 自動販売機・ATM・駐車場など) は、ここで名指ししたときだけ返す",
     } as never);
 
   const excludeTypeParam = z
@@ -636,6 +638,10 @@ export const makeApp = (load: Load) => {
         description:
           "公的な一覧 (駅・学校・医療機関など) から作った場所だけが持つ種類。true の種類だけで絞った /v1/nearby は半径 " +
           `${MAX_RADIUS} m まで使える`,
+      }),
+      unattended: z.boolean().openapi({
+        description:
+          "人のいない設備 (自動販売機・ATM・駐車場・証明写真機など)。true の種類は type で名指ししたときだけ返す",
       }),
       description: z
         .string()
