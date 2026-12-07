@@ -208,6 +208,34 @@ export const makeApp = (load: Load) => {
         "営業時間。各社の公式の店舗一覧 (AllThePlaces) と対応の付いた店だけ。OpenStreetMap の opening_hours の書式",
       example: "Mo-Su 07:00-22:00",
     }),
+    wikidata_id: z.string().nullable().openapi({
+      description: "Wikidata の項目の ID。対応する項目のある施設だけ",
+      example: "Q733748",
+    }),
+    photos: z
+      .array(
+        z.object({
+          url: z
+            .string()
+            .openapi({ description: "Wikimedia Commons の縮小画像 (幅 640px) の URL" }),
+          width: z.number().nullable().openapi({ description: "縮小画像の幅 (ピクセル)" }),
+          height: z.number().nullable().openapi({ description: "縮小画像の高さ (ピクセル)" }),
+          author: z.string().nullable().openapi({ description: "作者" }),
+          license: z
+            .string()
+            .nullable()
+            .openapi({ description: "ライセンス", example: "CC BY-SA 4.0" }),
+          license_url: z.string().nullable().openapi({ description: "ライセンスの URL" }),
+          source_url: z
+            .string()
+            .nullable()
+            .openapi({ description: "Wikimedia Commons のファイルのページ" }),
+        }),
+      )
+      .openapi({
+        description:
+          "写真。Wikidata の項目の画像 (Wikimedia Commons)。表示するときは author・license・source_url を画像の近くに出す (多くのライセンスの条件)。人が写っている印のある画像は返さない。写真の無い場所は空の配列",
+      }),
   }).openapi("Place");
 
   const errors = (codes: (400 | 404 | 429 | 502)[]) =>

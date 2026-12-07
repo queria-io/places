@@ -294,7 +294,8 @@ store AS (
         s.industry_code,
         s.industry_detail_code,
         s.industry_detail_name,
-        s.opening_hours
+        s.opening_hours,
+        s.wikidata_id
     FROM {{ ref('stg_poi_place') }} AS s
     LEFT JOIN list_source AS l ON l.list_source = s.list_source
     LEFT JOIN alltheplaces_type AS a ON a.category = s.alltheplaces_category
@@ -336,14 +337,37 @@ landmark AS (
         any_value(CASE source
             WHEN 'bus' THEN 1.0 WHEN 'lake' THEN 3.0 WHEN 'evacuation' THEN 1.5 ELSE overture_confidence
         END) AS importance,
-        any_value(source IN ('bus', 'lake')) AS id_from_name
+        any_value(source IN ('bus', 'lake')) AS id_from_name,
+        any_value(l.wikidata_id) AS wikidata_id
     FROM {{ ref('stg_poi_landmark') }} AS l
     LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = l.local_government_code
     GROUP BY 1
 ),
 
+-- Wikidata の項目の画像 (P18) の 1 枚目 (推奨のランクを先に)。人が写っている印 (personality) のある画像は使わない。
+-- 縮小画像 (幅 640px) の URL と、表示に要る作者・ライセンス・元のページを持つ
+photo AS (
+    SELECT
+        i.wikidata_id,
+        f.thumbnail_url AS photo_url,
+        f.thumbnail_width AS photo_width,
+        f.thumbnail_height AS photo_height,
+        f.artist AS photo_author,
+        f.license AS photo_license,
+        f.license_url AS photo_license_url,
+        f.source_url AS photo_source_url
+    FROM {{ ref('stg_wikidata_image') }} AS i
+    JOIN {{ ref('stg_commons_file') }} AS f USING (file_name)
+    WHERE f.thumbnail_url IS NOT NULL AND f.license IS NOT NULL AND NOT list_contains(f.restrictions, 'personality')
+    QUALIFY row_number() OVER (PARTITION BY i.wikidata_id ORDER BY i.preferred DESC, i.ordinal) = 1
+),
+
 poi AS (
-    SELECT * FROM (SELECT * FROM store UNION ALL BY NAME SELECT * FROM landmark)
+    SELECT * FROM (
+        SELECT p.*, photo.* EXCLUDE (wikidata_id)
+        FROM (SELECT * FROM store UNION ALL BY NAME SELECT * FROM landmark) AS p
+        LEFT JOIN photo USING (wikidata_id)
+    )
     -- 公的な一覧のある種類 (types.json の listed: 駅・学校・病院と診療所・公民館など) は、一覧に載らない行を載せない
     WHERE NOT ((source_key LIKE 'overture-%' OR source_key LIKE 'poi-%')
         AND primary_type IN (SELECT type FROM read_json('reference/types.json') WHERE listed))

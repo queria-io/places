@@ -106,7 +106,7 @@ describe("/v1/places", () => {
     expect(body.place.lines).toEqual(["JR山手線", "小田急小田原線"]);
   });
 
-  it("店の電話・Web サイト・ブランド・産業分類・営業時間を返し、ほかの場所は null", async () => {
+  it("店の電話・Web サイト・ブランド・産業分類・営業時間・写真を返し、ほかの場所は null", async () => {
     const detailOf = async (id: string) =>
       ((await (await get(`/v1/places/${id}`)).json()) as { place: Record<string, unknown> }).place;
     expect(await detailOf("00000000-0000-4000-8000-000000000001")).toMatchObject({
@@ -117,6 +117,18 @@ describe("/v1/places", () => {
       industry_detail_code: "7671",
       industry_detail_name: "喫茶店",
       opening_hours: "Mo-Su 07:00-22:00",
+      wikidata_id: "Q1",
+      photos: [
+        {
+          url: "https://upload.wikimedia.org/a/640px-A.jpg",
+          width: 640,
+          height: 480,
+          author: "Example",
+          license: "CC BY-SA 4.0",
+          license_url: "https://creativecommons.org/licenses/by-sa/4.0",
+          source_url: "https://commons.wikimedia.org/wiki/File:A.jpg",
+        },
+      ],
     });
     expect(await detailOf("9e393e15-cdb7-576e-8f7a-667184a7e349")).toMatchObject({
       phone: null,
@@ -124,6 +136,8 @@ describe("/v1/places", () => {
       brand: null,
       industry_code: null,
       opening_hours: null,
+      wikidata_id: null,
+      photos: [],
     });
   });
 

@@ -52,6 +52,14 @@ places:
           alias: poi
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_WIKIDATA', 'https://data.queria.io/datasets/queria/wikidata/metadata.db') }}"
+          alias: wikidata
+          is_ducklake: true
+          read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_WIKIMEDIA_COMMONS', 'https://data.queria.io/datasets/queria/wikimedia_commons/metadata.db') }}"
+          alias: wikimedia_commons
+          is_ducklake: true
+          read_only: true
         - path: "ducklake:{{ env_var('UPSTREAM_CODH', 'https://data.queria.io/datasets/queria/codh/metadata.db') }}"
           alias: codh
           is_ducklake: true
