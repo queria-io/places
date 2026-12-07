@@ -3,7 +3,6 @@
   "name": "queria-places",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
-  "account_id": "57c6a116efc637fc3f21d0affea15508",
   // places.queria.io で出す。前の名前の places-search.queria.io も別名として受け続ける。workers.dev は計測用に残す
   "workers_dev": true,
   "routes": [
