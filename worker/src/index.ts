@@ -6,20 +6,33 @@ import type { Context } from "hono";
 import { cors } from "hono/cors";
 
 import { addresses, withAddresses } from "./address";
-import { detail, type ErrorCode, errorBody, type PlaceRow, sourceOf, suggestion } from "./answer";
+import {
+  detail,
+  type ErrorCode,
+  errorBody,
+  LANGUAGES,
+  languageOf,
+  type PlaceRow,
+  sourceOf,
+  suggestion,
+} from "./answer";
 import { checkKey, type KeyService } from "./keys";
-import { MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
+import { type Bbox, bboxCircle, MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
 import { loadTables, type Tables, Unavailable } from "./source";
 import { PLACE_TYPES } from "./types";
 
 export type Env = {
-  /** 索引のデータセット (handle/name)。data.queria.io/datasets/<DATASET>/ から読む */
+  /** 索引のデータセット (handle/name)。DATA が無ければ data.queria.io/datasets/<DATASET>/ から読む */
   DATASET: string;
+  /** 索引を写した自分の R2 バケット (セルフホスト)。datasets/<DATASET>/ の下に置く。あれば data.queria.io を読まない */
+  DATA?: R2Bucket;
   /** data.queria.io (Queria の data-gateway)。無ければふつうの fetch で読む */
   DATA_GATEWAY?: Fetcher;
-  /** API キーの照合と回数の上限 (src/keys.ts)。無ければ照合しない (テスト・手元) */
+  /** Queria の API トークン (任意、secret)。DATA_GATEWAY が無いときに名乗り、data.queria.io の上限をトークンごとにする */
+  QUERIA_TOKEN?: string;
+  /** API キーの照合と回数の上限 (src/keys.ts)。無ければ照合しない (セルフホスト・テスト・手元) */
   KEYS?: KeyService;
   /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
   GEOCODER?: Fetcher;
@@ -29,6 +42,8 @@ const API_VERSION = "0.1.0";
 const MAX_INPUT_LENGTH = 100;
 const MAX_LIMIT = 20;
 const BATCH_MAX = 100;
+/** ページ送りで飛ばせる件数の上限 */
+const MAX_OFFSET = 10_000;
 const RATE_LIMIT =
   "無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回、キーなしは IP アドレスごとに 1 分に 10 回・1 日 100 回まで";
 
@@ -57,12 +72,16 @@ export type Load = (
  * フッターと、中身の変わらないオブジェクト (行グループ・バージョンのファイル) は拠点のキャッシュに置く。
  * キーは置き場からのパスなので、置き場をキャッシュのキーに含める
  */
-const fromQueria: Load = ({ DATASET, DATA_GATEWAY: gateway }, waitUntil) =>
+const fromQueria: Load = (
+  { DATASET, DATA: bucket, DATA_GATEWAY: gateway, QUERIA_TOKEN: token },
+  waitUntil,
+) =>
   loadTables(
     DATASET,
-    {
-      fetch: gateway ? (input, init) => gateway.fetch(input, init) : fetch,
-    },
+    bucket ??
+      (gateway
+        ? { fetch: (input, init) => gateway.fetch(input, init) }
+        : { headers: token ? { Authorization: `Bearer ${token}` } : {} }),
     cacheApiFooterCache(
       caches.default,
       `https://fdl.invalid/footer/${encodeURIComponent(DATASET)}/`,
@@ -107,7 +126,7 @@ export const makeApp = (load: Load) => {
   // API キーと Origin を照合し、回数の上限を数える (src/keys.ts)。索引を読む前に断る
   app.use("/v1/*", async (c, next) => {
     if (c.req.method === "OPTIONS") return next();
-    const checked = await checkKey(c.env.KEYS, "places-search", c.req.raw);
+    const checked = await checkKey(c.env.KEYS, "places", c.req.raw);
     if (!checked.ok) return fail(c, checked.code, checked.message);
     return next();
   });
@@ -140,7 +159,10 @@ export const makeApp = (load: Load) => {
         example: "9e393e15-cdb7-576e-8f7a-667184a7e349",
       }),
       name: z.string(),
-      address: z.string().nullable().openapi({ description: "所在地 (都道府県から市区町村まで)" }),
+      address: z.string().nullable().openapi({
+        description:
+          "所在地 (都道府県から市区町村まで)。language が en なら「Chiyoda-ku, Tokyo」のようなローマ字 (無い場所は日本語)",
+      }),
       kind: Kind,
       type: z.string().openapi({
         description:
@@ -168,6 +190,64 @@ export const makeApp = (load: Load) => {
       .nullable()
       .openapi({ description: "所在する市区町村の地方公共団体コード (6 桁、検査数字つき)" }),
     lines: z.array(z.string()).nullable().openapi({ description: "駅の路線" }),
+    phone: z.string().nullable().openapi({
+      description:
+        "電話番号。営業許可の台帳にあればそれ、無ければ Overture の 1 件目。店と施設のほかは null",
+    }),
+    websites: z
+      .array(z.string())
+      .nullable()
+      .openapi({ description: "Web サイトの URL (Overture)" }),
+    brand: z.string().nullable().openapi({
+      description: "ブランド名。各社の公式の店舗一覧 (AllThePlaces) と対応の付いた店だけ",
+      example: "スターバックス",
+    }),
+    industry_code: z.string().nullable().openapi({
+      description: "日本標準産業分類の中分類 (2 桁)",
+      example: "76",
+    }),
+    industry_detail_code: z.string().nullable().openapi({
+      description:
+        "日本標準産業分類 (平成 25 年改定) の細分類 (4 桁)。経済センサス‐活動調査 (令和 3 年) と同じ改定",
+      example: "7671",
+    }),
+    industry_detail_name: z.string().nullable().openapi({
+      description: "細分類の名称",
+      example: "喫茶店",
+    }),
+    opening_hours: z.string().nullable().openapi({
+      description:
+        "営業時間。各社の公式の店舗一覧 (AllThePlaces) と対応の付いた店だけ。OpenStreetMap の opening_hours の書式",
+      example: "Mo-Su 07:00-22:00",
+    }),
+    wikidata_id: z.string().nullable().openapi({
+      description: "Wikidata の項目の ID。対応する項目のある施設だけ",
+      example: "Q733748",
+    }),
+    photos: z
+      .array(
+        z.object({
+          url: z
+            .string()
+            .openapi({ description: "Wikimedia Commons の縮小画像 (幅 640px) の URL" }),
+          width: z.number().nullable().openapi({ description: "縮小画像の幅 (ピクセル)" }),
+          height: z.number().nullable().openapi({ description: "縮小画像の高さ (ピクセル)" }),
+          author: z.string().nullable().openapi({ description: "作者" }),
+          license: z
+            .string()
+            .nullable()
+            .openapi({ description: "ライセンス", example: "CC BY-SA 4.0" }),
+          license_url: z.string().nullable().openapi({ description: "ライセンスの URL" }),
+          source_url: z
+            .string()
+            .nullable()
+            .openapi({ description: "Wikimedia Commons のファイルのページ" }),
+        }),
+      )
+      .openapi({
+        description:
+          "写真。Wikidata の項目の画像 (Wikimedia Commons)。表示するときは author・license・source_url を画像の近くに出す (多くのライセンスの条件)。人が写っている印のある画像は返さない。写真の無い場所は空の配列",
+      }),
   }).openapi("Place");
 
   const errors = (codes: (400 | 404 | 429 | 502)[]) =>
@@ -206,8 +286,78 @@ export const makeApp = (load: Load) => {
       param: { name: "type", in: "query", style: "form", explode: true },
       type: "array",
       items: { type: "string" },
-      description: "この種類の場所だけを返す。type=train_station&type=bus_stop のように繰り返す",
+      description:
+        "この種類の場所だけを返す。type=train_station&type=bus_stop のように繰り返す。" +
+        "人のいない設備 (/v1/types の unattended が true: 自動販売機・ATM・駐車場など) は、ここで名指ししたときだけ返す",
     } as never);
+
+  const excludeTypeParam = z
+    .preprocess(
+      (v) => (v === undefined || Array.isArray(v) ? v : [v]),
+      z.array(z.string()).optional(),
+    )
+    .openapi({
+      param: { name: "exclude_type", in: "query", style: "form", explode: true },
+      type: "array",
+      items: { type: "string" },
+      description:
+        "この種類の場所を除く。exclude_type=bus_stop&exclude_type=parking のように繰り返す",
+    } as never);
+
+  const bboxParam = z
+    .string()
+    .transform((v) => v.split(",").map((x) => (x.trim() === "" ? Number.NaN : Number(x))))
+    .pipe(
+      z
+        .tuple([
+          z.number().min(-180).max(180),
+          z.number().min(-90).max(90),
+          z.number().min(-180).max(180),
+          z.number().min(-90).max(90),
+        ])
+        .refine(([w, s, e, n]) => w < e && s < n, "西端 < 東端、南端 < 北端にしてください"),
+    )
+    .optional()
+    .openapi({
+      param: { name: "bbox", in: "query" },
+      example: "139.695,35.685,139.705,35.695",
+      description:
+        "範囲 (西端の経度,南端の緯度,東端の経度,北端の緯度。GeoJSON の bbox と同じ順)。地図の表示範囲の中の場所だけを返すときに使う。" +
+        `中央から角までが ${MAX_RADIUS} m まで、公的な一覧に無い種類を含むときは ${MAX_RADIUS_WITH_POI} m まで`,
+    } as never);
+
+  /** 範囲を読める広さか。広すぎればエラーの文を返す */
+  const tooWide = (bbox: Bbox, type?: readonly string[]): string | undefined => {
+    const max = withPoi(type) ? MAX_RADIUS_WITH_POI : MAX_RADIUS;
+    return bboxCircle(bbox).radius > max
+      ? `bbox が広すぎます。中央から角までを ${max} m 以内にしてください`
+      : undefined;
+  };
+
+  const industryParam = z
+    .string()
+    .regex(/^\d{2,4}$/)
+    .optional()
+    .openapi({
+      param: { name: "industry", in: "query" },
+      example: "7671",
+      description:
+        "日本標準産業分類 (平成 25 年改定) のコードで絞る。2 桁は中分類、3 桁は小分類、4 桁は細分類。産業分類の付いた店と施設だけが当たる。細分類の付いていない店 (屋号だけの飲食店など) は 2 桁でだけ当たる",
+    } as never);
+
+  const languageParam = z
+    .enum(LANGUAGES)
+    .optional()
+    .openapi({
+      param: { name: "language", in: "query" },
+      example: "en",
+      description:
+        "名前を返す言語 (ja・en・zh-Hans・zh-Hant・ko)。省くと Accept-Language に合わせ、それも無ければ en。" +
+        "ja のほかは Wikidata の名前で、その言語の名前が無い場所は日本語の名前を返す。入力はどの言語でも引ける",
+    } as never);
+
+  /** 言語で答えが変わるので、キャッシュは Accept-Language ごとに分ける */
+  const CACHED = { "Cache-Control": "public, max-age=300", Vary: "Accept-Language" };
 
   const limitParam = (fallback: number) =>
     z
@@ -242,7 +392,9 @@ export const makeApp = (load: Load) => {
         lat: number("lat", -90, 90),
         lng: number("lng", -180, 180),
         type: typeParam,
+        exclude_type: excludeTypeParam,
         limit: limitParam(10),
+        language: languageParam,
       }),
     },
     responses: {
@@ -261,7 +413,8 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(autocompleteRoute, async (c) => {
-    const { q, lat, lng, type, limit } = c.req.valid("query");
+    const { q, lat, lng, type, exclude_type: exclude, limit } = c.req.valid("query");
+    const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
@@ -272,18 +425,19 @@ export const makeApp = (load: Load) => {
         input: q,
         near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
         types: type,
+        excludeTypes: exclude,
         limit: n,
       }),
-      addresses(c.env.GEOCODER, q, n, type),
+      addresses(c.env.GEOCODER, q, n, type, exclude),
     ]);
     const places = withAddresses(found, addressed, n);
     return c.json(
       {
-        places: places.map(suggestion),
+        places: places.map((p) => suggestion(p, language)),
         source: sourceOf(version, places),
       },
       200,
-      { "Cache-Control": "public, max-age=300" },
+      CACHED,
     );
   });
 
@@ -291,8 +445,7 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/search",
     summary: "文字で場所を検索し、近い順に寄せて返す",
-    description:
-      "/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)",
+    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (lat と lng か bbox が要る)。bbox を渡すと、その範囲の中で名前か所在地に語を含む場所を範囲の中央に近い順に返す。周りの場所から引くときは読みでは引かず、住所の候補は足さない`,
     request: {
       query: z.object({
         q: z
@@ -306,8 +459,12 @@ export const makeApp = (load: Load) => {
           }),
         lat: number("lat", -90, 90),
         lng: number("lng", -180, 180),
+        bbox: bboxParam,
         type: typeParam,
+        exclude_type: excludeTypeParam,
+        industry: industryParam,
         limit: limitParam(10),
+        language: languageParam,
       }),
     },
     responses: {
@@ -326,12 +483,56 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(searchRoute, async (c) => {
-    const { q, lat, lng, type, limit } = c.req.valid("query");
+    const {
+      q,
+      lat,
+      lng,
+      bbox,
+      type,
+      exclude_type: exclude,
+      industry,
+      limit,
+    } = c.req.valid("query");
+    const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
     const near = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
+    if (near !== undefined && bbox !== undefined) {
+      return fail(c, "invalid_request", "lat・lng と bbox はどちらかだけ渡してください") as never;
+    }
+    if (industry !== undefined && near === undefined && bbox === undefined) {
+      return fail(
+        c,
+        "invalid_request",
+        "industry で絞るときは lat と lng か bbox を渡してください",
+      ) as never;
+    }
+    const wide = bbox && tooWide(bbox, type);
+    if (wide) return fail(c, "invalid_request", wide) as never;
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
+    // 範囲か産業分類で絞るときは、周りの場所から名前か所在地に語を含むものを近い順に返す
+    // (検索キーの索引は座標と産業分類を持たない)
+    const area = bbox
+      ? { ...bboxCircle(bbox), bbox }
+      : industry !== undefined && near !== undefined
+        ? { center: near, radius: MAX_RADIUS_WITH_POI }
+        : undefined;
+    if (area !== undefined) {
+      const places = await nearby(await t.near(), {
+        ...area,
+        types: type,
+        excludeTypes: exclude,
+        industry,
+        match: (p) => containsAll(p, q),
+        limit: limit ?? 10,
+      });
+      return c.json(
+        { places: places.map((p) => suggestion(p, language)), source: sourceOf(version, places) },
+        200,
+        CACHED,
+      );
+    }
     const mode = searchMode(near !== undefined);
     // 「公園」のようによくある語は、中心があれば周りの場所から名前に含むものを近い順に返す
     // (前もって並べた上位の候補は中心を見ていないため)
@@ -342,6 +543,7 @@ export const makeApp = (load: Load) => {
             center: near,
             radius: MAX_RADIUS_WITH_POI,
             types: type,
+            excludeTypes: exclude,
             match: (p) => containsAll(p, q),
             limit: limit ?? 10,
           })
@@ -349,17 +551,21 @@ export const makeApp = (load: Load) => {
     const [found, addressed] = await Promise.all([
       around.length > 0
         ? around
-        : autocomplete(t, { input: q, near, types: type, limit: limit ?? 10 }, mode),
-      addresses(c.env.GEOCODER, q, limit ?? 10, type),
+        : autocomplete(
+            t,
+            { input: q, near, types: type, excludeTypes: exclude, limit: limit ?? 10 },
+            mode,
+          ),
+      addresses(c.env.GEOCODER, q, limit ?? 10, type, exclude),
     ]);
     const places = withAddresses(found, addressed, limit ?? 10);
     return c.json(
       {
-        places: places.map(suggestion),
+        places: places.map((p) => suggestion(p, language)),
         source: sourceOf(version, places),
       },
       200,
-      { "Cache-Control": "public, max-age=300" },
+      CACHED,
     );
   });
 
@@ -367,7 +573,7 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/nearby",
     summary: "座標の周りの場所を近い順に返す",
-    description: `中心から半径 radius (m) の中の場所を近い順に返す。最寄りの駅は type=train_station、避難場所は type=evacuation_site のように種類で絞る。半径は ${MAX_RADIUS} m まで。公的な一覧に無い種類 (飲食店など) を含むとき (type を渡さないときも) は ${MAX_RADIUS_WITH_POI} m まで`,
+    description: `中心から半径 radius (m) の中の場所を近い順に返す。最寄りの駅は type=train_station、避難場所は type=evacuation_site のように種類で絞る。industry=7671 (喫茶店) のように日本標準産業分類でも絞れる。半径は ${MAX_RADIUS} m まで。公的な一覧に無い種類 (飲食店など) を含むとき (type を渡さないときも) は ${MAX_RADIUS_WITH_POI} m まで。lat・lng・radius の代わりに bbox を渡すと、地図の表示範囲の中の場所を範囲の中央に近い順に返す。続きは応答の next_page_token を page_token に渡して引く`,
     request: {
       query: z.object({
         lat: number("lat", -90, 90),
@@ -383,8 +589,23 @@ export const makeApp = (load: Load) => {
             type: "integer",
             description: "半径 (m)。既定は 500",
           } as never),
+        bbox: bboxParam,
         type: typeParam,
+        exclude_type: excludeTypeParam,
+        industry: industryParam,
         limit: limitParam(10),
+        language: languageParam,
+        page_token: z
+          .string()
+          .regex(/^\d+$/)
+          .transform(Number)
+          .pipe(z.number().int().min(0).max(MAX_OFFSET))
+          .optional()
+          .openapi({
+            param: { name: "page_token", in: "query" },
+            description:
+              "前の応答の next_page_token。ほかのパラメーターは前と同じにする。中身の形に頼らない",
+          } as never),
       }),
     },
     responses: {
@@ -398,6 +619,9 @@ export const makeApp = (load: Load) => {
                     distance_m: z.number().int().openapi({ description: "中心からの距離 (m)" }),
                   }),
                 ),
+                next_page_token: z.string().nullable().openapi({
+                  description: "続きがあれば、page_token に渡す値。無ければ null",
+                }),
                 source: Source,
               })
               .openapi("NearbyResponse"),
@@ -410,11 +634,29 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(nearbyRoute, async (c) => {
-    const { lat, lng, radius = 500, type, limit } = c.req.valid("query");
-    if (lat === undefined || lng === undefined) {
-      return fail(c, "invalid_request", "lat と lng を渡してください") as never;
+    const q = c.req.valid("query");
+    const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
+    const { lat, lng, bbox, type, industry } = q;
+    if (bbox !== undefined && (lat !== undefined || lng !== undefined || q.radius !== undefined)) {
+      return fail(
+        c,
+        "invalid_request",
+        "bbox と lat・lng・radius はどちらかだけ渡してください",
+      ) as never;
     }
-    if (withPoi(type) && radius > MAX_RADIUS_WITH_POI) {
+    const radius = q.radius ?? 500;
+    const area =
+      bbox !== undefined
+        ? { ...bboxCircle(bbox), bbox }
+        : lat !== undefined && lng !== undefined
+          ? { center: { lat, lng }, radius }
+          : undefined;
+    if (area === undefined) {
+      return fail(c, "invalid_request", "lat と lng か bbox を渡してください") as never;
+    }
+    const wide = bbox && tooWide(bbox, type);
+    if (wide) return fail(c, "invalid_request", wide) as never;
+    if (bbox === undefined && withPoi(type) && radius > MAX_RADIUS_WITH_POI) {
       return fail(
         c,
         "invalid_request",
@@ -422,19 +664,25 @@ export const makeApp = (load: Load) => {
       ) as never;
     }
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
-    const places = await nearby(await t.near(), {
-      center: { lat, lng },
-      radius,
+    const [offset, n] = [q.page_token ?? 0, q.limit ?? 10];
+    // 1 件多く読み、続きがあるかを見る
+    const found = await nearby(await t.near(), {
+      ...area,
       types: type,
-      limit: limit ?? 10,
+      excludeTypes: q.exclude_type,
+      industry,
+      limit: offset + n + 1,
     });
+    const places = found.slice(offset, offset + n);
     return c.json(
       {
-        places: places.map((p) => ({ ...suggestion(p), distance_m: p.distance_m })),
+        places: places.map((p) => ({ ...suggestion(p, language), distance_m: p.distance_m })),
+        next_page_token:
+          found.length > offset + n && offset + n <= MAX_OFFSET ? String(offset + n) : null,
         source: sourceOf(version, places),
       },
       200,
-      { "Cache-Control": "public, max-age=300" },
+      CACHED,
     );
   });
 
@@ -458,6 +706,10 @@ export const makeApp = (load: Load) => {
         description:
           "公的な一覧 (駅・学校・医療機関など) から作った場所だけが持つ種類。true の種類だけで絞った /v1/nearby は半径 " +
           `${MAX_RADIUS} m まで使える`,
+      }),
+      unattended: z.boolean().openapi({
+        description:
+          "人のいない設備 (自動販売機・ATM・駐車場・証明写真機など)。true の種類は type で名指ししたときだけ返す",
       }),
       description: z
         .string()
@@ -492,6 +744,7 @@ export const makeApp = (load: Load) => {
     path: "/v1/places/{place_id}",
     summary: "ID から場所の詳細を返す",
     request: {
+      query: z.object({ language: languageParam }),
       params: z.object({
         place_id: z
           .string()
@@ -518,12 +771,11 @@ export const makeApp = (load: Load) => {
 
   app.openapi(placeRoute, async (c) => {
     const id = await currentPlaceId(c.req.valid("param").place_id);
+    const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
     if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
-    return c.json({ place: detail(p), source: sourceOf(version, [p]) }, 200, {
-      "Cache-Control": "public, max-age=300",
-    });
+    return c.json({ place: detail(p, language), source: sourceOf(version, [p]) }, 200, CACHED);
   });
 
   const batchRoute = createRoute({
@@ -532,6 +784,7 @@ export const makeApp = (load: Load) => {
     summary: "ID から場所の詳細をまとめて返す",
     description: `ID を 1 回に ${BATCH_MAX} 件まで JSON の place_ids で渡す。結果は渡した ID と同じ順・同じ数で返し、無い ID はその要素を error にする`,
     request: {
+      query: z.object({ language: languageParam }),
       body: {
         content: {
           "application/json": {
@@ -562,13 +815,16 @@ export const makeApp = (load: Load) => {
 
   app.openapi(batchRoute, async (c) => {
     const ids = await Promise.all(c.req.valid("json").place_ids.map(currentPlaceId));
+    const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const found = await readPlaces(await t.place(), [...new Set(ids)]);
     return c.json(
       {
         results: ids.map((id) => {
           const p = found.get(id);
-          return p ? { place: detail(p) } : errorBody("not_found", "その ID の場所はありません");
+          return p
+            ? { place: detail(p, language) }
+            : errorBody("not_found", "その ID の場所はありません");
         }),
         source: sourceOf(version, [...found.values()]),
       },
@@ -590,7 +846,7 @@ export const makeApp = (load: Load) => {
     openapi: "3.1.0",
     security: [{ ApiKeyQuery: [] }, { ApiKeyBearer: [] }, {}],
     info: {
-      title: "Queria Places Search",
+      title: "Queria Places",
       version: API_VERSION,
       description: [
         "日本の地名 (都道府県・市区町村・町字)・駅・施設を引くAPI。合併などで無くなった旧市町村は検索に出さず、/v1/places/{place_id} でだけ引ける。",
@@ -615,7 +871,7 @@ export const makeApp = (load: Load) => {
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Queria Places Search API</title>
+  <title>Queria Places API</title>
   </head>
   <body>
   <script id="api-reference" data-url="/openapi.json"></script>

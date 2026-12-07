@@ -3,6 +3,7 @@
 import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl-js";
 
 import { fold } from "./fold";
+import { typeFilter } from "./types";
 
 /** 候補 1 件。place_key・place_top の行のうち、答えに使う列 */
 export type Place = {
@@ -11,12 +12,22 @@ export type Place = {
   source: string;
   kind: "prefecture" | "city" | "former_city" | "town" | "station" | "poi";
   name: string;
+  /** 英語・中国語 (簡体字・繁体字)・韓国語の名前 (Wikidata)。列を足す前の索引には無い */
+  name_en?: string | null;
+  name_zh_hans?: string | null;
+  name_zh_hant?: string | null;
+  name_ko?: string | null;
   address: string | null;
+  /** 所在地のローマ字。列を足す前の索引には無い */
+  address_en?: string | null;
   lng: number;
   lat: number;
   primary_type: string;
   importance: number;
 };
+
+/** 日本語でない名前の列 */
+export const OTHER_NAME_COLUMNS = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"] as const;
 
 type KeyRow = Place & { key: string; whole: boolean };
 
@@ -32,6 +43,8 @@ export type Query = {
   near?: { lng: number; lat: number };
   /** primary_type がこのどれかの候補だけを返す */
   types?: readonly string[];
+  /** primary_type がこのどれかの候補を除く */
+  excludeTypes?: readonly string[];
   limit: number;
 };
 
@@ -40,7 +53,9 @@ export const PLACE_COLUMNS = [
   "source",
   "kind",
   "name",
+  ...OTHER_NAME_COLUMNS,
   "address",
+  "address_en",
   "lng",
   "lat",
   "primary_type",
@@ -120,7 +135,9 @@ const readAll = async <T>(
   condition: Condition,
   columns: string[],
 ): Promise<T[]> =>
-  (await Promise.all(files.map((f) => readWhere<T>(f, column, condition, columns)))).flat();
+  (
+    await Promise.all(files.map((f) => readWhere<T>(f, column, condition, present(f, columns))))
+  ).flat();
 
 type Scored = { place: Place; score: number };
 
@@ -142,14 +159,19 @@ const answer = (rows: Scored[], limit: number): Place[] =>
     .slice(0, limit)
     .map((r) => r.place);
 
-/** 2 語目以降がすべて名前か所在地に含まれる */
+/** ファイルにある列だけにする。列を足す前の索引も読めるように */
+export const present = (f: ParquetFile, columns: string[]): string[] =>
+  f.columns ? columns.filter((c) => f.columns?.some((t) => t.name === c)) : columns;
+
+/** 2 語目以降がすべて名前 (どの言語でも) か所在地に含まれる */
 const matchesRest = (place: Place, rest: string[]): boolean => {
-  const text = fold(place.name + (place.address ?? ""));
+  const names = OTHER_NAME_COLUMNS.map((c) => place[c] ?? "").join(" ");
+  const text = fold(place.name + names + (place.address ?? "") + (place.address_en ?? ""));
   return rest.every((t) => text.includes(t));
 };
 
 const keep = (q: Query, rest: string[]) => (place: Place) =>
-  (q.types === undefined || q.types.includes(place.primary_type)) && matchesRest(place, rest);
+  typeFilter(q.types, q.excludeTypes)(place.primary_type) && matchesRest(place, rest);
 
 /** 行から答えに使う列だけを取る */
 const placeOf = (r: Place): Place => ({
@@ -157,7 +179,12 @@ const placeOf = (r: Place): Place => ({
   source: r.source,
   kind: r.kind,
   name: r.name,
+  name_en: r.name_en ?? null,
+  name_zh_hans: r.name_zh_hans ?? null,
+  name_zh_hant: r.name_zh_hant ?? null,
+  name_ko: r.name_ko ?? null,
   address: r.address,
+  address_en: r.address_en ?? null,
   lng: r.lng,
   lat: r.lat,
   primary_type: r.primary_type,
@@ -207,38 +234,51 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
   const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
   const filter = keep(q, rest);
 
-  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
-  if (matches > mode.maxRangeRows) {
-    const top = await readAll<Place & { score: number }>(await index.top(), "prefix", head, [
-      ...PLACE_COLUMNS,
-      "score",
-    ]);
-    if (top.length > 0) {
-      return answer(
-        top
-          .filter(filter)
-          // place_top の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
-          .map((r) => ({
-            place: placeOf(r),
-            score: score(r.score, false, km(r), mode.distanceWeight),
-          })),
-        q.limit,
-      );
-    }
-  }
-
-  const rows = await readAll<KeyRow>(files, "key", { prefix: head }, [
-    "key",
-    "whole",
-    ...PLACE_COLUMNS,
-  ]);
-  return answer(
+  const scoreKeys = (rows: KeyRow[]): Scored[] =>
     rows
       .filter((r) => filter(r))
       .map((r) => ({
         place: placeOf(r),
         score: score(r.importance, r.whole && r.key === head, km(r), mode.distanceWeight),
-      })),
+      }));
+
+  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
+  if (matches > mode.maxRangeRows) {
+    // place_top は中心を見ずに並べた上位 20 件なので、全国に同じ名前の店が多いチェーン (「スタバ」) では、
+    // 中心の近くの店が入らない。中心があれば、入力とキーがちょうど同じ行も読み、近い順に混ぜる
+    const [top, exactRows] = await Promise.all([
+      index
+        .top()
+        .then((f) =>
+          readAll<Place & { score: number }>(f, "prefix", head, [...PLACE_COLUMNS, "score"]),
+        ),
+      q.near && rangeRows(files, head) <= MAX_RANGE_ROWS
+        ? readAll<KeyRow>(files, "key", head, ["key", "whole", ...PLACE_COLUMNS])
+        : Promise.resolve([]),
+    ]);
+    const exact = scoreKeys(exactRows);
+    // place_top に無い接頭辞は、キーがちょうど同じ行だけで答えず、前方一致で読み直す
+    if (top.length > 0) {
+      return answer(
+        [
+          ...top
+            .filter(filter)
+            // place_top の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
+            .map((r) => ({
+              place: placeOf(r),
+              score: score(r.score, false, km(r), mode.distanceWeight),
+            })),
+          ...exact,
+        ],
+        q.limit,
+      );
+    }
+  }
+
+  return answer(
+    scoreKeys(
+      await readAll<KeyRow>(files, "key", { prefix: head }, ["key", "whole", ...PLACE_COLUMNS]),
+    ),
     q.limit,
   );
 };

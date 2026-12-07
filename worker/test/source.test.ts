@@ -18,20 +18,32 @@ const recording = (status: number) => {
 describe("datasetStore", () => {
   it("data.queria.io のデータセットの URL を、渡したヘッダーを付けて読む", async () => {
     const { calls, fetch } = recording(200);
-    const store = datasetStore("queria/places_search", {
+    const store = datasetStore("queria/places", {
       fetch,
       headers: { Authorization: "Bearer qk_test" },
     });
     expect(await store.text("refs/heads/main")).toBe("01a22a7f");
-    expect(calls[0]?.url).toBe(
-      "https://data.queria.io/datasets/queria/places_search/refs/heads/main",
-    );
+    expect(calls[0]?.url).toBe("https://data.queria.io/datasets/queria/places/refs/heads/main");
     expect(calls[0]?.headers.get("Authorization")).toBe("Bearer qk_test");
+  });
+
+  it("自分の R2 バケットを渡すと、datasets/<データセット>/ の下を読み、data.queria.io は読まない", async () => {
+    const keys: string[] = [];
+    const bucket = {
+      head: async () => null,
+      get: async (key: string) => {
+        keys.push(key);
+        return { text: async () => "01a22a7f" };
+      },
+    } as unknown as R2Bucket;
+    const store = datasetStore("queria/places", bucket);
+    expect(await store.text("refs/heads/main")).toBe("01a22a7f");
+    expect(keys).toEqual(["datasets/queria/places/refs/heads/main"]);
   });
 
   it.each([401, 403, 429, 503])("%i は Unavailable にする", async (status) => {
     const { fetch } = recording(status);
-    const store = datasetStore("queria/places_search", { fetch });
+    const store = datasetStore("queria/places", { fetch });
     await expect(store.range("data/a.parquet", 0, 8)).rejects.toBeInstanceOf(Unavailable);
   });
 });
@@ -51,7 +63,7 @@ describe("行グループを読めないとき", () => {
     };
     const tables = await fixture(store);
     broken = true;
-    const app = makeApp(async () => ({ version: "places_search-20261130-test", tables }));
+    const app = makeApp(async () => ({ version: "places-20261130-test", tables }));
     const res = await app.request("/v1/autocomplete?q=しんじゅく", {}, { DATASET: "" });
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ error: { code: "internal" } });
@@ -92,13 +104,13 @@ describe("loadTables", () => {
     };
     const load = () => loadTables("test/refs", { fetch: repo(state) }, noCache, waitUntil);
     const first = await load();
-    expect(first.version).toBe("places_search-20261130-01a22e95");
+    expect(first.version).toBe("places-20261130-01a22e95");
     expect(await load()).toBe(first);
     await Promise.all(pending);
     state.main = V2;
     expect(await load()).toBe(first);
     await Promise.all(pending);
-    expect((await load()).version).toBe("places_search-20261201-01a22e95");
+    expect((await load()).version).toBe("places-20261201-01a22e95");
   });
 });
 

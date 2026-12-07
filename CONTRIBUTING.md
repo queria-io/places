@@ -1,6 +1,6 @@
 # 開発への参加
 
-不具合の報告と改善の提案は [Issues](https://github.com/queria-io/places-search/issues) で受け付けています。PR も歓迎します。
+不具合の報告と改善の提案は [Issues](https://github.com/queria-io/places/issues) で受け付けています。PR も歓迎します。
 
 ## API（`worker/`）
 
@@ -21,11 +21,11 @@ pnpm dev
 curl -G http://localhost:8787/v1/autocomplete --data-urlencode "q=しんじゅく"
 ```
 
-手元の設定は `worker/wrangler.dev.jsonc` です。索引は `https://data.queria.io/datasets/queria/places_search/` から HTTP の Range で読みます。data.queria.io の上限は IP アドレスごとに 1 分 300 回のファイルの読みです。手元ではジオコーダーを呼ばないので、住所の候補は返しません。
+手元の設定は `worker/wrangler.dev.jsonc` です。写しを作らずに済むよう、索引は `https://data.queria.io/datasets/queria/places/` から HTTP の Range で読みます。試した検索に要る範囲だけを読むので、data.queria.io の上限（IP アドレスごとに 1 分 300 回のファイルの読み）にはふつう当たりません。手元ではジオコーダーを呼ばないので、住所の候補は返しません。
 
 ### デプロイ
 
-Cloudflare の Workers Builds が、`main` に入った変更を `npx wrangler deploy` で本番（`queria-places-search`）にデプロイします。PR をマージすると本番に出ます。`main` 以外のブランチへの push では `npx wrangler versions upload` を実行し、本番に出さないバージョン（プレビューの URL）だけを作ります。どちらもルートは `worker/` で、ビルドのコマンドはありません。
+Cloudflare の Workers Builds が、`main` に入った変更を `npx wrangler deploy` で本番（`queria-places`）にデプロイします。PR をマージすると本番に出ます。`main` 以外のブランチへの push では `npx wrangler versions upload` を実行し、本番に出さないバージョン（プレビューの URL）だけを作ります。どちらもルートは `worker/` で、ビルドのコマンドはありません。
 
 Worker は索引を `refs/heads/main` が指すバージョンから読むので、Sync（`.github/workflows/sync.yml`、Actions では Apply）で索引が新しくなってもデプロイは要りません。索引の列やファイルの分け方を変えるときは、索引の変更と Worker の変更を同じ PR に入れます。マージすると Worker はすぐにデプロイされますが、索引は Sync が終わるまで前のバージョンのままです。そのあいだも答えを返すには、Worker を前の索引と新しい索引の両方を読めるようにしてマージし、Sync が終わってから前の索引の読み方を消す PR を出します。
 
@@ -35,7 +35,7 @@ Worker は索引を `refs/heads/main` が指すバージョンから読むので
 
 次のものは、片方だけ変えないでください。
 
-- 正規化の規則: `places_search/fold.py` と `worker/src/fold.ts`。`cases/fold.json` に例を足して両方でテストします
+- 正規化の規則: `places/fold.py` と `worker/src/fold.ts`。`cases/fold.json` に例を足して両方でテストします
 - 表の列・並び・行グループ（`dbt_project.yml` と各モデルの ORDER BY）と、`worker/src/` の読み方
 - 場所の ID（`models/main/mart/place.sql` の place_id）は利用者の手元に保存されます。作り方を変えないでください
 

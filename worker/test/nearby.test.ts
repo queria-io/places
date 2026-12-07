@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cellsAround, morton, withPoi } from "../src/nearby";
+import { bboxCircle, cellsAround, morton, withPoi } from "../src/nearby";
 
 describe("morton", () => {
   it("x を偶数ビット、y を奇数ビットに並べる (place_near.sql と同じ)", () => {
@@ -27,5 +27,14 @@ describe("cellsAround", () => {
   it("飲食店などを含めば POI も読む", () => {
     expect(withPoi(["cafe"])).toBe(true);
     expect(withPoi(["evacuation_site", "hospital"])).toBe(false);
+  });
+});
+
+describe("bboxCircle", () => {
+  it("範囲の中央を中心に、角までを半径にする", () => {
+    const { center, radius } = bboxCircle([139.69, 35.68, 139.71, 35.7]);
+    expect(center).toEqual({ lng: 139.7, lat: 35.69 });
+    expect(radius).toBeGreaterThan(1400);
+    expect(radius).toBeLessThan(1500);
   });
 });

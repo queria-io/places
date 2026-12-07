@@ -1,12 +1,14 @@
 """Search keys of the places. One row is one key of one place, sorted by key.
 
-The Worker reads the rows whose key starts with the folded input (places_search/fold.py and
+The Worker reads the rows whose key starts with the folded input (places/fold.py and
 worker/src/fold.ts). Each place gets keys for its name, for the usual short forms of the name
 (新宿区 → 新宿, 大字三沢 → 三沢, 新宿駅 → 新宿), and for the readings of those. Readings come from the
 address base registry for prefectures, cities and towns, and from Sudachi for the others
 (stations and facilities). Former municipalities get no keys: search finds the places that exist now. Each place also gets keys from each later word of its name
-(split by Sudachi), so that a word in the middle of a name finds it. Places that
-another source already holds (place_same) get no keys. Each row also carries what an autocomplete answer shows, so one read answers a query.
+(split by Sudachi), so that a word in the middle of a name finds it. Names in English, Chinese and Korean
+(from Wikidata) are keys too. Places that
+another source already holds (place_same) get no keys. A store of a chain also gets keys for the
+chain's name and its other names (スタバ, マック) from reference/brand_alias.csv. Each row also carries what an autocomplete answer shows, so one read answers a query.
 """
 
 import re
@@ -14,9 +16,14 @@ import re
 import pyarrow as pa
 from sudachipy import Dictionary, SplitMode
 
-from places_search.fold import fold
+from places.brand import brand_aliases
+from places.fold import fold
 
-COLUMNS = ["place_id", "source", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
+# Names in other languages (from Wikidata). Each is a whole key of its own, and an answer can show it
+OTHER_NAMES = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"]
+COLUMNS = [
+    "place_id", "source", "kind", "name", *OTHER_NAMES, "address", "address_en", "reading", "lng", "lat", "primary_type", "importance",
+]
 
 _PREF_SUFFIX = re.compile(r"(都|府|県)$")
 _PREF_READING_SUFFIX = re.compile(r"(ト|フ|ケン)$")
@@ -86,8 +93,18 @@ def has_keys(kind: str) -> bool:
     return kind != "former_city"
 
 
-def keys_of(kind: str, name: str, reading: str | None, read, later_words=_later_words_by_space) -> list[tuple[str, bool]]:
-    """Keys of one place. whole is false for a key that starts at a later word of the name."""
+def keys_of(
+    kind: str,
+    name: str,
+    reading: str | None,
+    read,
+    later_words=_later_words_by_space,
+    brand: str | None = None,
+    aliases: dict[str, list[str]] | None = None,
+    other_names: list[str | None] | None = None,
+) -> list[tuple[str, bool]]:
+    """Keys of one place. whole is false for a key that starts at a later word of the name. The chain's name
+    and other names are whole: a store answers スタバ as fully as one named スタバ does."""
     forms = _short_forms(kind, name, reading)
     if reading is None:
         # Without a reading from the registry, read the shortest form (新宿駅 → 新宿 → シンジュク)
@@ -103,38 +120,62 @@ def keys_of(kind: str, name: str, reading: str | None, read, later_words=_later_
         k = fold(rest)[:KEY_LENGTH]
         if len(k) >= 2:
             keys.setdefault(k, False)
+    # The chain's name, its reading and its other names (CoCo壱番屋 → ココイチバンヤ, ココイチ). Only when the name
+    # has the chain's name or one of its other names in it (ドコモショップ for NTTドコモ, ENEOS for エネオス): a store
+    # matched to the wrong chain does not turn up under that chain. Aliases are looked up by the folded brand
+    texts = [brand, *(aliases or {}).get(fold(brand), [])] if brand else []
+    folded_name = fold(name)
+    if any(fold(t) and fold(t) in folded_name for t in texts):
+        for text in texts:
+            for k in (fold(text)[:KEY_LENGTH], fold(read(text))[:KEY_LENGTH]):
+                if len(k) >= 2:
+                    keys[k] = True
+    # Names in other languages (Tokyo Tower, 东京塔, 도쿄 타워) and their later words (Kokugikan)
+    for other in filter(None, other_names or []):
+        k = fold(other)[:KEY_LENGTH]
+        if k:
+            keys[k] = True
+        for rest in _later_words_by_space(other):
+            k = fold(rest)[:KEY_LENGTH]
+            if len(k) >= 2:
+                keys.setdefault(k, False)
     return list(keys.items())
 
 
 def model(dbt, session):
     dbt.config(materialized="table")
-    places = dbt.ref("place").to_arrow_table().select(COLUMNS)
+    place = dbt.ref("place")
+    # Python holds only what the keys are made from. The rest of each row is joined and sorted in DuckDB,
+    # which can spill to disk: the keys repeat each place's row several times
+    made_from = ("place_id", "kind", "name", "reading", "brand", *OTHER_NAMES)
+    places = place.project(", ".join(made_from)).to_arrow_table()
     # Leave out the places another source already holds (place_same)
     left_out = dbt.ref("place_same")
-    same = set(left_out.to_arrow_table()["place_id"].to_pylist())
-    places = places.filter(
-        pa.array(
-            [
-                p not in same and has_keys(k)
-                for p, k in zip(places["place_id"].to_pylist(), places["kind"].to_pylist())
-            ]
-        )
-    )
-    read, later_words = _reader(), _splitter()
-    index, keys, wholes = [], [], []
-    columns = zip(*(places[c].to_pylist() for c in ("kind", "name", "reading")))
-    for i, (kind, name, reading) in enumerate(columns):
-        for key, whole in keys_of(kind, name, reading, read, later_words):
-            index.append(i)
+    same = set(left_out.project("place_id").to_arrow_table()["place_id"].to_pylist())
+    read, later_words, aliases = _reader(), _splitter(), brand_aliases()
+    ids, keys, wholes = [], [], []
+    for place_id, kind, name, reading, brand, *others in zip(*(places[c].to_pylist() for c in made_from)):
+        if place_id in same or not has_keys(kind):
+            continue
+        for key, whole in keys_of(kind, name, reading, read, later_words, brand, aliases, others):
+            ids.append(place_id)
             keys.append(key)
             wholes.append(whole)
-    rows = places.take(pa.array(index, pa.int64()))
-    rows = (
-        rows.add_column(0, "key", pa.array(keys, pa.string()))
-        .add_column(1, "whole", pa.array(wholes))
-        .append_column("key_bucket", pa.array([key_bucket(k) for k in keys], pa.int8()))
+    del places, same
+    keyed = session.from_arrow(
+        pa.table(
+            {
+                "key_place_id": pa.array(ids, pa.string()),
+                "key": pa.array(keys, pa.string()),
+                "whole": pa.array(wholes, pa.bool_()),
+                "key_bucket": pa.array([key_bucket(k) for k in keys], pa.int8()),
+            }
+        )
     )
+    del ids, keys, wholes
     # One file's rows in a row: DuckDB keeps the order within a file only when the files are not interleaved
-    return rows.sort_by(
-        [("key_bucket", "ascending"), ("key", "ascending"), ("importance", "descending"), ("place_id", "ascending")]
+    return (
+        keyed.join(place.project(", ".join(COLUMNS)), "key_place_id = place_id::VARCHAR")
+        .project(", ".join(["key", "whole", *COLUMNS, "key_bucket"]))
+        .order("key_bucket, key, importance DESC, place_id")
     )

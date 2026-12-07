@@ -1,10 +1,12 @@
 {
-  "name": "places-search",
+  "name": "places",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "wrangler dev -c wrangler.dev.jsonc",
+    "self-host": "wrangler deploy -c wrangler.self-host.jsonc",
+    "mirror": "uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/places/ s3://${R2_BUCKET:-places-data}/datasets/queria/places/",
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -13,7 +15,7 @@
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",
-    "@queria-io/fdl-js": "^0.22.0",
+    "@queria-io/fdl-js": "^0.22.1",
     "hono": "^4.13.14",
     "zod": "^4.6.7"
   },

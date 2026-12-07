@@ -13,6 +13,14 @@ city_population AS (
     SELECT code5, sum(jinko) AS population FROM small_area GROUP BY code5
 ),
 
+-- 都道府県・市区町村の Wikidata の項目。全国地方公共団体コード (P429) と名前が同じもの (都庁などの同じコードの項目を除く)
+wikidata_lg AS (
+    SELECT lg_code, name, min(wikidata_id) AS wikidata_id
+    FROM {{ ref('stg_wikidata_place') }}
+    WHERE lg_code IS NOT NULL
+    GROUP BY lg_code, name
+),
+
 pref AS (
     SELECT
         'pref-' || p.pref_code AS source_key,
@@ -26,8 +34,10 @@ pref AS (
         'prefecture' AS primary_type,
         NULL AS lines,
         log10(1 + (SELECT sum(population) FROM city_population c WHERE left(c.code5, 2) = p.pref_code))
-            AS importance
+            AS importance,
+        w.wikidata_id
     FROM {{ ref('stg_address_br_pref') }} AS p
+    LEFT JOIN wikidata_lg AS w ON w.lg_code = p.lg_code AND w.name = p.pref_name
     WHERE p.geometry IS NOT NULL
 ),
 
@@ -57,8 +67,10 @@ city AS (
              INNER JOIN wards AS d ON d.lg_code_5 = w.code5
              WHERE d.pref_name = c.pref_name AND d.city_name = c.city_name AND c.ward_name IS NULL),
             0
-        )) AS importance
+        )) AS importance,
+        w.wikidata_id
     FROM {{ ref('stg_address_br_city') }} AS c
+    LEFT JOIN wikidata_lg AS w ON w.lg_code = c.lg_code AND w.name = c.city_name || coalesce(c.ward_name, '')
     WHERE c.geometry IS NOT NULL
 ),
 
@@ -128,6 +140,21 @@ station_group AS (
     GROUP BY s.station_group_code
 ),
 
+-- 駅の Wikidata の項目。種類が駅・停留場で、名前が同じ (「駅」を付けて比べる) 800m 以内の項目のうち最も近いもの
+wikidata_station AS (
+    SELECT g.station_group_code, w.wikidata_id
+    FROM station_group AS g
+    INNER JOIN {{ ref('stg_wikidata_place') }} AS w
+        ON w.is_station
+        AND w.name = CASE WHEN g.name LIKE '%駅' THEN g.name ELSE g.name || '駅' END
+        AND abs(w.lat - g.lat) < 0.008 AND abs(w.lng - g.lng) < 0.01
+    WHERE 6371000 * radians(sqrt(power((w.lng - g.lng) * cos(radians(g.lat)), 2) + power(w.lat - g.lat, 2))) <= 800
+    QUALIFY row_number() OVER (
+        PARTITION BY g.station_group_code
+        ORDER BY power((w.lng - g.lng) * cos(radians(g.lat)), 2) + power(w.lat - g.lat, 2), w.wikidata_id
+    ) = 1
+),
+
 station AS (
     SELECT
         'station-' || g.station_group_code AS source_key,
@@ -142,9 +169,11 @@ station AS (
         g.lat,
         'train_station' AS primary_type,
         g.lines,
-        log10(1 + g.passengers) AS importance
+        log10(1 + g.passengers) AS importance,
+        w.wikidata_id
     FROM station_group AS g
     LEFT JOIN {{ ref('stg_nlftp_municipality') }} AS m ON ST_Contains(m.geometry, ST_Point(g.lng, g.lat))
+    LEFT JOIN wikidata_station AS w USING (station_group_code)
     QUALIFY row_number() OVER (PARTITION BY g.station_group_code ORDER BY m.lg_code) = 1
 ),
 
@@ -279,14 +308,31 @@ store AS (
             ELSE coalesce(s.basic_category, 'point_of_interest')
         END AS primary_type,
         NULL AS lines,
-        -- 公的な一覧の施設は 1.5、台帳・公式の店舗一覧だけの店は 1.0、Overture と対応した店は Overture の確からしさ
+        -- Wikidata の項目と対応した場所は 2.0 (Wikidata だけの landmark と同じ)、公的な一覧の施設は 1.5、
+        -- 台帳・公式の店舗一覧だけの店は 1.0、Overture と対応した店は Overture の確からしさ
         CASE
+            WHEN s.wikidata_id IS NOT NULL THEN 2.0
             WHEN s.list_source IS NOT NULL THEN 1.5
             WHEN s.overture_id IS NULL THEN 1.0
             ELSE s.overture_confidence
         END AS importance,
         -- 元のデータにコードが無く、ID を名前から作った場所。名前が変わると ID も変わる
-        s.list_source IS NOT NULL AND s.list_code IS NULL AS id_from_name
+        s.list_source IS NOT NULL AND s.list_code IS NULL AS id_from_name,
+        -- 詳細の属性。poi の列をそのまま使う。店以外の場所は NULL
+        s.phone,
+        s.websites,
+        s.alltheplaces_brand AS brand,
+        s.industry_code,
+        s.industry_detail_code,
+        s.industry_detail_name,
+        s.opening_hours,
+        s.wikidata_id,
+        -- チェーンの Wikidata の項目。店の名前にチェーンの名前があるときだけ (別のチェーンに対応した店や運営会社の
+        -- 名前の行に、そのチェーンの英語名を付けない)。ハイフン・中黒・空白は比べない (セブンイレブン)
+        CASE
+            WHEN strpos(regexp_replace(s.name, '[-－‐・･\s　]', '', 'g'), regexp_replace(s.alltheplaces_brand, '[-－‐・･\s　]', '', 'g')) > 0
+                THEN s.brand_wikidata
+        END AS brand_wikidata
     FROM {{ ref('stg_poi_place') }} AS s
     LEFT JOIN list_source AS l ON l.list_source = s.list_source
     LEFT JOIN alltheplaces_type AS a ON a.category = s.alltheplaces_category
@@ -313,25 +359,66 @@ landmark AS (
         any_value(l.local_government_code) AS lg_code,
         avg(l.longitude) AS lng,
         avg(l.latitude) AS lat,
-        any_value(CASE source
-            WHEN 'bus' THEN 'bus_stop' WHEN 'lake' THEN 'lake' WHEN 'evacuation' THEN 'evacuation_site'
+        -- 人のいない設備 (unattended_kind) は設備の種類にする。types.json で unattended の種類は、Worker が
+        -- type で名指ししたときだけ返す
+        any_value(CASE
+            WHEN source = 'bus' THEN 'bus_stop' WHEN source = 'lake' THEN 'lake'
+            WHEN source = 'evacuation' THEN 'evacuation_site'
+            WHEN unattended_kind = 'atm' THEN 'atm' WHEN unattended_kind = 'parking' THEN 'parking'
+            WHEN unattended_kind = 'locker' THEN 'parcel_locker' WHEN unattended_kind = 'kiosk' THEN 'rental_kiosk'
+            WHEN unattended_kind = 'photo_booth' THEN 'photo_booth'
+            WHEN unattended_kind IS NOT NULL THEN 'unattended_facility'
             ELSE coalesce(basic_category, 'point_of_interest')
         END) AS primary_type,
         NULL AS lines,
+        -- Wikidata の行は日本語版ウィキペディアに記事のある場所なので、Overture の施設 (確信度 0〜1) より上に並べる
         any_value(CASE source
-            WHEN 'bus' THEN 1.0 WHEN 'lake' THEN 3.0 WHEN 'evacuation' THEN 1.5 ELSE overture_confidence
+            WHEN 'bus' THEN 1.0 WHEN 'lake' THEN 3.0 WHEN 'evacuation' THEN 1.5 WHEN 'wikidata' THEN 2.0
+            ELSE coalesce(overture_confidence, 0)
         END) AS importance,
-        any_value(source IN ('bus', 'lake')) AS id_from_name
+        any_value(source IN ('bus', 'lake')) AS id_from_name,
+        any_value(l.wikidata_id) AS wikidata_id
     FROM {{ ref('stg_poi_landmark') }} AS l
     LEFT JOIN {{ ref('stg_address_br_city') }} AS c ON c.lg_code = l.local_government_code
     GROUP BY 1
 ),
 
+-- Wikidata の項目の画像 (P18) の 1 枚目 (推奨のランクを先に)。人が写っている印 (personality) のある画像は使わない。
+-- 縮小画像 (幅 640px) の URL と、表示に要る作者・ライセンス・元のページを持つ
+photo AS (
+    SELECT
+        i.wikidata_id,
+        f.thumbnail_url AS photo_url,
+        f.thumbnail_width AS photo_width,
+        f.thumbnail_height AS photo_height,
+        f.artist AS photo_author,
+        f.license AS photo_license,
+        f.license_url AS photo_license_url,
+        f.source_url AS photo_source_url
+    FROM {{ ref('stg_wikidata_image') }} AS i
+    JOIN {{ ref('stg_commons_file') }} AS f USING (file_name)
+    WHERE f.thumbnail_url IS NOT NULL AND f.license IS NOT NULL AND NOT list_contains(f.restrictions, 'personality')
+    QUALIFY row_number() OVER (PARTITION BY i.wikidata_id ORDER BY i.preferred DESC, i.ordinal) = 1
+),
+
 poi AS (
-    SELECT * FROM (SELECT * FROM store UNION ALL BY NAME SELECT * FROM landmark)
+    SELECT * FROM (
+        SELECT p.*, photo.* EXCLUDE (wikidata_id)
+        FROM (SELECT * FROM store UNION ALL BY NAME SELECT * FROM landmark) AS p
+        LEFT JOIN photo USING (wikidata_id)
+    )
     -- 公的な一覧のある種類 (types.json の listed: 駅・学校・病院と診療所・公民館など) は、一覧に載らない行を載せない
     WHERE NOT ((source_key LIKE 'overture-%' OR source_key LIKE 'poi-%')
         AND primary_type IN (SELECT type FROM read_json('reference/types.json') WHERE listed))
+),
+
+-- 市区町村のローマ字 (アドレス・ベース・レジストリ)。小さい単位から書く ("Chiyoda-ku, Tokyo")
+city_roma AS (
+    SELECT
+        lg_code,
+        concat_ws(', ', ward_name_roma, city_name_roma, county_name_roma, pref_name_roma) AS area_en,
+        concat_ws(', ', county_name_roma, pref_name_roma) AS above_en
+    FROM {{ ref('stg_address_br_city') }}
 )
 
 -- source_key は種類と元のデータのコード (station-003766、overture-<GERS ID>)。
@@ -348,7 +435,15 @@ FROM (
     SELECT
         split_part(source_key, '-', 1) AS source,
         substr(source_key, strpos(source_key, '-') + 1) AS source_id,
-        *
+        * EXCLUDE (area_en, above_en, brand_wikidata, name_qid),
+        -- 所在地のローマ字。日本語の所在地と同じ範囲 (市区町村の行は都道府県と郡、ほかは都道府県から市区町村まで)。
+        -- 旧市町村は当時の名前のローマ字が無いので NULL
+        CASE kind
+            WHEN 'city' THEN nullif(above_en, '')
+            WHEN 'prefecture' THEN NULL
+            WHEN 'former_city' THEN NULL
+            ELSE area_en
+        END AS address_en
     FROM (
         SELECT * FROM pref
         UNION ALL BY NAME SELECT * FROM city
@@ -356,6 +451,11 @@ FROM (
         UNION ALL BY NAME SELECT * FROM former_city
         UNION ALL BY NAME SELECT * FROM station
         UNION ALL BY NAME SELECT * FROM poi
-    )
+    ) AS u
+    -- 日本語でない名前 (英語・中国語・韓国語) は Wikidata の項目の名前。項目の無いチェーンの店はチェーンの名前
+    -- (セブン-イレブン 新宿3丁目店 → 7-Eleven)。支店名は訳せないので付けない
+    LEFT JOIN (SELECT wikidata_id AS name_qid, * EXCLUDE (wikidata_id) FROM {{ ref('stg_wikidata_name') }}) AS n
+        ON n.name_qid = coalesce(u.wikidata_id, u.brand_wikidata)
+    LEFT JOIN city_roma USING (lg_code)
 )
 ORDER BY place_id

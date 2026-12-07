@@ -1,8 +1,8 @@
-# Queria Places Search
+# Queria Places
 
 日本の地名（都道府県・市区町村・町字）、駅、施設を、入力の途中から引く API です。合併などで無くなった旧市町村は検索の候補に出さず、`/v1/places/{id}` でだけ引けます。地図の検索欄の候補と、座標の周りの場所（最寄りの駅・避難場所など）を返します。
 
-このリポジトリは、Queria が運用する API（places.queria.io）のソースです。places-search.queria.io でも同じ API を受けます。
+このリポジトリは、Queria が運用する API（places.queria.io）のソースです。自分の Cloudflare アカウントで同じ API を動かすこともできます（[セルフホスト](#セルフホスト)）。
 
 - API の説明: https://places.queria.io/docs
 - API 仕様（OpenAPI）: https://places.queria.io/openapi.json
@@ -16,12 +16,14 @@ curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000
 
 | パス | 内容 |
 | --- | --- |
-| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）からも引く。住所の途中（「千代田区紀尾井町1」）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` で引いて後ろに足す。`lat`・`lng` を渡すと近い候補を先に並べる |
-| `GET /v1/search` | `/v1/autocomplete` と同じ索引で引く。`lat`・`lng` を渡すと近さを強く効かせて並べる（「病院」「公園」を地図の中心の近くから） |
-| `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`type` で種類を絞る |
+| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）、チェーンの名前と略称（「スタバ」「マック」）からも引く。住所の途中（「千代田区紀尾井町1」）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` で引いて後ろに足す。`lat`・`lng` を渡すと近い候補を先に並べる |
+| `GET /v1/search` | `/v1/autocomplete` と同じ索引で引く。`lat`・`lng` を渡すと近さを強く効かせて並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `lat`・`lng` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す。`bbox` を渡すとその範囲の中から引く |
+| `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`lat`・`lng`・`radius` の代わりに `bbox`（西,南,東,北）で地図の表示範囲を渡せる。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞り、`exclude_type` で種類を除く。続きは応答の `next_page_token` を `page_token` に渡して引く |
 | `GET /v1/types` | 場所の種類（`type`）の一覧と表示名を返す。一覧は [`reference/types.json`](reference/types.json) |
-| `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典）を返す |
+| `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典、店と施設は電話番号・Web サイト・ブランド・日本標準産業分類、チェーンの店は営業時間）を返す |
 | `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
+
+`/v1/autocomplete`・`/v1/search`・`/v1/nearby` の `type`（この種類だけ）と `exclude_type`（この種類を除く）は、`type=cafe&type=restaurant` のように繰り返して複数の種類を渡せます。人のいない設備（自動販売機・ATM・駐車場・宅配ロッカー・証明写真機など、`/v1/types` の `unattended` が true の種類）は、`type` で名指ししたときだけ返します（`type=atm`）。
 
 住所の途中入力（番地まで）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` が扱います。
 
@@ -47,9 +49,43 @@ curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000
 
 API のバージョンは仕様書の `info.version` に出しています（今は `0.1.0`）。1.0.0 より前は互換性を約束しません。互換性の決まりは [Queria Geocoder](https://github.com/queria-io/geocoder#api-の互換性) と同じです。候補とその順は、データの毎月の更新と並べ方の改善で変わります。結果に使ったデータのバージョンは `source.version` に出します。
 
+## セルフホスト
+
+自分の Cloudflare アカウントの Worker として、同じ API を動かせます。API は、自分の R2 バケットにコピーした索引を読みます。data.queria.io から取るのはコピーするときだけで、API を呼ぶたびには取りません。Node.js・pnpm・[uv](https://docs.astral.sh/uv/) を使います。
+
+```bash
+cd worker
+pnpm install
+npx wrangler login
+npx wrangler r2 bucket create places-data
+```
+
+R2 の [API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換）を作り、環境変数に入れます。
+
+```bash
+export AWS_ENDPOINT_URL=https://<アカウント ID>.r2.cloudflarestorage.com
+export AWS_ACCESS_KEY_ID=…
+export AWS_SECRET_ACCESS_KEY=…
+```
+
+索引をコピーして、デプロイします。
+
+```bash
+pnpm mirror
+pnpm self-host
+```
+
+`https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/wrangler.self-host.jsonc`](worker/wrangler.self-host.jsonc) にあります。
+
+- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `s3://places-data/datasets/queria/places/` にコピーします。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせます
+- Queria の索引は毎月更新されます。最新のデータにするときは `pnpm mirror` をもう一度実行します。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーします。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せます
+- データの更新を引き受ける代わりに、API の呼び出しに Queria への依存も料金もありません
+- 住所の候補は Queria Geocoder が返します。同じアカウントに [Queria Geocoder をセルフホスト](https://github.com/queria-io/geocoder#セルフホスト)し、設定の `services` のコメントを外してデプロイし直すと、住所の候補も返します。設定しないときは住所の候補を返しません
+- API キーの照合と回数の上限は付けていません。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかけます
+
 ## 構成
 
-- 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places_search`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
+- 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
 - `worker/`: Cloudflare Workers の API。FDL の `refs/heads/main` が指すバージョンの Parquet を、data.queria.io から HTTP の Range で読みます
 
 ```bash

@@ -2,7 +2,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from places_search.fold import fold
+from places.fold import fold
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -55,7 +55,7 @@ def test_keys_of_later_words_by_sudachi():
 
 
 def test_same_places():
-    from places_search.same import same_places
+    from places.same import same_places
 
     places = [
         ("poi-1", "新宿区役所", 139.7037, 35.6939, 0.9, "government_office", False),
@@ -70,3 +70,39 @@ def test_same_places():
     ]
     # 300m 以内の同じ名前は、importance の高い方を残す。2.4km 離れた同じ名前、駅とバス停は別の場所
     assert same_places(places) == [("poi-1", "public-1"), ("a-medical", "b-medical_net")]
+
+
+def test_brand_keys():
+    """A chain's store gets keys for the chain's name and other names, counted as fully as its own name."""
+    place_key = _place_key()
+    aliases = {fold("スターバックス"): ["スタバ"]}
+    keys = dict(place_key.keys_of("poi", "スターバックス 新宿南口店", None, lambda t: "", brand="スターバックス", aliases=aliases))
+    assert keys[fold("スタバ")] is True
+    assert keys[fold("スターバックス 新宿南口店")] is True
+    assert fold("スタバ") not in dict(place_key.keys_of("poi", "タリーズコーヒー", None, lambda t: ""))
+    # A store whose name does not have the chain's name in it (matched to the wrong chain) gets no chain keys
+    wrong = dict(place_key.keys_of("poi", "鳥玉 豊崎店", None, lambda t: "", brand="スターバックス", aliases=aliases))
+    assert fold("スタバ") not in wrong
+
+
+def test_brand_alias_file():
+    from places.brand import brand_aliases
+
+    aliases = brand_aliases(ROOT / "reference/brand_alias.csv")
+    assert "スタバ" in aliases[fold("スターバックス")]
+    # A store named by the chain's other name (ドコモショップ for NTTドコモ) gets the chain's keys
+    place_key = _place_key()
+    keys = dict(place_key.keys_of("poi", "ドコモショップ 新宿店", None, lambda t: "", brand="NTTドコモ", aliases=aliases))
+    assert keys[fold("ドコモ")] is True
+
+
+def test_keys_of_names_in_other_languages():
+    keys = dict(
+        _place_key().keys_of(
+            "poi", "両国国技館", None, lambda t: "", other_names=["Ryōgoku Kokugikan", "两国国技馆", None, "료고쿠 국기관"]
+        )
+    )
+    assert keys["ryogokukokugikan"] is True
+    assert keys["kokugikan"] is False
+    assert keys["两国国技馆"] is True
+    assert keys["료고쿠국기관"] is True

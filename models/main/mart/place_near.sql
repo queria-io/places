@@ -3,13 +3,15 @@
 -- 店 (Overture と、台帳・公式の店舗一覧だけにある店) は数が多い (東京駅のタイルで 4,405 件、公的な一覧の場所は 189 件) ので、店の cell には 2^28 を足して
 -- 後ろにまとめる。種類を公的な一覧の場所 (駅・避難場所・病院など) に絞った問い合わせは、POI を読まずに済む。
 -- 別の出典が同じ場所を持つもの (place_same) と、今は無い旧市町村 (former_city) は除く。
+-- 産業分類の列は、/v1/nearby の industry で絞るために持つ。
 -- Worker (worker/src/nearby.ts) は同じ式で cell を作って読む
 SELECT
     ((CASE WHEN source IN ('overture', 'poi') THEN 268435456 ELSE 0 END)
         + list_sum(list_transform(range(14), lambda i:
             (((tx >> i) & 1) << (2 * i)) + (((ty >> i) & 1) << (2 * i + 1))
         )))::INTEGER AS cell,
-    place_id, source, kind, name, address, lng, lat, primary_type, importance
+    place_id, source, kind, name, name_en, name_zh_hans, name_zh_hant, name_ko, address, address_en, lng, lat, primary_type, importance,
+    industry_code, industry_detail_code
 FROM (
     SELECT
         *,

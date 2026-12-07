@@ -1,4 +1,4 @@
-// 索引の置き場。Queria の places_search データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
+// 索引の置き場。Queria の places データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
 // Parquet を、data.queria.io から HTTP の Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
   type FooterCache,
@@ -8,6 +8,7 @@ import {
   openParquet,
   type ParquetFile,
   httpStore,
+  r2Store,
   type Store,
   tableFiles,
   type Version,
@@ -32,22 +33,25 @@ export type Tables = Index & {
   place: () => Promise<ParquetFile[]>;
 };
 
-/** 応答に載せるバージョン (places_search-日付-ID の頭 8 桁) */
+/** 応答に載せるバージョン (places-日付-ID の頭 8 桁) */
 export const versionName = (v: Version): string =>
-  `places_search-${v.record.created_at.slice(0, 10).replaceAll("-", "")}-${v.record.id.slice(0, 8)}`;
+  `places-${v.record.created_at.slice(0, 10).replaceAll("-", "")}-${v.record.id.slice(0, 8)}`;
 
 /** 索引を読めなかった (502 internal で返す)。トークンの失効・上限の超過・data.queria.io の障害もここに入る */
 export class Unavailable extends Error {}
 
-/** 開いた結果を覚える。失敗は覚えず、次に呼ばれたときに開き直す */
+/**
+ * 開き終えた結果を覚える。開いている途中の Promise は覚えない。Workers では、あるリクエストが作った Promise を
+ * 別のリクエストで待つと、作ったリクエストが先に終わったとき (入力途中の autocomplete の取り消しなど) に決着せず
+ * 失敗し続けるため。同時に来たリクエストはそれぞれ開き、先に終えたものを残す
+ */
 const once = <K, T>(open: (key: K) => Promise<T>): ((key: K) => Promise<T>) => {
-  const kept = new Map<K, Promise<T>>();
-  return (key) => {
+  const kept = new Map<K, T>();
+  return async (key) => {
     const hit = kept.get(key);
-    if (hit) return hit;
-    const value = open(key);
+    if (hit !== undefined) return hit;
+    const value = await open(key);
     kept.set(key, value);
-    value.catch(() => kept.delete(key));
     return value;
   };
 };
@@ -131,12 +135,19 @@ const mains = new Map<
 export const datasetUrl = (dataset: string): string =>
   `https://data.queria.io/datasets/${dataset}/`;
 
+/** データセットの置き場。自分の R2 バケット (セルフホスト。datasets/<dataset>/ の下に写してある) か、data.queria.io の読み方 */
+export type Origin = HttpOptions | R2Bucket;
+
+const isBucket = (origin: Origin): origin is R2Bucket => "head" in origin;
+
 /**
- * data.queria.io のデータセットの読み口。読みの失敗は Unavailable にする。
+ * データセットの読み口。読みの失敗は Unavailable にする。
  * 行グループの読みは検索の処理の中で走るので、ここで包まないと上限の超過などが 500 になる
  */
-export const datasetStore = (dataset: string, http: HttpOptions): Store => {
-  const store = httpStore(datasetUrl(dataset), http);
+export const datasetStore = (dataset: string, origin: Origin): Store => {
+  const store = isBucket(origin)
+    ? r2Store(origin, `datasets/${dataset}/`)
+    : httpStore(datasetUrl(dataset), origin);
   const unavailable = (e: unknown): never => {
     throw new Unavailable("索引を読めません", { cause: e });
   };
@@ -153,14 +164,14 @@ export const datasetStore = (dataset: string, http: HttpOptions): Store => {
  */
 export const loadTables = async (
   dataset: string,
-  http: HttpOptions,
+  origin: Origin,
   cache: FooterCache,
   waitUntil?: (p: Promise<unknown>) => void,
   objects?: Cache,
 ): Promise<{ version: string; tables: Tables }> => {
   let entry = mains.get(dataset);
   if (!entry) {
-    const remote = datasetStore(dataset, http);
+    const remote = datasetStore(dataset, origin);
     const store = objects
       ? cachedStore(remote, objects, `https://fdl.invalid/object/${encodeURIComponent(dataset)}/`)
       : remote;

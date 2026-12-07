@@ -1,19 +1,17 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "queria-places-search",
+  "name": "queria-places",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
-  "account_id": "57c6a116efc637fc3f21d0affea15508",
-  // places.queria.io で出す。places-search.queria.io は別名として受け続ける。workers.dev は計測用に残す
+  // places.queria.io で出す。workers.dev は計測用に残す
   "workers_dev": true,
   "routes": [
     { "pattern": "places.queria.io", "custom_domain": true },
-    { "pattern": "places-search.queria.io", "custom_domain": true },
   ],
   "preview_urls": true,
   "vars": {
-    // 索引のデータセット。data.queria.io/datasets/queria/places_search/ の refs/heads/main が指すバージョンを読む (src/source.ts)
-    "DATASET": "queria/places_search",
+    // 索引のデータセット。data.queria.io/datasets/<DATASET>/ の refs/heads/main が指すバージョンを読む (src/source.ts)。
+    "DATASET": "queria/places",
   },
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、1 文字ごとに呼ぶ使い方では当たらない高さ
   // 住所の候補は Queria Geocoder の /v1/autocomplete で引く (src/address.ts)

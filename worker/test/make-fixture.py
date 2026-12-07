@@ -22,8 +22,8 @@ spec.loader.exec_module(place_key)
 import sys  # noqa: E402
 
 sys.path.insert(0, str(ROOT))
-from places_search.place_id import place_uuid  # noqa: E402
-from places_search.same import same_places  # noqa: E402
+from places.place_id import place_uuid  # noqa: E402
+from places.same import same_places  # noqa: E402
 
 # source_key (種類と元のコード。place.sql と同じ), kind, name, address, reading, lng, lat, primary_type, importance
 PLACES = [
@@ -42,10 +42,24 @@ PLACES = [
     ("overture-00000000-0000-4000-8000-000000000001", "poi", "スターバックス 新宿南口店", "東京都渋谷区", None, 139.70, 35.69, "cafe", 0.9),
     ("overture-00000000-0000-4000-8000-000000000002", "poi", "スターバックス 京都駅店", "京都府京都市下京区", None, 135.76, 34.99, "cafe", 0.9),
     ("overture-00000000-0000-4000-8000-000000000003", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
+    # 人のいない設備 (自動販売機)。type で名指ししたときだけ返す
+    ("overture-00000000-0000-4000-8000-000000000005", "poi", "サントリー", "東京都渋谷区", None, 139.7001, 35.6901, "rental_kiosk", 0.9),
     # 公的な一覧と Overture の両方にある役所。Overture の方は place_same で索引から外れる
     ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "government_office", 1.5),
     ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "government_office", 0.9),
 ]
+
+# 英語・中国語 (簡体字・繁体字)・韓国語の名前 (本番は Wikidata の名前)
+OTHER_NAMES = {
+    "city-131041": ("Shinjuku", "新宿区", "新宿區", "신주쿠구"),
+    "station-003766": ("Shinjuku Station", "新宿站", "新宿站", "신주쿠역"),
+}
+
+# 所在地のローマ字 (本番はアドレス・ベース・レジストリ)。都道府県と旧市町村には付けない
+ADDRESS_EN = {"東京都": "Tokyo", "東京都新宿区": "Shinjuku-ku, Tokyo", "東京都渋谷区": "Shibuya-ku, Tokyo"}
+
+# 本番の reference/brand_alias.csv から、テストで使うものだけ
+BRAND_ALIASES = {place_key.fold("スターバックス"): ["スタバ"]}
 
 READINGS = {
     "新宿": "シンジュク",
@@ -59,7 +73,12 @@ READINGS = {
 def main():
     FIXTURE.mkdir(exist_ok=True)
     columns = ["source_key", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
-    places = [_with_id(dict(zip(columns, p))) for p in PLACES]
+    places = [
+        _with_id(dict(zip(columns, p)))
+        | dict(zip(place_key.OTHER_NAMES, OTHER_NAMES.get(p[0], (None,) * 4)))
+        | {"address_en": None if p[1] == "former_city" else ADDRESS_EN.get(p[3])}
+        for p in PLACES
+    ]
     same = same_places(
         (p["place_id"], p["name"], p["lng"], p["lat"], p["importance"], p["primary_type"], False) for p in places
     )
@@ -68,7 +87,12 @@ def main():
         {"key": key, "whole": whole, **{c: p[c] for c in place_key.COLUMNS}, "key_bucket": place_key.key_bucket(key)}
         for p in places
         if p["place_id"] not in left_out and place_key.has_keys(p["kind"])
-        for key, whole in place_key.keys_of(p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""))
+        for key, whole in place_key.keys_of(
+            p["kind"], p["name"], p["reading"], lambda t: READINGS.get(t, ""),
+            brand="スターバックス" if p["name"].startswith("スターバックス") else None,
+            aliases=BRAND_ALIASES,
+            other_names=[p[c] for c in place_key.OTHER_NAMES],
+        )
     ]
     con = duckdb.connect()
     con.execute("SET threads = 1")
@@ -86,11 +110,29 @@ def main():
     con.execute("CREATE TABLE place_base AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(places)])
     con.execute("""
         CREATE TABLE place AS
-        SELECT place_id, 'JP' AS country, source, source_id, kind, name, address, reading,
+        SELECT place_id, 'JP' AS country, source, source_id, kind, name,
+            name_en::VARCHAR AS name_en, name_zh_hans::VARCHAR AS name_zh_hans, name_zh_hant::VARCHAR AS name_zh_hant,
+            name_ko::VARCHAR AS name_ko, address, address_en::VARCHAR AS address_en, reading,
             CASE WHEN kind = 'city' THEN source_id END AS lg_code,
             lng, lat, primary_type,
             CASE WHEN source_id = '003766' THEN 'JR山手線・小田急小田原線' END AS lines,
-            importance
+            importance,
+            CASE WHEN primary_type = 'cafe' THEN '03-0000-0000' END AS phone,
+            CASE WHEN primary_type = 'cafe' THEN 'https://example.com/a https://example.com/b' END AS websites,
+            CASE WHEN primary_type = 'cafe' THEN 'スターバックス' END AS brand,
+            CASE primary_type WHEN 'cafe' THEN '76' WHEN 'restaurant' THEN '76' END AS industry_code,
+            CASE primary_type WHEN 'cafe' THEN '7671' WHEN 'restaurant' THEN '7611' END AS industry_detail_code,
+            CASE primary_type WHEN 'cafe' THEN '喫茶店' WHEN 'restaurant' THEN '食堂，レストラン（専門料理店を除く）' END
+                AS industry_detail_name,
+            CASE WHEN primary_type = 'cafe' THEN 'Mo-Su 07:00-22:00' END AS opening_hours,
+            CASE WHEN primary_type = 'cafe' THEN 'Q1' END AS wikidata_id,
+            CASE WHEN primary_type = 'cafe' THEN 'https://upload.wikimedia.org/a/640px-A.jpg' END AS photo_url,
+            CASE WHEN primary_type = 'cafe' THEN 640 END AS photo_width,
+            CASE WHEN primary_type = 'cafe' THEN 480 END AS photo_height,
+            CASE WHEN primary_type = 'cafe' THEN 'Example' END AS photo_author,
+            CASE WHEN primary_type = 'cafe' THEN 'CC BY-SA 4.0' END AS photo_license,
+            CASE WHEN primary_type = 'cafe' THEN 'https://creativecommons.org/licenses/by-sa/4.0' END AS photo_license_url,
+            CASE WHEN primary_type = 'cafe' THEN 'https://commons.wikimedia.org/wiki/File:A.jpg' END AS photo_source_url
         FROM place_base
     """)
     con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")

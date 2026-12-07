@@ -11,7 +11,7 @@ lower one; the place table keeps both, so both IDs still resolve.
 import math
 from collections import defaultdict
 
-from places_search.fold import fold
+from places.fold import fold
 
 SAME_PLACE_M = 300
 # Grid cell size in degrees of latitude. A cell is at least SAME_PLACE_M wide, so a match is in a neighbor cell

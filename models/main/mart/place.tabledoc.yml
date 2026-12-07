@@ -23,9 +23,23 @@ columns:
     description: "prefecture・city・former_city・town・station・poi のどれか"
   - name: name
     title: 名前
+  - name: name_en
+    title: 英語の名前
+    description: "Wikidata の項目の英語の名前。都道府県・市区町村 (全国地方公共団体コードと名前が同じ項目)、駅 (名前が同じ 800m 以内の駅の項目)、施設 (poi の wikidata_id。無いチェーンの店は、名前にチェーンの名前があればチェーンの項目 brand_wikidata の名前) に付く。無い場所は NULL"
+  - name: name_zh_hans
+    title: 中国語（簡体字）の名前
+    description: "Wikidata の項目の zh-hans の名前。無ければ zh の名前"
+  - name: name_zh_hant
+    title: 中国語（繁体字）の名前
+    description: "Wikidata の項目の zh-hant の名前。無ければ zh の名前"
+  - name: name_ko
+    title: 韓国語の名前
   - name: address
     title: 所在地
     description: "都道府県から市区町村まで。旧市町村は当時の都道府県と郡に今の市区町村を添えます"
+  - name: address_en
+    title: 所在地のローマ字
+    description: "address と同じ範囲を小さい単位から書いたもの（「Chiyoda-ku, Tokyo」）。アドレス・ベース・レジストリのローマ字。都道府県と旧市町村は NULL"
   - name: reading
     title: 読み
     description: "アドレス・ベース・レジストリにある読み (カタカナ)。ほかの場所は NULL"
@@ -48,3 +62,47 @@ columns:
   - name: id_from_name
     title: 名前から作った ID
     description: "元のデータにコードが無く、出典のコードを市区町村コードと名前のハッシュから作った場所は true。名前が変わると ID も変わります。place_same は、同じ場所を出典のコードから作った ID の方で残します"
+  - name: phone
+    title: 電話番号
+    description: "店と公的な一覧の施設の電話番号。営業許可の台帳にあればそれ、無ければ Overture の 1 件目。ほかの場所は NULL"
+  - name: websites
+    title: Web サイト
+    description: "Overture の Web サイトの URL。複数あるときは半角スペースで区切ります。ほかの場所は NULL"
+  - name: brand
+    title: ブランド
+    description: "各社の公式の店舗一覧（AllThePlaces）と対応の付いた店のブランド名。対応の付いていない場所は NULL"
+  - name: industry_code
+    title: 産業分類（中分類）
+    description: "日本標準産業分類の中分類（2 桁）。台帳・公的な一覧の業種、公式の店舗一覧の分類、Overture の分類の順に決めたもの。決まらない場所と店以外の場所は NULL"
+    dimension: categorical
+  - name: industry_detail_code
+    title: 産業分類（細分類）
+    description: "日本標準産業分類（平成 25 年改定）の細分類（4 桁）。経済センサス‐活動調査（令和 3 年）と同じ改定で、頭 2 桁は industry_code と同じ。決まらない場所は NULL"
+    dimension: categorical
+  - name: industry_detail_name
+    title: 産業分類（細分類）の名称
+    description: "industry_detail_code の日本標準産業分類での名称"
+    dimension: categorical
+  - name: opening_hours
+    title: 営業時間
+    description: "各社の公式の店舗一覧（AllThePlaces）の営業時間。OpenStreetMap の opening_hours の書式（Mo-Fr 09:00-21:00 など）。一覧と対応の付いていない場所は NULL"
+  - name: wikidata_id
+    title: Wikidata の QID
+    description: "場所に対応する Wikidata の項目。施設は poi の wikidata_id、都道府県・市区町村は全国地方公共団体コード（P429）と名前、駅は名前と位置で当てる。対応の無い場所は NULL"
+  - name: photo_url
+    title: 写真の URL
+    description: "Wikidata の項目の画像（P18）の Wikimedia Commons の縮小画像（幅 640px）。人が写っている印のある画像は使わない。表示するときは photo_author・photo_license・photo_source_url を画像の近くに出す"
+  - name: photo_width
+    title: 写真の幅（ピクセル）
+  - name: photo_height
+    title: 写真の高さ（ピクセル）
+  - name: photo_author
+    title: 写真の作者
+  - name: photo_license
+    title: 写真のライセンス
+    dimension: categorical
+  - name: photo_license_url
+    title: 写真のライセンスの URL
+  - name: photo_source_url
+    title: 写真の元のページ
+    description: "Wikimedia Commons のファイルのページ"

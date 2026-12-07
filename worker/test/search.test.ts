@@ -61,6 +61,15 @@ describe("score", () => {
   });
 });
 
+describe("中心の近くのチェーンの店", () => {
+  it("前もって並べた上位で答える入力でも、キーがちょうど同じ店を近い順に混ぜる", async () => {
+    const top = { maxRangeRows: 0, distanceWeight: 0.5 };
+    const kyoto = { lng: 135.76, lat: 34.99 };
+    const near = await autocomplete(index, { input: "すたば", limit: 5, near: kyoto }, top);
+    expect(near[0]?.name).toBe("スターバックス 京都駅店");
+  });
+});
+
 describe("terms", () => {
   it("空白で語に分けて正規化する", () => {
     expect(terms(" しんじゅく　ミナミ ")).toEqual(["シンシユク", "ミナミ"]);

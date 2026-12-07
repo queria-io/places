@@ -4,6 +4,8 @@
 -- 前方一致が 4,096 行 (place_key の 1 つの行グループ) を超える接頭辞だけを、キーの長さ (60 文字) まで、ここに前もって並べておく。
 -- 種類ごとの上位は、種類で絞った問い合わせ (駅だけ) が上位 20 件に入らない種類でも答えられるように持つ。
 -- Overture の種類は数が多いので、種類ごとの上位は持たない。
+-- 人のいない設備 (types.json の unattended: 自動販売機・ATM など) は既定で返さないので、ここに並べない。
+-- 同じ名前の設備 (「サントリー」の自動販売機) が上位を埋めて、店が出なくなるのを防ぐ
 -- 並びは Worker と同じく、importance にキーが入力と完全に一致したとき 1 を足した値の大きい順。
 -- 接頭辞と場所の組を先に 1 行にしてから並べ、メモリを抑える
 WITH prefixes AS (
@@ -24,6 +26,7 @@ matched AS (
     FROM {{ ref('place_key') }} AS k, range(1, 61) AS r(n)
     INNER JOIN prefixes AS p ON p.n = r.n AND p.prefix = left(k.key, r.n)
     WHERE length(k.key) >= r.n
+        AND k.primary_type NOT IN (SELECT type FROM read_json('reference/types.json') WHERE unattended)
     GROUP BY ALL
 ),
 
