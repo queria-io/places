@@ -363,8 +363,10 @@ landmark AS (
             ELSE coalesce(basic_category, 'point_of_interest')
         END) AS primary_type,
         NULL AS lines,
+        -- Wikidata の行は日本語版ウィキペディアに記事のある場所なので、Overture の施設 (確信度 0〜1) より上に並べる
         any_value(CASE source
-            WHEN 'bus' THEN 1.0 WHEN 'lake' THEN 3.0 WHEN 'evacuation' THEN 1.5 ELSE overture_confidence
+            WHEN 'bus' THEN 1.0 WHEN 'lake' THEN 3.0 WHEN 'evacuation' THEN 1.5 WHEN 'wikidata' THEN 2.0
+            ELSE coalesce(overture_confidence, 0)
         END) AS importance,
         any_value(source IN ('bus', 'lake')) AS id_from_name,
         any_value(l.wikidata_id) AS wikidata_id
