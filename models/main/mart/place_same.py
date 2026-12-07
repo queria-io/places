@@ -10,8 +10,9 @@ from places.same import same_places
 
 def model(dbt, session):
     dbt.config(materialized="table")
-    places = dbt.ref("place").to_arrow_table()
-    rows = same_places(zip(*(places[c].to_pylist() for c in ("place_id", "name", "lng", "lat", "importance", "primary_type", "id_from_name"))))
+    columns = ("place_id", "name", "lng", "lat", "importance", "primary_type", "id_from_name")
+    places = dbt.ref("place").project(", ".join(columns)).to_arrow_table()
+    rows = same_places(zip(*(places[c].to_pylist() for c in columns)))
     rows.sort()
     return pa.table(
         {"place_id": pa.array([r[0] for r in rows], pa.string()), "same_as": pa.array([r[1] for r in rows], pa.string())}
