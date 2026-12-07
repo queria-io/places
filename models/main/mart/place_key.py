@@ -144,10 +144,11 @@ def keys_of(
 
 def model(dbt, session):
     dbt.config(materialized="table")
-    places = dbt.ref("place").to_arrow_table().select([*COLUMNS, "brand"])
+    # Read only the columns used. The whole place table (photos, hours, websites...) does not fit in the runner's memory
+    places = dbt.ref("place").project(", ".join([*COLUMNS, "brand"])).to_arrow_table()
     # Leave out the places another source already holds (place_same)
     left_out = dbt.ref("place_same")
-    same = set(left_out.to_arrow_table()["place_id"].to_pylist())
+    same = set(left_out.project("place_id").to_arrow_table()["place_id"].to_pylist())
     places = places.filter(
         pa.array(
             [
