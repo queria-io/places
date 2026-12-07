@@ -22,7 +22,7 @@ from places.fold import fold
 # Names in other languages (from Wikidata). Each is a whole key of its own, and an answer can show it
 OTHER_NAMES = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"]
 COLUMNS = [
-    "place_id", "source", "kind", "name", *OTHER_NAMES, "address", "reading", "lng", "lat", "primary_type", "importance",
+    "place_id", "source", "kind", "name", *OTHER_NAMES, "address", "address_en", "reading", "lng", "lat", "primary_type", "importance",
 ]
 
 _PREF_SUFFIX = re.compile(r"(都|府|県)$")

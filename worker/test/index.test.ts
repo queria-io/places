@@ -129,6 +129,20 @@ describe("ほかの言語の名前", () => {
     expect(await names("/v1/autocomplete?q=しんじゅく&limit=1")).toEqual(["Shinjuku Station"]);
   });
 
+  it("英語では所在地もローマ字にし、中国語・韓国語では日本語のまま", async () => {
+    type Places = { places: { name: string; address: string | null }[] };
+    const first = async (path: string) =>
+      ((await (await app.request(path, {}, env)).json()) as Places).places[0];
+    expect(await first("/v1/autocomplete?q=しんじゅく&language=en&limit=1")).toMatchObject({
+      name: "Shinjuku Station",
+      address: "Shinjuku-ku, Tokyo",
+    });
+    expect((await first("/v1/autocomplete?q=しんじゅく&language=ko&limit=1")).address).toBe(
+      "東京都新宿区",
+    );
+    expect(await names("/v1/autocomplete?q=shinjuku%20tokyo", JA)).toContain("新宿駅");
+  });
+
   it("詳細も language の名前を返す", async () => {
     const res = await get("/v1/places/9e393e15-cdb7-576e-8f7a-667184a7e349?language=zh-Hans");
     expect(((await res.json()) as { place: { name: string } }).place.name).toBe("新宿站");

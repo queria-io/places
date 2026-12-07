@@ -400,6 +400,15 @@ poi AS (
     -- 公的な一覧のある種類 (types.json の listed: 駅・学校・病院と診療所・公民館など) は、一覧に載らない行を載せない
     WHERE NOT ((source_key LIKE 'overture-%' OR source_key LIKE 'poi-%')
         AND primary_type IN (SELECT type FROM read_json('reference/types.json') WHERE listed))
+),
+
+-- 市区町村のローマ字 (アドレス・ベース・レジストリ)。小さい単位から書く ("Chiyoda-ku, Tokyo")
+city_roma AS (
+    SELECT
+        lg_code,
+        concat_ws(', ', ward_name_roma, city_name_roma, county_name_roma, pref_name_roma) AS area_en,
+        concat_ws(', ', county_name_roma, pref_name_roma) AS above_en
+    FROM {{ ref('stg_address_br_city') }}
 )
 
 -- source_key は種類と元のデータのコード (station-003766、overture-<GERS ID>)。
@@ -416,7 +425,15 @@ FROM (
     SELECT
         split_part(source_key, '-', 1) AS source,
         substr(source_key, strpos(source_key, '-') + 1) AS source_id,
-        *
+        * EXCLUDE (area_en, above_en),
+        -- 所在地のローマ字。日本語の所在地と同じ範囲 (市区町村の行は都道府県と郡、ほかは都道府県から市区町村まで)。
+        -- 旧市町村は当時の名前のローマ字が無いので NULL
+        CASE kind
+            WHEN 'city' THEN nullif(above_en, '')
+            WHEN 'prefecture' THEN NULL
+            WHEN 'former_city' THEN NULL
+            ELSE area_en
+        END AS address_en
     FROM (
         SELECT * FROM pref
         UNION ALL BY NAME SELECT * FROM city
@@ -427,5 +444,6 @@ FROM (
     ) AS u
     -- 日本語でない名前 (英語・中国語・韓国語) は Wikidata の項目の名前
     LEFT JOIN {{ ref('stg_wikidata_name') }} AS n USING (wikidata_id)
+    LEFT JOIN city_roma USING (lg_code)
 )
 ORDER BY place_id

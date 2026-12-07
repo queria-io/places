@@ -55,6 +55,9 @@ OTHER_NAMES = {
     "station-003766": ("Shinjuku Station", "新宿站", "新宿站", "신주쿠역"),
 }
 
+# 所在地のローマ字 (本番はアドレス・ベース・レジストリ)。都道府県と旧市町村には付けない
+ADDRESS_EN = {"東京都": "Tokyo", "東京都新宿区": "Shinjuku-ku, Tokyo", "東京都渋谷区": "Shibuya-ku, Tokyo"}
+
 # 本番の reference/brand_alias.csv から、テストで使うものだけ
 BRAND_ALIASES = {place_key.fold("スターバックス"): ["スタバ"]}
 
@@ -71,7 +74,9 @@ def main():
     FIXTURE.mkdir(exist_ok=True)
     columns = ["source_key", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
     places = [
-        _with_id(dict(zip(columns, p))) | dict(zip(place_key.OTHER_NAMES, OTHER_NAMES.get(p[0], (None,) * 4)))
+        _with_id(dict(zip(columns, p)))
+        | dict(zip(place_key.OTHER_NAMES, OTHER_NAMES.get(p[0], (None,) * 4)))
+        | {"address_en": None if p[1] == "former_city" else ADDRESS_EN.get(p[3])}
         for p in PLACES
     ]
     same = same_places(
@@ -107,7 +112,7 @@ def main():
         CREATE TABLE place AS
         SELECT place_id, 'JP' AS country, source, source_id, kind, name,
             name_en::VARCHAR AS name_en, name_zh_hans::VARCHAR AS name_zh_hans, name_zh_hant::VARCHAR AS name_zh_hant,
-            name_ko::VARCHAR AS name_ko, address, reading,
+            name_ko::VARCHAR AS name_ko, address, address_en::VARCHAR AS address_en, reading,
             CASE WHEN kind = 'city' THEN source_id END AS lg_code,
             lng, lat, primary_type,
             CASE WHEN source_id = '003766' THEN 'JR山手線・小田急小田原線' END AS lines,

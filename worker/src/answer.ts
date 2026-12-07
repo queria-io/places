@@ -120,11 +120,15 @@ export const languageOf = (
 const nameIn = (p: Place | AddressPlace, language: Language): string =>
   (language !== "ja" && "name_en" in p ? p[NAME_COLUMN[language]] : null) ?? p.name;
 
+/** 所在地。en ではローマ字 (無ければ日本語)。中国語・韓国語は漢字の所在地のほうが読めるので日本語のまま */
+const addressIn = (p: Place | AddressPlace, language: Language): string | null =>
+  (language === "en" && "address_en" in p ? p.address_en : null) ?? p.address;
+
 /** 候補 1 件。地図を動かせるように座標も返す (lat・lng はジオコーダーと同じく平らに置く) */
 export const suggestion = (p: Place | AddressPlace, language: Language = "ja") => ({
   place_id: p.place_id,
   name: nameIn(p, language),
-  address: p.address,
+  address: addressIn(p, language),
   kind: p.kind,
   type: p.primary_type,
   type_label: typeLabel(p.primary_type),

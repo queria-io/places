@@ -18,6 +18,8 @@ export type Place = {
   name_zh_hant?: string | null;
   name_ko?: string | null;
   address: string | null;
+  /** 所在地のローマ字。列を足す前の索引には無い */
+  address_en?: string | null;
   lng: number;
   lat: number;
   primary_type: string;
@@ -53,6 +55,7 @@ export const PLACE_COLUMNS = [
   "name",
   ...OTHER_NAME_COLUMNS,
   "address",
+  "address_en",
   "lng",
   "lat",
   "primary_type",
@@ -163,7 +166,7 @@ export const present = (f: ParquetFile, columns: string[]): string[] =>
 /** 2 語目以降がすべて名前 (どの言語でも) か所在地に含まれる */
 const matchesRest = (place: Place, rest: string[]): boolean => {
   const names = OTHER_NAME_COLUMNS.map((c) => place[c] ?? "").join(" ");
-  const text = fold(place.name + names + (place.address ?? ""));
+  const text = fold(place.name + names + (place.address ?? "") + (place.address_en ?? ""));
   return rest.every((t) => text.includes(t));
 };
 
@@ -181,6 +184,7 @@ const placeOf = (r: Place): Place => ({
   name_zh_hant: r.name_zh_hant ?? null,
   name_ko: r.name_ko ?? null,
   address: r.address,
+  address_en: r.address_en ?? null,
   lng: r.lng,
   lat: r.lat,
   primary_type: r.primary_type,
