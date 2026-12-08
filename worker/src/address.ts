@@ -13,20 +13,22 @@ export type AddressPlace = Omit<Place, "place_id" | "kind"> & {
 /** ジオコーダーの /v1/autocomplete の候補 1 件のうち、使う項目 */
 type GeocoderSuggestion = {
   address: string;
-  level: "pref" | "city" | "machiaza" | "block" | "parcel";
+  level: "prefecture" | "city" | "street_address" | "block_number" | "land_number";
   prefecture_code: string;
-  lg_code: string | null;
-  machiaza_id: string | null;
-  lat: number | null;
-  lng: number | null;
+  local_government_code: string | null;
+  street_address_id: string | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
+type Located = GeocoderSuggestion & { latitude: number; longitude: number };
+
 const TYPE_BY_LEVEL: Record<GeocoderSuggestion["level"], string> = {
-  pref: "prefecture",
+  prefecture: "prefecture",
   city: "municipality",
-  machiaza: "machiaza",
-  block: "address",
-  parcel: "address",
+  street_address: "machiaza",
+  block_number: "address",
+  land_number: "address",
 };
 
 /** 住所の候補の種類。種類で絞った問い合わせは、このどれかを含むときだけジオコーダーに問い合わせる */
@@ -39,26 +41,29 @@ const TIMEOUT_MS = 1500;
 
 /** このデータセットの場所の種類と元のコード (place.sql の source_key)。町字は丁目の無いもの (町字 ID の下 3 桁が 000) だけ */
 const sourceKeyOf = (s: GeocoderSuggestion): [string, string] | null => {
-  if (s.level === "pref") return ["pref", `pref-${s.prefecture_code}`];
-  if (s.level === "city" && s.lg_code) return ["city", `city-${s.lg_code}`];
-  if (s.level === "machiaza" && s.lg_code && s.machiaza_id?.endsWith("000"))
-    return ["town", `town-${s.lg_code}-${s.machiaza_id.slice(0, 4)}`];
+  if (s.level === "prefecture") return ["pref", `pref-${s.prefecture_code}`];
+  if (s.level === "city" && s.local_government_code)
+    return ["city", `city-${s.local_government_code}`];
+  if (
+    s.level === "street_address" &&
+    s.local_government_code &&
+    s.street_address_id?.endsWith("000")
+  )
+    return ["town", `town-${s.local_government_code}-${s.street_address_id.slice(0, 4)}`];
   return null;
 };
 
-const addressFields = (s: GeocoderSuggestion & { lat: number; lng: number }) => ({
+const addressFields = (s: Located) => ({
   kind: "address" as const,
   name: s.address,
   address: null,
-  lng: s.lng,
-  lat: s.lat,
+  lng: s.longitude,
+  lat: s.latitude,
   primary_type: TYPE_BY_LEVEL[s.level],
   importance: 0,
 });
 
-export const addressPlace = async (
-  s: GeocoderSuggestion & { lat: number; lng: number },
-): Promise<AddressPlace> => {
+export const addressPlace = async (s: Located): Promise<AddressPlace> => {
   const sourceKey = sourceKeyOf(s);
   return {
     place_id: sourceKey ? await placeUuid(`jp-${sourceKey[1]}`) : null,
@@ -90,8 +95,7 @@ export const addresses = async (
     if (!res.ok) return [];
     const body = (await res.json()) as { results: GeocoderSuggestion[] };
     const located = body.results.filter(
-      (s): s is GeocoderSuggestion & { lat: number; lng: number } =>
-        s.lat !== null && s.lng !== null,
+      (s): s is Located => s.latitude !== null && s.longitude !== null,
     );
     return (await Promise.all(located.map(addressPlace))).filter((p) =>
       typeFilter(types, excludeTypes)(p.primary_type),

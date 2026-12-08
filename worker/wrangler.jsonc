@@ -5,9 +5,7 @@
   "compatibility_date": "2025-12-01",
   // places.queria.io で出す。workers.dev は計測用に残す
   "workers_dev": true,
-  "routes": [
-    { "pattern": "places.queria.io", "custom_domain": true },
-  ],
+  "routes": [{ "pattern": "places.queria.io", "custom_domain": true }],
   "preview_urls": true,
   "vars": {
     // 索引のデータセット。data.queria.io/datasets/<DATASET>/ の refs/heads/main が指すバージョンを読む (src/source.ts)。
