@@ -147,7 +147,7 @@ describe("cachedStore", () => {
     const { store, reads } = counting();
     const { cache } = memoryCache();
     const s = cachedStore(store, cache, "https://fdl.invalid/object/test/");
-    const file = "tables/main/place_key/key_bucket=2/a.parquet";
+    const file = "tables/search/place_keys/key_bucket=2/a.parquet";
     expect(new Uint8Array(await s.range(file, 3, 2))).toEqual(new Uint8Array([3, 3]));
     expect(new Uint8Array(await s.range(file, 3, 2))).toEqual(new Uint8Array([3, 3]));
     expect(await s.text("versions/v1/tables.json")).toBe("text of versions/v1/tables.json");
