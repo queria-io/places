@@ -3,8 +3,8 @@
 import { statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { openParquet } from "@queria-io/fdl-js";
-import { fileStore } from "@queria-io/fdl-js/node";
+import { openParquet } from "@queria-io/fdl";
+import { fileStore } from "@queria-io/fdl/node";
 
 import { nearby } from "../src/nearby";
 

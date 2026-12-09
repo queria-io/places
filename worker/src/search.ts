@@ -1,6 +1,6 @@
 // 場所の候補を引く。入力を正規化し (fold.ts)、検索キーの表 (place_keys) を前方一致で読んで並べる。
 // 前方一致が多すぎる短い入力は、前もって並べた上位の候補 (prefix_places) を読む。並べ方は DESIGN.md
-import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl-js";
+import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl";
 
 import { fold } from "./fold";
 import { typeFilter } from "./types";

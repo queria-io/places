@@ -12,7 +12,7 @@ import {
   type Store,
   tableFiles,
   type Version,
-} from "@queria-io/fdl-js";
+} from "@queria-io/fdl";
 
 import type { Index } from "./search";
 
@@ -83,9 +83,20 @@ export const openTables = (store: Store, v: Version, cache?: FooterCache): Table
 export const immutable = (key: string): boolean =>
   key.endsWith(".parquet") || (key.startsWith("versions/") && !key.endsWith("/expired.json"));
 
+/** 変わらないオブジェクトを拠点に置く期間。data.queria.io がこれらに付ける期限 (1 日) にそろえる */
+const IMMUTABLE_TTL = 86_400;
 /**
- * 中身の変わらないオブジェクトを、拠点の Cache API に置いて読む。isolate をまたいで残るので、冷えた isolate でも
- * よく読む行グループとバージョンのファイルは data.queria.io まで取りに行かずに済む。変わるオブジェクトは置かない
+ * 変わるオブジェクト (refs など) を拠点に置く期間。data-gateway の判定のキャッシュと同じ 60 秒。
+ * Sync で main が進んでから読む先が切り替わるまで、最大でこれだけ遅れる
+ */
+const MUTABLE_TTL = 60;
+/** 無いオブジェクトも置く (expired.json はふつう無い)。置いた印のヘッダー */
+const MISSING = "x-fdl-missing";
+
+/**
+ * data.queria.io から読んだものを、拠点の Cache API に置いて読む。isolate をまたいで残るので、冷えた isolate でも
+ * refs・バージョンのファイル・よく読む行グループは data.queria.io まで取りに行かずに済む。
+ * 変わらないオブジェクトは 1 日、変わるオブジェクト (refs・fdl.json・expired.json) は 60 秒置く
  */
 export const cachedStore = (
   store: Store,
@@ -94,22 +105,29 @@ export const cachedStore = (
 ): Store => {
   const url = (kind: string, key: string, suffix = "") =>
     `${base}${kind}/${encodeURI(key)}${suffix}`;
-  // data.queria.io がこれらに付ける期限 (1 日) にそろえる。中身は変わらないが、読んでよいか (凍結・非公開化) は
-  // 変わるので、それが届くまでの上限を data.queria.io と同じにする
-  const kept = (body: string | ArrayBuffer) =>
-    new Response(body, { headers: { "cache-control": "public, max-age=86400" } });
+  // 中身は変わらないオブジェクトでも、読んでよいか (凍結・非公開化) は変わるので、それが届くまでの上限を
+  // data.queria.io と同じにする。無いオブジェクトは印のヘッダーを付けて置く
+  const kept = (ttl: number, body: string | ArrayBuffer | null) =>
+    new Response(body ?? "", {
+      headers: {
+        "cache-control": `public, max-age=${ttl}`,
+        ...(body === null ? { [MISSING]: "1" } : {}),
+      },
+    });
   // キャッシュは読みを省くだけ。match に失敗したら store から読み、put の失敗は無視する
   const match = (at: string) => cache.match(at).catch(() => undefined);
-  const put = (at: string, body: string | ArrayBuffer) => cache.put(at, kept(body)).catch(() => {});
+  const put = (at: string, ttl: number, body: string | ArrayBuffer | null) =>
+    cache.put(at, kept(ttl, body)).catch(() => {});
   return {
     text: async (key) => {
-      if (!immutable(key)) return store.text(key);
       const at = url("text", key);
       const hit = await match(at);
-      if (hit) return hit.text();
+      if (hit) return hit.headers.has(MISSING) ? null : hit.text();
       const text = await store.text(key);
-      // 無いファイルは置かない。置くと次から "" が返り、無いことが分からなくなる
-      if (text !== null) await put(at, text);
+      // 変わらないオブジェクトが無いのは、まだ書かれていないか読み違い。置かずに次も読みに行く
+      if (immutable(key)) {
+        if (text !== null) await put(at, IMMUTABLE_TTL, text);
+      } else await put(at, MUTABLE_TTL, text);
       return text;
     },
     size: (key) => store.size(key),
@@ -119,7 +137,7 @@ export const cachedStore = (
       const hit = await match(at);
       if (hit) return hit.arrayBuffer();
       const bytes = await store.range(key, offset, length);
-      await put(at, bytes);
+      await put(at, IMMUTABLE_TTL, bytes);
       return bytes;
     },
   };

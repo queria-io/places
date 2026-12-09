@@ -1,4 +1,4 @@
-import type { Store } from "@queria-io/fdl-js";
+import type { Store } from "@queria-io/fdl";
 import { describe, expect, it } from "vitest";
 
 import { makeApp } from "../src/index";
@@ -189,15 +189,20 @@ describe("cachedStore", () => {
     expect(reads).toHaveLength(2);
   });
 
-  it("refs と expired.json は毎回読む", async () => {
+  it("refs は 60 秒置き、無い expired.json は無いまま置く", async () => {
     const { store, reads } = counting();
     const { cache, kept } = memoryCache();
     const s = cachedStore(store, cache, "https://fdl.invalid/object/test/");
-    await s.text("refs/heads/main");
-    await s.text("refs/heads/main");
-    await s.text("versions/v1/expired.json");
-    await s.text("versions/v1/expired.json");
-    expect(reads).toHaveLength(4);
-    expect(kept.size).toBe(0);
+    const absent: Store = { ...store, text: async (key) => (reads.push(key), null) };
+    const a = cachedStore(absent, cache, "https://fdl.invalid/object/test/");
+    for (let i = 0; i < 2; i++) {
+      expect(await s.text("refs/heads/main")).toBe("text of refs/heads/main");
+      expect(await a.text("versions/v1/expired.json")).toBeNull();
+    }
+    expect(reads).toEqual(["refs/heads/main", "versions/v1/expired.json"]);
+    const ttl = (key: string) =>
+      kept.get(`https://fdl.invalid/object/test/text/${key}`)?.headers.get("cache-control");
+    expect(ttl("refs/heads/main")).toBe("public, max-age=60");
+    expect(ttl("versions/v1/expired.json")).toBe("public, max-age=60");
   });
 });

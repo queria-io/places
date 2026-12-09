@@ -23,9 +23,9 @@
     { "binding": "KEYS", "service": "queria-api-keys" },
   ],
   "observability": { "enabled": true, "head_sampling_rate": 1, "issues": { "enabled": true } },
-  // stg (places.stg.queria.io、Cloudflare Access の内側)。キーの照合は queria-api-keys-stg、住所の候補は queria-geocoder-stg。
+  // stg (places.stg.queria.io)。キーの照合は queria-api-keys-stg、住所の候補は queria-geocoder-stg。
   // データは本番と同じ data.queria.io の公開データセットを読むだけ (stg のバケットに索引は無い)。
-  // named env はバインディングを継承しないので全部書き直す。workers.dev は Access を通らないので出さない
+  // named env はバインディングを継承しないので全部書き直す。workers.dev と preview URL は出さない（入口は stg のドメインだけ）
   "env": {
     "stg": {
       "name": "queria-places-stg",

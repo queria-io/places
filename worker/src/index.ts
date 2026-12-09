@@ -1,7 +1,7 @@
 // 場所検索 API。地名 (都道府県・市区町村・町字)・駅・施設を、入力の途中から引く (README.md)。旧市町村は /v1/places でだけ引ける。
 // 応答は Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}})
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl-js";
+import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl";
 import type { Context } from "hono";
 import { cors } from "hono/cors";
 

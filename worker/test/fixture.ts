@@ -1,6 +1,6 @@
 // test/fixture/ の Parquet (make-fixture.py が作る小さな索引) を開く
-import { openParquet, type Store } from "@queria-io/fdl-js";
-import { fileStore } from "@queria-io/fdl-js/node";
+import { openParquet, type Store } from "@queria-io/fdl";
+import { fileStore } from "@queria-io/fdl/node";
 
 import type { Tables } from "../src/source";
 
