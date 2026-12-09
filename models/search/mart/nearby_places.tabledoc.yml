@@ -1,0 +1,17 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 座標で引く場所
+description: |-
+  座標の周りの場所を引くための索引です。1 行が 1 件の場所で、cell の順に並べています。別の出典が同じ場所を持つもの（same_places）は除きます。
+sources: [address-br, nlftp, census, gsi, geoshape, overture, poi, mhlw]
+columns:
+  - name: cell
+    title: タイルの番号
+    description: "ズーム 14 のタイルの x と y のビットを交互に並べた値。Overture の施設は 2^28 を足して後ろにまとめます"
+  - name: industry_code
+    title: 産業分類（中分類）
+    description: "place の industry_code。/v1/nearby の industry で絞るために持ちます"
+    dimension: categorical
+  - name: industry_detail_code
+    title: 産業分類（細分類）
+    description: "place の industry_detail_code"
+    dimension: categorical

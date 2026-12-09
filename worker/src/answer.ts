@@ -132,8 +132,8 @@ export const suggestion = (p: Place | AddressPlace, language: Language = "ja") =
   kind: p.kind,
   type: p.primary_type,
   type_label: typeLabel(p.primary_type),
-  lat: p.lat,
-  lng: p.lng,
+  lat: p.latitude,
+  lng: p.longitude,
 });
 
 /** place の行。詳細に使う列 */
@@ -141,7 +141,7 @@ export type PlaceRow = Place & {
   country: string;
   source_id: string;
   reading: string | null;
-  lg_code: string | null;
+  local_government_code: string | null;
   lines: string | null;
   /** 店と施設の属性。列を足す前の索引では無いので省略できる */
   phone?: string | null;
@@ -184,7 +184,7 @@ export const detail = (p: PlaceRow, language: Language = "ja") => ({
   source_type: p.source,
   source_id: p.source_id,
   reading: p.reading,
-  lg_code: p.lg_code,
+  lg_code: p.local_government_code,
   lines: p.lines ? p.lines.split("・") : null,
   phone: p.phone ?? null,
   websites: p.websites ? p.websites.split(" ") : null,

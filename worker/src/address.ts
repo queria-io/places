@@ -39,7 +39,7 @@ const GEOCODER_MAX_LIMIT = 10;
 /** 住所の候補を待つ時間 (ms)。過ぎたら場所の候補だけを返す */
 const TIMEOUT_MS = 1500;
 
-/** このデータセットの場所の種類と元のコード (place.sql の source_key)。町字は丁目の無いもの (町字 ID の下 3 桁が 000) だけ */
+/** このデータセットの場所の種類と元のコード (places.sql の source_key)。町字は丁目の無いもの (町字 ID の下 3 桁が 000) だけ */
 const sourceKeyOf = (s: GeocoderSuggestion): [string, string] | null => {
   if (s.level === "prefecture") return ["pref", `pref-${s.prefecture_code}`];
   if (s.level === "city" && s.local_government_code)
@@ -57,8 +57,8 @@ const addressFields = (s: Located) => ({
   kind: "address" as const,
   name: s.address,
   address: null,
-  lng: s.longitude,
-  lat: s.latitude,
+  longitude: s.longitude,
+  latitude: s.latitude,
   primary_type: TYPE_BY_LEVEL[s.level],
   importance: 0,
 });

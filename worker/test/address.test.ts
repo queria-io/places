@@ -86,8 +86,8 @@ describe("addresses", () => {
       kind: "city" as const,
       name: "千代田区",
       address: "東京都",
-      lng: 139.75,
-      lat: 35.69,
+      longitude: 139.75,
+      latitude: 35.69,
       primary_type: "municipality",
       importance: 4.8,
     };

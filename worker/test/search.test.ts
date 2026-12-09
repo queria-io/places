@@ -30,9 +30,9 @@ describe("autocomplete", () => {
 
   it("中心があれば近い候補を先にする", async () => {
     expect((await names("スターバックス"))[0]).toBe("スターバックス 新宿南口店");
-    expect((await names("スターバックス", { near: { lng: 135.76, lat: 34.99 } }))[0]).toBe(
-      "スターバックス 京都駅店",
-    );
+    expect(
+      (await names("スターバックス", { near: { longitude: 135.76, latitude: 34.99 } }))[0],
+    ).toBe("スターバックス 京都駅店");
   });
 
   it("1 文字の読みから引く", async () => {
@@ -43,7 +43,7 @@ describe("autocomplete", () => {
     expect(await names("南口 スターバックス")).toEqual(["スターバックス 新宿南口店"]);
   });
 
-  it("別の出典が重ねて持つ場所は 1 件だけ返す (place_same)", async () => {
+  it("別の出典が重ねて持つ場所は 1 件だけ返す (same_places)", async () => {
     expect(await names("新宿区役所")).toEqual(["新宿区役所"]);
   });
 
@@ -64,7 +64,7 @@ describe("score", () => {
 describe("中心の近くのチェーンの店", () => {
   it("前もって並べた上位で答える入力でも、キーがちょうど同じ店を近い順に混ぜる", async () => {
     const top = { maxRangeRows: 0, distanceWeight: 0.5 };
-    const kyoto = { lng: 135.76, lat: 34.99 };
+    const kyoto = { longitude: 135.76, latitude: 34.99 };
     const near = await autocomplete(index, { input: "すたば", limit: 5, near: kyoto }, top);
     expect(near[0]?.name).toBe("スターバックス 京都駅店");
   });
@@ -76,7 +76,7 @@ describe("terms", () => {
   });
 });
 
-describe("place_key のファイル", () => {
+describe("place_keys のファイル", () => {
   it("入力の 1 文字目のファイルだけを開く", async () => {
     const opened: number[] = [];
     const recording = {

@@ -37,7 +37,7 @@ Worker は索引を `refs/heads/main` が指すバージョンから読むので
 
 - 正規化の規則: `places/fold.py` と `worker/src/fold.ts`。`cases/fold.json` に例を足して両方でテストします
 - 表の列・並び・行グループ（`dbt_project.yml` と各モデルの ORDER BY）と、`worker/src/` の読み方
-- 場所の ID（`models/main/mart/place.sql` の place_id）は利用者の手元に保存されます。作り方を変えないでください
+- 場所の ID（`models/search/mart/places.sql` の place_id）は利用者の手元に保存されます。作り方を変えないでください
 
 ## PR
 
