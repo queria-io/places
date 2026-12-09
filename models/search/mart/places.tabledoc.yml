@@ -1,7 +1,12 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 場所
-description: |-
-  検索の対象にする場所です。1 行が 1 件の場所で、place_id の順に並べています。都道府県・市区町村・町字はアドレス・ベース・レジストリ、旧市町村は歴史的行政区域データセット、駅は国土数値情報、施設（店・公的な一覧の施設・店でない場所）は Queria の「営業中の店（統合 POI）」から作ります。営業中の店は、保健所の台帳・公的な施設一覧（国土数値情報・医療情報ネット・介護サービス・障害福祉サービス・指定緊急避難場所など）・各社の公式の店舗一覧・Overture の Places を突き合わせたものです。
+title:
+  ja: 場所
+  en: Places
+description:
+  ja: |-
+    検索の対象にする場所です。1 行が 1 件の場所で、place_id の順に並べています。都道府県・市区町村・町字はアドレス・ベース・レジストリ、旧市町村は歴史的行政区域データセット、駅は国土数値情報、施設（店・公的な一覧の施設・店でない場所）は Queria の「営業中の店（統合 POI）」から作ります。営業中の店は、保健所の台帳・公的な施設一覧（国土数値情報・医療情報ネット・介護サービス・障害福祉サービス・指定緊急避難場所など）・各社の公式の店舗一覧・Overture の Places を突き合わせたものです。
+  en: |-
+    The places that can be searched. One row is one place, sorted by place_id. Prefectures, municipalities, and towns come from the Address Base Registry, former municipalities from the Historical Administrative Boundaries dataset, stations from the National Land Numerical Information, and facilities (stores, facilities on public lists, and places that are not stores) from the Queria "operating stores (integrated POI)". The operating stores combine the registers of public health centers, public facility lists (National Land Numerical Information, Medical Information Net, long-term care service information, disability welfare service information, designated emergency evacuation sites, and others), the official store lists of each company, and Overture Places.
 sources: [address-br, nlftp, census, gsi, geoshape, overture, poi, mhlw]
 primary_key: [place_id]
 columns:
