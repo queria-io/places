@@ -2,22 +2,22 @@
 -- 種類 (P31) が駅・停留場か
 WITH coord AS (
     SELECT id, latitude AS lat, longitude AS lng
-    FROM wikidata.items.statement
+    FROM wikidata.items.statements
     WHERE property = 'P625' AND snak_type = 'value' AND rank <> 'deprecated' AND latitude IS NOT NULL
     QUALIFY row_number() OVER (PARTITION BY id ORDER BY rank = 'preferred' DESC, ordinal) = 1
 ),
 
 station AS (
     SELECT DISTINCT s.id
-    FROM wikidata.items.statement AS s
-    INNER JOIN wikidata.items.label AS l ON l.id = s.value AND l.language = 'ja' AND l.kind = 'label'
+    FROM wikidata.items.statements AS s
+    INNER JOIN wikidata.items.labels AS l ON l.id = s.value AND l.language = 'ja' AND l.kind = 'label'
     WHERE s.property = 'P31' AND s.rank <> 'deprecated' AND regexp_matches(l.text, '駅|停留場')
         AND NOT regexp_matches(l.text, 'かつての|廃駅')
 ),
 
 lg AS (
     SELECT id, any_value(value) AS lg_code
-    FROM wikidata.items.statement
+    FROM wikidata.items.statements
     WHERE property = 'P429' AND snak_type = 'value' AND rank <> 'deprecated'
     GROUP BY id
 )
@@ -29,7 +29,7 @@ SELECT
     c.lat,
     c.lng,
     station.id IS NOT NULL AS is_station
-FROM wikidata.items.item AS i
+FROM wikidata.items.items AS i
 LEFT JOIN lg USING (id)
 LEFT JOIN coord AS c USING (id)
 LEFT JOIN station USING (id)
