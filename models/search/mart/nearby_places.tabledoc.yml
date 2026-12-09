@@ -1,7 +1,12 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 座標で引く場所
-description: |-
-  座標の周りの場所を引くための索引です。1 行が 1 件の場所で、cell の順に並べています。別の出典が同じ場所を持つもの（same_places）は除きます。
+title:
+  ja: 座標で引く場所
+  en: Places by coordinates
+description:
+  ja: |-
+    座標の周りの場所を検索するための索引です。1 行が 1 件の場所で、cell の順に並べています。別の出典が同じ場所を持つもの（same_places）は除きます。
+  en: |-
+    An index for looking up places around a coordinate. One row is one place, sorted by cell. Places that another source also has (same_places) are excluded.
 sources: [address-br, nlftp, census, gsi, geoshape, overture, poi, mhlw]
 columns:
   - name: cell
