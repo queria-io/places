@@ -1,6 +1,6 @@
 // 座標の周りの場所。place_near をタイルの番号 (cell) で読み、距離で並べる。cell の作り方は
 // models/main/mart/place_near.sql と同じ
-import { type ParquetFile, readWhere } from "@queria-io/fdl-js";
+import { type ParquetFile, readWhere } from "@queria-io/fdl";
 
 import { distanceKm, type Place, PLACE_COLUMNS, present } from "./search";
 import { LISTED_TYPES, typeFilter } from "./types";
