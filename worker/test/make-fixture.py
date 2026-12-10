@@ -2,7 +2,7 @@
 
 usage (リポジトリの直下で): uv run python worker/test/make-fixture.py
 
-本番と同じ place_key.py の keys_of でキーを作り、本番と同じく key_bucket ごとのファイルに key の順に並べて行グループ 4,096 行で書く。
+本番と同じ place_keys.py の keys_of でキーを作り、本番と同じく key_bucket ごとのファイルに key の順に並べて行グループ 4,096 行で書く。
 読みは本番の Sudachi の代わりに下の表で与える。場所は架空の importance を持つ
 """
 import importlib.util
@@ -15,7 +15,7 @@ import duckdb
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = Path(__file__).resolve().parent / "fixture"
 
-spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/main/mart/place_key.py")
+spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/search/mart/place_keys.py")
 place_key = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(place_key)
 
@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 from places.place_id import place_uuid  # noqa: E402
 from places.same import same_places  # noqa: E402
 
-# source_key (種類と元のコード。place.sql と同じ), kind, name, address, reading, lng, lat, primary_type, importance
+# source_key (種類と元のコード。places.sql と同じ), kind, name, address, reading, longitude, latitude, primary_type, importance
 PLACES = [
     ("pref-13", "prefecture", "東京都", None, "トウキョウト", 139.69, 35.69, "prefecture", 7.1),
     ("city-131041", "city", "新宿区", "東京都", "シンジュクク", 139.70, 35.69, "municipality", 5.5),
@@ -46,7 +46,7 @@ PLACES = [
     ("overture-00000000-0000-4000-8000-000000000005", "poi", "サントリー", "東京都渋谷区", None, 139.7001, 35.6901, "rental_kiosk", 0.9),
     # 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。include_unlisted のときだけ返す
     ("overture-00000000-0000-4000-8000-000000000006", "poi", "台帳なし食堂", "東京都新宿区", None, 139.7002, 35.6902, "restaurant", 0.5),
-    # 公的な一覧と Overture の両方にある役所。Overture の方は place_same で索引から外れる
+    # 公的な一覧と Overture の両方にある役所。Overture の方は same_places で索引から外れる
     ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "government_office", 1.5),
     ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "government_office", 0.9),
 ]
@@ -74,7 +74,7 @@ READINGS = {
 
 def main():
     FIXTURE.mkdir(exist_ok=True)
-    columns = ["source_key", "kind", "name", "address", "reading", "lng", "lat", "primary_type", "importance"]
+    columns = ["source_key", "kind", "name", "address", "reading", "longitude", "latitude", "primary_type", "importance"]
     places = [
         _with_id(dict(zip(columns, p)))
         | dict(zip(place_key.OTHER_NAMES, OTHER_NAMES.get(p[0], (None,) * 4)))
@@ -83,7 +83,7 @@ def main():
         for p in PLACES
     ]
     same = same_places(
-        (p["place_id"], p["name"], p["lng"], p["lat"], p["importance"], p["primary_type"], False) for p in places
+        (p["place_id"], p["name"], p["longitude"], p["latitude"], p["importance"], p["primary_type"], False) for p in places
     )
     left_out = {place_id for place_id, _ in same}
     keys = [
@@ -99,25 +99,25 @@ def main():
     ]
     con = duckdb.connect()
     con.execute("SET threads = 1")
-    con.execute("CREATE TABLE place_key AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(keys)])
-    # place_top は 4,096 行を超える接頭辞に作る。テストでは「シ」だけに作る (本番の place_top.sql と同じ並び)
+    con.execute("CREATE TABLE place_keys AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(keys)])
+    # prefix_places は 4,096 行を超える接頭辞に作る。テストでは「シ」だけに作る (本番の prefix_places.sql と同じ並び)
     con.execute("""
-        CREATE TABLE place_top AS
+        CREATE TABLE prefix_places AS
         SELECT 'シ' AS prefix, * EXCLUDE (key, whole, key_bucket, score), score FROM (
             SELECT *, importance + CASE WHEN key = 'シ' AND whole THEN 1 ELSE 0 END AS score
-            FROM place_key WHERE starts_with(key, 'シ')
+            FROM place_keys WHERE starts_with(key, 'シ')
             QUALIFY row_number() OVER (PARTITION BY place_id ORDER BY score DESC) = 1
         ) ORDER BY score DESC
     """)
-    # place は詳細を引く表。本番と同じく place_id の順
+    # places は詳細を引く表。本番と同じく place_id の順
     con.execute("CREATE TABLE place_base AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(places)])
     con.execute("""
-        CREATE TABLE place AS
+        CREATE TABLE places AS
         SELECT place_id, 'JP' AS country, source, source_id, kind, name,
             name_en::VARCHAR AS name_en, name_zh_hans::VARCHAR AS name_zh_hans, name_zh_hant::VARCHAR AS name_zh_hant,
             name_ko::VARCHAR AS name_ko, address, address_en::VARCHAR AS address_en, reading,
-            CASE WHEN kind = 'city' THEN source_id END AS lg_code,
-            lng, lat, primary_type,
+            CASE WHEN kind = 'city' THEN source_id END AS local_government_code,
+            longitude, latitude, primary_type,
             CASE WHEN source_id = '003766' THEN 'JR山手線・小田急小田原線' END AS lines,
             importance,
             CASE WHEN primary_type = 'cafe' THEN '03-0000-0000' END AS phone,
@@ -139,25 +139,25 @@ def main():
             CASE WHEN primary_type = 'cafe' THEN 'https://commons.wikimedia.org/wiki/File:A.jpg' END AS photo_source_url
         FROM place_base
     """)
-    con.execute("CREATE TABLE place_same AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")
-    # place_near は本番の place_near.sql と同じ式で cell を作る
+    con.execute("CREATE TABLE same_places AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")
+    # nearby_places は本番の nearby_places.sql と同じ式で cell を作る
     sql = (
-        (ROOT / "models/main/mart/place_near.sql")
+        (ROOT / "models/search/mart/nearby_places.sql")
         .read_text()
-        .replace("{{ ref('place') }}", "place")
-        .replace("{{ ref('place_same') }}", "place_same")
+        .replace("{{ ref('places') }}", "places")
+        .replace("{{ ref('same_places') }}", "same_places")
     )
-    con.execute(f"CREATE TABLE place_near AS {sql}")
-    # place_key は本番と同じく key_bucket ごとのファイルに分ける (place_key/key_bucket=N/data_0.parquet)
-    shutil.rmtree(FIXTURE / "place_key", ignore_errors=True)
+    con.execute(f"CREATE TABLE nearby_places AS {sql}")
+    # place_keys は本番と同じく key_bucket ごとのファイルに分ける (place_keys/key_bucket=N/data_0.parquet)
+    shutil.rmtree(FIXTURE / "place_keys", ignore_errors=True)
     con.execute(
-        f"COPY (SELECT * FROM place_key ORDER BY key_bucket, key, importance DESC, place_id) TO '{FIXTURE / 'place_key'}' "
+        f"COPY (SELECT * FROM place_keys ORDER BY key_bucket, key, importance DESC, place_id) TO '{FIXTURE / 'place_keys'}' "
         "(FORMAT parquet, PARTITION_BY (key_bucket), ROW_GROUP_SIZE 4096, COMPRESSION zstd)"
     )
     for table, order in (
-        ("place_top", "prefix, score DESC"),
-        ("place", "place_id"),
-        ("place_near", "cell, place_id"),
+        ("prefix_places", "prefix, score DESC"),
+        ("places", "place_id"),
+        ("nearby_places", "cell, place_id"),
     ):
         con.execute(
             f"COPY (SELECT * FROM {table} ORDER BY {order}) TO '{FIXTURE / table}.parquet' "
@@ -166,7 +166,7 @@ def main():
 
 
 def _with_id(place: dict) -> dict:
-    """place.sql と同じく、source_key から出典・出典のコード・ID を作る"""
+    """places.sql と同じく、source_key から出典・出典のコード・ID を作る"""
     key = place.pop("source_key")
     source, source_id = key.split("-", 1)
     place_id = source_id if source == "overture" else place_uuid(f"jp-{key}")

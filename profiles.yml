@@ -13,7 +13,7 @@ places:
         - sqlite
         # 地理空間の型を使わないデータセットでは外す。excel など、読み込みに要る拡張はここに足す
         - spatial
-      # DuckDB が使うメモリの上限。超える分はディスクに書き出す。place_key の Python が残りを使う
+      # DuckDB が使うメモリの上限。超える分はディスクに書き出す。place_keys の Python が残りを使う
       settings:
         memory_limit: "8GB"
       # ビルドが公開ストレージを読むときの名乗り。build-fdl.sh が

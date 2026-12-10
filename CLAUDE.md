@@ -8,9 +8,9 @@ Queria Places。地名・駅・施設を入力の途中と座標から引く API
 守ること:
 
 - 正規化は `places/fold.py` と `worker/src/fold.ts` を同じ規則に保つ。`cases/fold.json` に例を足して両方で試験する
-- 表の列・並び・行グループ（`dbt_project.yml` の pre_hook と各モデルの ORDER BY）と `worker/src/` の読み方は、片方だけ変えない。`KEY_LENGTH`（`place_key.py` と `search.ts`）、cell の式（`place_near.sql` と `nearby.ts`）も同じ
+- 表の列・並び・行グループ（`dbt_project.yml` の pre_hook と各モデルの ORDER BY）と `worker/src/` の読み方は、片方だけ変えない。`KEY_LENGTH`（`place_keys.py` と `search.ts`）、cell の式（`nearby_places.sql` と `nearby.ts`）も同じ
 - 表は毎回まるごと作り直す（incremental にしない）
-- 場所の ID（`place.sql` の place_id）は外に保存される。作り方を変えない。変えるときは旧 ID を引けるようにする
+- 場所の ID（`places.sql` の place_id）は外に保存される。作り方を変えない。変えるときは旧 ID を引けるようにする
 - 改修では DESIGN.md の観点で影響を確認し、PR に書く
 - `main` への直接コミットはしない。PR にして出し、マージは人間が行う。コミットメッセージは Conventional Commits
 

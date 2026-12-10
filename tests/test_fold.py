@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _place_key():
-    spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/main/mart/place_key.py")
+    spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/search/mart/place_keys.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
