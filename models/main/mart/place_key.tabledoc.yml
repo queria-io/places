@@ -10,6 +10,9 @@ columns:
   - name: whole
     title: 名前の頭からのキーか
     description: "名前か短い形か読みなら true、2 語目以降からの部分か、チェーンの名前・略称（reference/brand_alias.csv）なら false"
+  - name: registry_unlisted
+    title: 台帳に載っていない飲食店か
+    description: "place の registry_unlisted。Worker は include_unlisted のときだけこの行を返す"
   - name: key_bucket
     title: ファイルの区分
     description: "key の 1 文字目のコードポイントを 64 で割った余り。表はこの値ごとのファイルに分けて書きます"

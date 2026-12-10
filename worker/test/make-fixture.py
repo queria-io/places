@@ -44,6 +44,8 @@ PLACES = [
     ("overture-00000000-0000-4000-8000-000000000003", "poi", "新宿", "大阪府大阪市北区", None, 135.50, 34.70, "restaurant", 0.5),
     # 人のいない設備 (自動販売機)。type で名指ししたときだけ返す
     ("overture-00000000-0000-4000-8000-000000000005", "poi", "サントリー", "東京都渋谷区", None, 139.7001, 35.6901, "rental_kiosk", 0.9),
+    # 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。include_unlisted のときだけ返す
+    ("overture-00000000-0000-4000-8000-000000000006", "poi", "台帳なし食堂", "東京都新宿区", None, 139.7002, 35.6902, "restaurant", 0.5),
     # 公的な一覧と Overture の両方にある役所。Overture の方は place_same で索引から外れる
     ("public-131041-0123456789ab", "poi", "新宿区役所", "東京都新宿区", None, 139.7036, 35.6938, "government_office", 1.5),
     ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "government_office", 0.9),
@@ -77,6 +79,7 @@ def main():
         _with_id(dict(zip(columns, p)))
         | dict(zip(place_key.OTHER_NAMES, OTHER_NAMES.get(p[0], (None,) * 4)))
         | {"address_en": None if p[1] == "former_city" else ADDRESS_EN.get(p[3])}
+        | {"registry_unlisted": p[2] == "台帳なし食堂"}
         for p in PLACES
     ]
     same = same_places(
@@ -125,6 +128,7 @@ def main():
             CASE primary_type WHEN 'cafe' THEN '喫茶店' WHEN 'restaurant' THEN '食堂，レストラン（専門料理店を除く）' END
                 AS industry_detail_name,
             CASE WHEN primary_type = 'cafe' THEN 'Mo-Su 07:00-22:00' END AS opening_hours,
+            registry_unlisted,
             CASE WHEN primary_type = 'cafe' THEN 'Q1' END AS wikidata_id,
             CASE WHEN primary_type = 'cafe' THEN 'https://upload.wikimedia.org/a/640px-A.jpg' END AS photo_url,
             CASE WHEN primary_type = 'cafe' THEN 640 END AS photo_width,

@@ -300,6 +300,18 @@ export const makeApp = (load: Load) => {
         "この種類の場所を除く。exclude_type=bus_stop&exclude_type=parking のように繰り返す",
     } as never);
 
+  const includeUnlistedParam = z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional()
+    .openapi({
+      param: { name: "include_unlisted", in: "query" },
+      type: "boolean",
+      description:
+        "true のとき、食品営業許可の台帳がある市区町村で台帳に載っていない、地図データだけの飲食店も返す。" +
+        "既定 (false) では返さない (閉店や重複が多いため)",
+    } as never);
+
   const bboxParam = z
     .string()
     .transform((v) => v.split(",").map((x) => (x.trim() === "" ? Number.NaN : Number(x))))
@@ -389,6 +401,7 @@ export const makeApp = (load: Load) => {
         lng: number("lng", -180, 180),
         type: typeParam,
         exclude_type: excludeTypeParam,
+        include_unlisted: includeUnlistedParam,
         limit: limitParam(10),
         language: languageParam,
       }),
@@ -409,7 +422,15 @@ export const makeApp = (load: Load) => {
   });
 
   app.openapi(autocompleteRoute, async (c) => {
-    const { q, lat, lng, type, exclude_type: exclude, limit } = c.req.valid("query");
+    const {
+      q,
+      lat,
+      lng,
+      type,
+      exclude_type: exclude,
+      include_unlisted: includeUnlisted,
+      limit,
+    } = c.req.valid("query");
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
@@ -423,6 +444,7 @@ export const makeApp = (load: Load) => {
       near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
       types: type,
       excludeTypes: exclude,
+      includeUnlisted,
       limit: n,
     });
     // 入力そのものは残さない (利用者の打った文字)。長さと内訳の時間だけ
@@ -467,6 +489,7 @@ export const makeApp = (load: Load) => {
         bbox: bboxParam,
         type: typeParam,
         exclude_type: excludeTypeParam,
+        include_unlisted: includeUnlistedParam,
         industry: industryParam,
         limit: limitParam(10),
         language: languageParam,
@@ -495,6 +518,7 @@ export const makeApp = (load: Load) => {
       bbox,
       type,
       exclude_type: exclude,
+      include_unlisted: includeUnlisted,
       industry,
       limit,
     } = c.req.valid("query");
@@ -528,6 +552,7 @@ export const makeApp = (load: Load) => {
         ...area,
         types: type,
         excludeTypes: exclude,
+        includeUnlisted,
         industry,
         match: (p) => containsAll(p, q),
         limit: limit ?? 10,
@@ -549,6 +574,7 @@ export const makeApp = (load: Load) => {
             radius: MAX_RADIUS_WITH_POI,
             types: type,
             excludeTypes: exclude,
+            includeUnlisted,
             match: (p) => containsAll(p, q),
             limit: limit ?? 10,
           })
@@ -558,7 +584,14 @@ export const makeApp = (load: Load) => {
         ? around
         : await autocomplete(
             t,
-            { input: q, near, types: type, excludeTypes: exclude, limit: limit ?? 10 },
+            {
+              input: q,
+              near,
+              types: type,
+              excludeTypes: exclude,
+              includeUnlisted,
+              limit: limit ?? 10,
+            },
             mode,
           );
     return c.json(
@@ -594,6 +627,7 @@ export const makeApp = (load: Load) => {
         bbox: bboxParam,
         type: typeParam,
         exclude_type: excludeTypeParam,
+        include_unlisted: includeUnlistedParam,
         industry: industryParam,
         limit: limitParam(10),
         language: languageParam,
@@ -672,6 +706,7 @@ export const makeApp = (load: Load) => {
       ...area,
       types: type,
       excludeTypes: q.exclude_type,
+      includeUnlisted: q.include_unlisted,
       industry,
       limit: offset + n + 1,
     });

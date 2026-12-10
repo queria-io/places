@@ -23,7 +23,7 @@ curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000
 | `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典、店と施設は電話番号・Web サイト・ブランド・日本標準産業分類、チェーンの店は営業時間）を返す |
 | `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
 
-`/v1/autocomplete`・`/v1/search`・`/v1/nearby` の `type`（この種類だけ）と `exclude_type`（この種類を除く）は、`type=cafe&type=restaurant` のように繰り返して複数の種類を渡せます。人のいない設備（自動販売機・ATM・駐車場・宅配ロッカー・証明写真機など、`/v1/types` の `unattended` が true の種類）は、`type` で名指ししたときだけ返します（`type=atm`）。
+`/v1/autocomplete`・`/v1/search`・`/v1/nearby` の `type`（この種類だけ）と `exclude_type`（この種類を除く）は、`type=cafe&type=restaurant` のように繰り返して複数の種類を渡せます。人のいない設備（自動販売機・ATM・駐車場・宅配ロッカー・証明写真機など、`/v1/types` の `unattended` が true の種類）は、`type` で名指ししたときだけ返します（`type=atm`）。食品営業許可の台帳がある市区町村で台帳に載っていない、地図データだけの飲食店（閉店や重複が多い）は、`include_unlisted=true` を渡したときだけ返します。
 
 住所の途中入力（丁目・番地まで）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` が扱います。住所も出す検索欄は、2 つの `/v1/autocomplete` を並べて呼び、場所の候補を先に出して、住所の候補は届いたら後ろに足します。
 

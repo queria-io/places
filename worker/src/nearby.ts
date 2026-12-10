@@ -3,7 +3,7 @@
 import { type ParquetFile, readWhere } from "@queria-io/fdl";
 
 import { distanceKm, type Place, PLACE_COLUMNS, present } from "./search";
-import { LISTED_TYPES, typeFilter } from "./types";
+import { LISTED_TYPES, listedFilter, typeFilter } from "./types";
 
 const ZOOM = 14;
 const TILES = 2 ** ZOOM;
@@ -20,6 +20,8 @@ export type NearbyQuery = {
   types?: readonly string[];
   /** この種類を除く */
   excludeTypes?: readonly string[];
+  /** 台帳に載っていない地図データだけの飲食店 (registry_unlisted) も返すか */
+  includeUnlisted?: boolean;
   /** 範囲で絞るとき。中心と半径はこの範囲を囲む円にする (bboxCircle) */
   bbox?: Bbox;
   /** 日本標準産業分類のコードで絞るとき。2 桁は中分類、3 桁は小分類、4 桁は細分類 */
@@ -109,6 +111,7 @@ export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near
   }
   return rows
     .filter((p) => typeFilter(q.types, q.excludeTypes)(p.primary_type))
+    .filter(listedFilter(q.includeUnlisted))
     .filter(q.bbox === undefined ? () => true : inBbox(q.bbox))
     .filter(industry === undefined ? () => true : inIndustry(industry))
     .filter((p) => q.match === undefined || q.match(p))

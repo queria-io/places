@@ -326,6 +326,8 @@ store AS (
         s.industry_detail_code,
         s.industry_detail_name,
         s.opening_hours,
+        -- 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。検索の API は既定で返さない
+        s.registry_unlisted,
         s.wikidata_id,
         -- チェーンの Wikidata の項目。店の名前にチェーンの名前があるときだけ (別のチェーンに対応した店や運営会社の
         -- 名前の行に、そのチェーンの英語名を付けない)。ハイフン・中黒・空白は比べない (セブンイレブン)
@@ -429,8 +431,9 @@ SELECT
     'JP' AS country,
     source,
     source_id,
-    * EXCLUDE (source_key, source, source_id, id_from_name),
-    coalesce(id_from_name, false) AS id_from_name
+    * EXCLUDE (source_key, source, source_id, id_from_name, registry_unlisted),
+    coalesce(id_from_name, false) AS id_from_name,
+    coalesce(registry_unlisted, false) AS registry_unlisted
 FROM (
     SELECT
         split_part(source_key, '-', 1) AS source,

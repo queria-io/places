@@ -23,6 +23,7 @@ from places.fold import fold
 OTHER_NAMES = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"]
 COLUMNS = [
     "place_id", "source", "kind", "name", *OTHER_NAMES, "address", "address_en", "reading", "lng", "lat", "primary_type", "importance",
+    "registry_unlisted",
 ]
 
 _PREF_SUFFIX = re.compile(r"(都|府|県)$")
