@@ -420,7 +420,7 @@ export const makeApp = (load: Load) => {
     const n = limit ?? 10;
     const found = await autocomplete(t, {
       input: q,
-      near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+      near: lat !== undefined && lng !== undefined ? { latitude: lat, longitude: lng } : undefined,
       types: type,
       excludeTypes: exclude,
       limit: n,
@@ -502,7 +502,8 @@ export const makeApp = (load: Load) => {
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
-    const near = lat !== undefined && lng !== undefined ? { lat, lng } : undefined;
+    const near =
+      lat !== undefined && lng !== undefined ? { latitude: lat, longitude: lng } : undefined;
     if (near !== undefined && bbox !== undefined) {
       return fail(c, "invalid_request", "lat・lng と bbox はどちらかだけ渡してください") as never;
     }
@@ -651,7 +652,7 @@ export const makeApp = (load: Load) => {
       bbox !== undefined
         ? { ...bboxCircle(bbox), bbox }
         : lat !== undefined && lng !== undefined
-          ? { center: { lat, lng }, radius }
+          ? { center: { latitude: lat, longitude: lng }, radius }
           : undefined;
     if (area === undefined) {
       return fail(c, "invalid_request", "lat と lng か bbox を渡してください") as never;

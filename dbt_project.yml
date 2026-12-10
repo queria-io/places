@@ -10,10 +10,13 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+vars:
+  public_names: true
+
 models:
   places:
     +database: places
-    main:
+    search:
       # 他のデータセットの表を読む stg。ビューにすると利用者の手元に無いカタログを指し、
       # テーブルにすると同じ行を 2 重に持つので、ephemeral にする
       stg:
@@ -24,18 +27,18 @@ models:
         # Worker は key・place_id の順に並べた表を、行グループの最小・最大で絞って Range で読む。
         # 行グループを小さくして、1 回の検索で読む量を数百 KB に抑える。設定はスキーマに付く
         # (dbt は __dbt_tmp に書いてから改名するので、テーブルに付けても効かない)
-        # Python のモデル (place_key) はトランザクションの外で表を書くので、フックもトランザクションの外で流す
+        # Python のモデル (place_keys) はトランザクションの外で表を書くので、フックもトランザクションの外で流す
         +pre-hook:
-          - sql: "CALL places.set_option('parquet_row_group_size', 4096, schema => 'main')"
+          - sql: "CALL places.set_option('parquet_row_group_size', 4096, schema => 'search')"
             transaction: false
-          - sql: "CALL places.set_option('parquet_compression', 'zstd', schema => 'main')"
+          - sql: "CALL places.set_option('parquet_compression', 'zstd', schema => 'search')"
             transaction: false
         # 検索キーの表は key の順のまま書く。並列に書くと並びが行グループの中で崩れ、1 つの接頭辞の行が
         # 多くの行グループに散る (Worker は行グループの最小・最大で絞って読む)
         # key の 1 文字目で 64 個のファイルに分ける (key_bucket)。Worker は入力の 1 文字目のファイルだけを開く。
-        # DuckDB は分けて書くとき、複数のファイルに交互に入る行の並びを保たない。place_key.py は key_bucket・key の順に
+        # DuckDB は分けて書くとき、複数のファイルに交互に入る行の並びを保たない。place_keys.py は key_bucket・key の順に
         # 並べて返し、1 つのファイルの行を続けて渡す
-        place_key:
+        place_keys:
           +partitioned_by: key_bucket
           +pre-hook:
             - sql: "SET threads = 1"

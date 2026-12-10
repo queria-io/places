@@ -18,14 +18,14 @@ import type { Index } from "./search";
 
 /** 読む表。FDL では右の名前 (スキーマ.表) で引く */
 export const TABLES = {
-  key: "main.place_key",
-  top: "main.place_top",
-  near: "main.place_near",
-  place: "main.place",
+  key: "search.place_keys",
+  top: "search.prefix_places",
+  near: "search.nearby_places",
+  place: "search.places",
 } as const;
 
 /**
- * 表のファイル。使うときに開き (フッターを読む)、開いたものを覚えておく。place_key は key_bucket ごとの
+ * 表のファイル。使うときに開き (フッターを読む)、開いたものを覚えておく。place_keys は key_bucket ごとの
  * ファイルに分けてあり、入力の 1 文字目のファイルだけを開く
  */
 export type Tables = Index & {
