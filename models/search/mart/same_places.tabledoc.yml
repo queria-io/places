@@ -4,9 +4,9 @@ title:
   en: Overlapping places
 description:
   ja: |-
-    複数の出典が同じ場所を持つとき（公的な一覧と Overture の両方にある役所など）、検索の索引から外す場所です。1 行が外す 1 件の場所です。正規化した名前が同じで、重要度（importance）が高い場所から 300m 以内にあり、種類が同じか、どちらも駅・バス停でないものを外します（駅とバス停は施設の名前を付けることが多いので、同じ種類の駅・バス停とだけ同じ場所として扱います）。外した場所も place には残るので、ID で引けます。
+    複数の出典が同じ場所を持つとき（公的な一覧と Overture の両方にある役所など）、検索の索引から外す場所です。1 行が外す 1 件の場所です。正規化した名前が同じで、重要度（importance）が高い場所から 300m 以内にあり、種類が同じか、どちらも駅・バス停でないものを外します（駅とバス停は施設の名前を付けることが多いので、同じ種類の駅・バス停とだけ同じ場所として扱います）。英語の名前だけの役所（Soka City Hall など）は、500m 以内でいちばん近い日本語の名前の市役所・区役所・町村役場・都道府県庁（草加市役所）と同じ場所として外します。部署・窓口の英語の名前は外しません。外した場所も place には残るので、ID で引けます。
   en: |-
-    The places that are removed from the search index when several sources have the same place (for example, a government office that is on both a public list and in Overture). One row is one removed place. A place is removed when it has the same normalized name as, and lies within 300 m of, a place with a higher score (a larger importance), and it has the same type or neither is a station or bus stop. Stations and bus stops are often named after facilities, so they are matched only with stations and bus stops of the same type. Removed places remain in places, so you can still look them up by ID.
+    The places that are removed from the search index when several sources have the same place (for example, a government office that is on both a public list and in Overture). One row is one removed place. A place is removed when it has the same normalized name as, and lies within 300 m of, a place with a higher score (a larger importance), and it has the same type or neither is a station or bus stop. Stations and bus stops are often named after facilities, so they are matched only with stations and bus stops of the same type. A government office named only in English (such as Soka City Hall) is also removed as the same place as the nearest Japanese-named city, ward, town or village office or prefectural office within 500 m (草加市役所); English names of departments and desks are kept. Removed places remain in places, so you can still look them up by ID.
 sources: [address-br, nlftp, census, gsi, geoshape, overture, mhlw]
 columns:
   - name: place_id
