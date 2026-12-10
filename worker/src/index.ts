@@ -5,7 +5,7 @@ import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl
 import type { Context } from "hono";
 import { cors } from "hono/cors";
 
-import { addresses, withAddresses } from "./address";
+import { addresses, alongside, withAddresses } from "./address";
 import {
   detail,
   type ErrorCode,
@@ -423,7 +423,8 @@ export const makeApp = (load: Load) => {
     const setup = Date.now();
     const n = limit ?? 10;
     const timed = async <T>(p: Promise<T>): Promise<[T, number]> => [await p, Date.now() - setup];
-    const [[found, searchMs], [addressed, addressMs]] = await Promise.all([
+    const pending = timed(addresses(c.env.GEOCODER, q, n, type, exclude));
+    const [[found, searchMs], addressed] = await alongside(
       timed(
         autocomplete(t, {
           input: q,
@@ -433,8 +434,10 @@ export const makeApp = (load: Load) => {
           limit: n,
         }),
       ),
-      timed(addresses(c.env.GEOCODER, q, n, type, exclude)),
-    ]);
+      pending.then(([a]) => a),
+    );
+    // 間に合わなかった住所の問い合わせも、かかった時間はログに残す
+    const addressMs = await Promise.race([pending.then(([, ms]) => ms), Promise.resolve(null)]);
     const places = withAddresses(found, addressed, n);
     // 入力そのものは残さない (利用者の打った文字)。長さと内訳の時間だけ
     console.log(
@@ -566,16 +569,16 @@ export const makeApp = (load: Load) => {
             limit: limit ?? 10,
           })
         : [];
-    const [found, addressed] = await Promise.all([
+    const [found, addressed] = await alongside(
       around.length > 0
-        ? around
+        ? Promise.resolve(around)
         : autocomplete(
             t,
             { input: q, near, types: type, excludeTypes: exclude, limit: limit ?? 10 },
             mode,
           ),
       addresses(c.env.GEOCODER, q, limit ?? 10, type, exclude),
-    ]);
+    );
     const places = withAddresses(found, addressed, limit ?? 10);
     return c.json(
       {

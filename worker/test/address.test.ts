@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addresses, withAddresses } from "../src/address";
+import { addresses, alongside, withAddresses } from "../src/address";
 import { makeApp } from "../src/index";
 import { fixture } from "./fixture";
 
@@ -72,6 +72,19 @@ describe("addresses", () => {
     geocoder.calls = [];
     expect(await addresses(g, "千代田", 10, ["train_station"])).toEqual([]);
     expect(geocoder.calls).toEqual([]);
+  });
+
+  it("2 文字までの入力では問い合わせない (都道府県・市区町村・町字は場所の索引にある)", async () => {
+    const g = geocoder(KIOI);
+    geocoder.calls = [];
+    expect(await addresses(g, " 千代 ", 10)).toEqual([]);
+    expect(geocoder.calls).toEqual([]);
+  });
+
+  it("住所の候補は場所の候補が出てから待つ時間だけ待ち、遅れたら空にする", async () => {
+    const never = new Promise<never>(() => {});
+    expect(await alongside(Promise.resolve("p"), never, 5)).toEqual(["p", []]);
+    expect(await alongside(Promise.resolve("p"), Promise.resolve([]), 5)).toEqual(["p", []]);
   });
 
   it("ジオコーダーが誤りを返しても空にする", async () => {

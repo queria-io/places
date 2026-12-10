@@ -36,8 +36,18 @@ export const ADDRESS_TYPES: ReadonlySet<string> = new Set(Object.values(TYPE_BY_
 
 /** ジオコーダーの最大の件数 */
 const GEOCODER_MAX_LIMIT = 10;
-/** 住所の候補を待つ時間 (ms)。過ぎたら場所の候補だけを返す */
+/** 住所の候補を待つ時間 (ms)。過ぎたら問い合わせを打ち切る */
 const TIMEOUT_MS = 1500;
+/**
+ * 場所の候補が出てから住所の候補を待つ時間 (ms)。打つ途中の補完なので、住所が遅れたら場所の候補だけを返す
+ * (住所は足すだけの候補)
+ */
+export const ADDRESS_GRACE_MS = 150;
+/**
+ * この文字数以下の入力では住所の候補を引かない。2 文字までで住所として出るのは都道府県・市区町村・町字の名前で、
+ * 場所の索引 (pref・city・town) に同じものがある。短い入力はジオコーダーで前方一致が広くなり重い
+ */
+const MIN_ADDRESS_INPUT = 2;
 
 /** このデータセットの場所の種類と元のコード (place.sql の source_key)。町字は丁目の無いもの (町字 ID の下 3 桁が 000) だけ */
 const sourceKeyOf = (s: GeocoderSuggestion): [string, string] | null => {
@@ -83,7 +93,13 @@ export const addresses = async (
   types?: readonly string[],
   excludeTypes?: readonly string[],
 ): Promise<AddressPlace[]> => {
-  if (geocoder === undefined || !wantsAddress(types)) return [];
+  if (
+    geocoder === undefined ||
+    !wantsAddress(types) ||
+    [...input.trim()].length <= MIN_ADDRESS_INPUT
+  ) {
+    return [];
+  }
   const params = new URLSearchParams({
     address: input,
     limit: String(Math.min(limit, GEOCODER_MAX_LIMIT)),
@@ -105,6 +121,20 @@ export const addresses = async (
     console.error("places: geocoder", e);
     return [];
   }
+};
+
+/**
+ * 場所の候補と住所の候補を並べて引く。住所の候補は、場所の候補が出てから graceMs だけ待ち、
+ * 間に合わなければ空にする (問い合わせは TIMEOUT_MS まで後ろで続き、答えは捨てる)
+ */
+export const alongside = async <T>(
+  places: Promise<T>,
+  found: Promise<AddressPlace[]>,
+  graceMs = ADDRESS_GRACE_MS,
+): Promise<[T, AddressPlace[]]> => {
+  const first = await places;
+  const late = new Promise<AddressPlace[]>((resolve) => setTimeout(() => resolve([]), graceMs));
+  return [first, await Promise.race([found, late])];
 };
 
 /** 場所の候補の後ろに、同じ場所でない住所の候補を足して limit 件にする */
