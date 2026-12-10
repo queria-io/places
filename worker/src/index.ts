@@ -418,19 +418,37 @@ export const makeApp = (load: Load) => {
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
+    const started = Date.now();
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
+    const setup = Date.now();
     const n = limit ?? 10;
-    const [found, addressed] = await Promise.all([
-      autocomplete(t, {
-        input: q,
-        near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
-        types: type,
-        excludeTypes: exclude,
-        limit: n,
-      }),
-      addresses(c.env.GEOCODER, q, n, type, exclude),
+    const timed = async <T>(p: Promise<T>): Promise<[T, number]> => [await p, Date.now() - setup];
+    const [[found, searchMs], [addressed, addressMs]] = await Promise.all([
+      timed(
+        autocomplete(t, {
+          input: q,
+          near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+          types: type,
+          excludeTypes: exclude,
+          limit: n,
+        }),
+      ),
+      timed(addresses(c.env.GEOCODER, q, n, type, exclude)),
     ]);
     const places = withAddresses(found, addressed, n);
+    // 入力そのものは残さない (利用者の打った文字)。長さと内訳の時間だけ
+    console.log(
+      JSON.stringify({
+        autocomplete: true,
+        wall_ms: Date.now() - started,
+        setup_ms: setup - started,
+        search_ms: searchMs,
+        address_ms: addressMs,
+        input_length: [...q].length,
+        near: lat !== undefined,
+        found: found.length,
+      }),
+    );
     return c.json(
       {
         places: places.map((p) => suggestion(p, language)),
