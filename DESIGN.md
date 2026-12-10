@@ -19,16 +19,13 @@
 - 種類（`type`）は `reference/types.json` が正で、`place.sql`・Worker・`/v1/types` が同じファイルを読みます。店・施設は Overture の basic_category を使い、Overture に無い行政区画（`prefecture`・`municipality`・`former_municipality`・`machiaza`）・住所（`address`）・バス停・避難場所などだけを Queria が足します（`defined_by`）。索引に一覧に無い種類があると、ビルドの試験（`tests/place_type_known.sql`）が止めます
 - 人のいない設備（poi の landmark の `unattended_kind`: 自動販売機・ATM・駐車場・宅配ロッカー・証明写真機）は索引に残し、種類を設備の種類（`rental_kiosk`・`atm` など、types.json の `unattended`）にします。Worker は `type` で名指ししたときだけ返します。同じ名前の設備（「サントリー」の自動販売機が数万件）が短い入力の上位を埋めないよう、`place_top` には並べません。このため短い入力（`place_top` で答える入力）で設備を名指ししても出ません。ただし中心があるときは、入力とキーがちょうど同じ設備は `place_key` から読むので出ます
 - 公的な一覧の施設は、一覧の施設の種別から Overture の分類に当てます（学校は小学校・中学校・高校・大学・幼稚園と保育所、医療機関は病院・診療所・歯科・薬局、福祉施設は入所する高齢者の施設とそれ以外、公共施設は公民館・図書館・博物館・公園とそれ以外）。公的な一覧から作る種類（`listed`）は、一覧に載らない Overture と poi の行を載せません。店の種類は、poi の業種（産業分類の中分類）が Overture の分類と同じなら Overture の細かい分類のまま、食い違うときは公式の店舗一覧（AllThePlaces）の分類から決めた種類、無ければ中分類の代表の種類（76 は restaurant など）にします
-- 別の出典が同じ場所を重ねて持つとき（公的な一覧と Overture の両方にある役所など）は、ビルドのときに、正規化した名前が同じで、importance の高い場所（同じなら ID を出典のコードから作った場所）から 300m 以内にあり、種類が同じか、どちらも駅・バス停でないものを `place_same` に出し、検索の索引から外します。Worker は重なりを判定しません
+- 別の出典が同じ場所を重ねて持つとき（公的な一覧と Overture の両方にある役所など）は、ビルドのときに、正規化した名前が同じで、importance の高い場所（同じなら ID を出典のコードから作った場所）から 300m 以内にあり、種類が同じか、どちらも駅・バス停でないものを `place_same` に出し、検索の索引から外します。英語の名前だけの役所（Overture の「Soka City Hall」など、「〇〇 City Hall」「〇〇 Town Office」「〇〇 Prefectural Government」の形）も、500m 以内でいちばん近い日本語の名前の市役所・区役所・町村役場・都道府県庁と同じ場所として外します。部署・窓口の英語の名前は外しません。Worker は重なりを判定しません
 
 ## 住所の候補
 
-住所の途中入力の規則は Queria Geocoder の `/v1/autocomplete` だけが持ちます。places はサービスバインディングでそれを呼び、返った候補を `kind: "address"` の候補にして、場所の候補の後ろに足します。
+places は住所の候補を返しません。都道府県・市区町村・町字は場所の索引にあるので返しますが、丁目・番地までの住所の途中入力は Queria Geocoder の `/v1/autocomplete` だけが持ちます。
 
-- 都道府県・市区町村・町字（丁目の無いもの）の候補は、このデータセットの場所の ID（`jp-pref-`・`jp-city-`・`jp-town-` で始まる文字列の UUID v5）を付け、場所の候補と同じ ID なら 1 件にします
-- 丁目と番地の候補は場所の ID を持たず、`place_id` は null です
-- ジオコーダーが 1.5 秒以内に答えないときや誤りを返したときは、場所の候補だけを返します
-- 種類で絞った問い合わせは、住所の種類（`prefecture`・`municipality`・`machiaza`・`address`）を含むときだけジオコーダーに問い合わせます
+住所も出す検索欄は、呼ぶ側（`@queria-io/client` と queria.io の検索欄）が places と Geocoder の `/v1/autocomplete` を並べて呼び、場所の候補を先に出して、住所の候補は届いたら後ろに足します。places の中で Geocoder を呼んで待つと、places の速さが Geocoder の遅い入力（短い入力ほど前方一致が広く重い）に縛られ、1 回の呼び出しが裏で 2 回分になるためです。
 
 ## 並べ方
 

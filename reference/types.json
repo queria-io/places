@@ -32,14 +32,6 @@
     "description": "デジタル庁のアドレス・ベース・レジストリの町字（大字・町・丁目）"
   },
   {
-    "type": "address",
-    "label": "住所",
-    "defined_by": "queria",
-    "listed": false,
-    "unattended": false,
-    "description": "番地・地番までの住所。ジオコーダーの候補で、場所の ID を持たない"
-  },
-  {
     "type": "bus_stop",
     "label": "バス停",
     "defined_by": "queria",

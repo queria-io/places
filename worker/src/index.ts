@@ -1,11 +1,10 @@
 // 場所検索 API。地名 (都道府県・市区町村・町字)・駅・施設を、入力の途中から引く (README.md)。旧市町村は /v1/places でだけ引ける。
 // 応答は Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}})
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl-js";
+import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl";
 import type { Context } from "hono";
 import { cors } from "hono/cors";
 
-import { addresses, withAddresses } from "./address";
 import {
   detail,
   type ErrorCode,
@@ -35,7 +34,6 @@ export type Env = {
   /** API キーの照合と回数の上限 (src/keys.ts)。無ければ照合しない (セルフホスト・テスト・手元) */
   KEYS?: KeyService;
   /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
-  GEOCODER?: Fetcher;
 };
 
 const API_VERSION = "0.1.0";
@@ -146,16 +144,14 @@ export const makeApp = (load: Load) => {
     .openapi("Source");
 
   const Kind = z
-    .enum(["prefecture", "city", "former_city", "town", "station", "poi", "address"])
-    .openapi({
-      description: "address はジオコーダーから足した住所の候補",
-    });
+    .enum(["prefecture", "city", "former_city", "town", "station", "poi"])
+    .openapi({ description: "場所の区分" });
 
   const Suggestion = z
     .object({
-      place_id: z.string().nullable().openapi({
+      place_id: z.string().openapi({
         description:
-          "場所の ID (UUID)。/v1/places/{place_id} で詳細を引ける。Overture の施設は GERS ID、ほかは元のデータのコードから作る UUID v5。住所の候補のうち番地と丁目は ID を持たず null (住所の文字列と座標を保存する)",
+          "場所の ID (UUID)。/v1/places/{place_id} で詳細を引ける。Overture の施設は GERS ID、ほかは元のデータのコードから作る UUID v5",
         example: "9e393e15-cdb7-576e-8f7a-667184a7e349",
       }),
       name: z.string(),
@@ -377,7 +373,7 @@ export const makeApp = (load: Load) => {
     path: "/v1/autocomplete",
     summary: "入力の途中から場所の候補を返す",
     description:
-      "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った複数の語は、1 つの語で引き、ほかの語が名前か所在地に含まれる候補に絞る。lat と lng を渡すと、近い候補を先に並べる。住所の途中 (「千代田区紀尾井町1」) は Queria Geocoder の /v1/autocomplete で引き、場所の候補の後ろに kind が address の候補として足す (同じ都道府県・市区町村・町字は 1 件にする)",
+      "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った複数の語は、1 つの語で引き、ほかの語が名前か所在地に含まれる候補に絞る。lat と lng を渡すと、近い候補を先に並べる。都道府県・市区町村・町字は返すが、丁目・番地までの住所の途中 (「千代田区紀尾井町1」) は返さない。住所も出す検索欄は、Queria Geocoder の /v1/autocomplete を並べて呼び、届いた候補を後ろに足す",
     request: {
       query: z.object({
         q: z
@@ -418,23 +414,32 @@ export const makeApp = (load: Load) => {
     if ((lat === undefined) !== (lng === undefined)) {
       return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
     }
+    const started = Date.now();
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
+    const setup = Date.now();
     const n = limit ?? 10;
-    const [found, addressed] = await Promise.all([
-      autocomplete(t, {
-        input: q,
-        near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
-        types: type,
-        excludeTypes: exclude,
-        limit: n,
+    const found = await autocomplete(t, {
+      input: q,
+      near: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+      types: type,
+      excludeTypes: exclude,
+      limit: n,
+    });
+    // 入力そのものは残さない (利用者の打った文字)。長さと内訳の時間だけ
+    console.log(
+      JSON.stringify({
+        autocomplete: true,
+        wall_ms: Date.now() - started,
+        setup_ms: setup - started,
+        input_length: [...q].length,
+        near: lat !== undefined,
+        found: found.length,
       }),
-      addresses(c.env.GEOCODER, q, n, type, exclude),
-    ]);
-    const places = withAddresses(found, addressed, n);
+    );
     return c.json(
       {
-        places: places.map((p) => suggestion(p, language)),
-        source: sourceOf(version, places),
+        places: found.map((p) => suggestion(p, language)),
+        source: sourceOf(version, found),
       },
       200,
       CACHED,
@@ -445,7 +450,7 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/search",
     summary: "文字で場所を検索し、近い順に寄せて返す",
-    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引き、住所の候補も同じく後ろに足す。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (lat と lng か bbox が要る)。bbox を渡すと、その範囲の中で名前か所在地に語を含む場所を範囲の中央に近い順に返す。周りの場所から引くときは読みでは引かず、住所の候補は足さない`,
+    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引く。住所の候補は足さない (autocomplete と同じ)。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (lat と lng か bbox が要る)。bbox を渡すと、その範囲の中で名前か所在地に語を含む場所を範囲の中央に近い順に返す。周りの場所から引くときは読みでは引かない`,
     request: {
       query: z.object({
         q: z
@@ -548,17 +553,14 @@ export const makeApp = (load: Load) => {
             limit: limit ?? 10,
           })
         : [];
-    const [found, addressed] = await Promise.all([
+    const places =
       around.length > 0
         ? around
-        : autocomplete(
+        : await autocomplete(
             t,
             { input: q, near, types: type, excludeTypes: exclude, limit: limit ?? 10 },
             mode,
-          ),
-      addresses(c.env.GEOCODER, q, limit ?? 10, type, exclude),
-    ]);
-    const places = withAddresses(found, addressed, limit ?? 10);
+          );
     return c.json(
       {
         places: places.map((p) => suggestion(p, language)),
