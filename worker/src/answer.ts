@@ -1,5 +1,4 @@
 // 応答の形。Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}}) にそろえる
-import type { AddressPlace } from "./address";
 import type { Place } from "./search";
 import { typeLabel } from "./types";
 
@@ -56,8 +55,6 @@ const ATTRIBUTION_BY_SOURCE: Record<string, readonly string[]> = {
     "東京都内の区市町村の自治体標準オープンデータセット（公共施設一覧）を加工して作成",
     ABR,
   ],
-  /** ジオコーダーから足した住所の候補 (ID を持たない番地・丁目) */
-  address: [ABR],
 };
 
 /** 答えに含めた場所の出典。並びは決まった順にする (同じ答えが同じ文字列になるように) */
@@ -117,23 +114,23 @@ export const languageOf = (
     .find((l) => l !== undefined) ??
   "en";
 
-const nameIn = (p: Place | AddressPlace, language: Language): string =>
+const nameIn = (p: Place, language: Language): string =>
   (language !== "ja" && "name_en" in p ? p[NAME_COLUMN[language]] : null) ?? p.name;
 
 /** 所在地。en ではローマ字 (無ければ日本語)。中国語・韓国語は漢字の所在地のほうが読めるので日本語のまま */
-const addressIn = (p: Place | AddressPlace, language: Language): string | null =>
+const addressIn = (p: Place, language: Language): string | null =>
   (language === "en" && "address_en" in p ? p.address_en : null) ?? p.address;
 
 /** 候補 1 件。地図を動かせるように座標も返す (lat・lng はジオコーダーと同じく平らに置く) */
-export const suggestion = (p: Place | AddressPlace, language: Language = "ja") => ({
+export const suggestion = (p: Place, language: Language = "ja") => ({
   place_id: p.place_id,
   name: nameIn(p, language),
   address: addressIn(p, language),
   kind: p.kind,
   type: p.primary_type,
   type_label: typeLabel(p.primary_type),
-  lat: p.lat,
-  lng: p.lng,
+  lat: p.latitude,
+  lng: p.longitude,
 });
 
 /** place の行。詳細に使う列 */
@@ -141,7 +138,7 @@ export type PlaceRow = Place & {
   country: string;
   source_id: string;
   reading: string | null;
-  lg_code: string | null;
+  local_government_code: string | null;
   lines: string | null;
   /** 店と施設の属性。列を足す前の索引では無いので省略できる */
   phone?: string | null;
@@ -184,7 +181,7 @@ export const detail = (p: PlaceRow, language: Language = "ja") => ({
   source_type: p.source,
   source_id: p.source_id,
   reading: p.reading,
-  lg_code: p.lg_code,
+  lg_code: p.local_government_code,
   lines: p.lines ? p.lines.split("・") : null,
   phone: p.phone ?? null,
   websites: p.websites ? p.websites.split(" ") : null,

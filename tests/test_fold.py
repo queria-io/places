@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _place_key():
-    spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/main/mart/place_key.py")
+    spec = importlib.util.spec_from_file_location("place_key", ROOT / "models/search/mart/place_keys.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -70,6 +70,20 @@ def test_same_places():
     ]
     # 300m 以内の同じ名前は、importance の高い方を残す。2.4km 離れた同じ名前、駅とバス停は別の場所
     assert same_places(places) == [("poi-1", "public-1"), ("a-medical", "b-medical_net")]
+
+
+def test_same_places_english_halls():
+    from places.same import same_places
+
+    places = [
+        ("public-1", "草加市役所", 139.8056, 35.8251, 1.5, "government_office", True),
+        ("public-2", "草加市役所", 139.8057, 35.8251, 0.9, "government_office", False),
+        ("ov-1", "Soka City Hall", 139.8057, 35.8252, 0.9, "government_office", False),
+        # 部署の英語名と、離れた役所は残す
+        ("ov-2", "Soka City Hall Tax Division", 139.8057, 35.8252, 0.9, "government_office", False),
+        ("ov-3", "Yashio City Hall", 139.8400, 35.8200, 0.9, "government_office", False),
+    ]
+    assert same_places(places) == [("public-2", "public-1"), ("ov-1", "public-1")]
 
 
 def test_brand_keys():

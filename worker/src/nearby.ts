@@ -1,6 +1,6 @@
-// 座標の周りの場所。place_near をタイルの番号 (cell) で読み、距離で並べる。cell の作り方は
-// models/main/mart/place_near.sql と同じ
-import { type ParquetFile, readWhere } from "@queria-io/fdl-js";
+// 座標の周りの場所。nearby_places をタイルの番号 (cell) で読み、距離で並べる。cell の作り方は
+// models/search/mart/nearby_places.sql と同じ
+import { type ParquetFile, readWhere } from "@queria-io/fdl";
 
 import { distanceKm, type Place, PLACE_COLUMNS, present } from "./search";
 import { LISTED_TYPES, typeFilter } from "./types";
@@ -15,7 +15,7 @@ export const MAX_RADIUS = 5000;
 export const MAX_RADIUS_WITH_POI = 1000;
 
 export type NearbyQuery = {
-  center: { lng: number; lat: number };
+  center: { longitude: number; latitude: number };
   radius: number;
   types?: readonly string[];
   /** この種類を除く */
@@ -34,22 +34,22 @@ export type Bbox = readonly [number, number, number, number];
 
 /** 範囲を囲む円。中心は範囲の中央、半径 (m) は中央から角まで */
 export const bboxCircle = ([w, s, e, n]: Bbox): {
-  center: { lng: number; lat: number };
+  center: { longitude: number; latitude: number };
   radius: number;
 } => {
-  const center = { lng: (w + e) / 2, lat: (s + n) / 2 };
+  const center = { longitude: (w + e) / 2, latitude: (s + n) / 2 };
   // 経度 1 度の長さは緯度で変わるので、北と南の角のうち遠いほうまでにする
   const corner = Math.max(
-    distanceKm(center, { lng: e, lat: n }),
-    distanceKm(center, { lng: e, lat: s }),
+    distanceKm(center, { longitude: e, latitude: n }),
+    distanceKm(center, { longitude: e, latitude: s }),
   );
   return { center, radius: Math.ceil(corner * 1000) };
 };
 
 const inBbox =
   ([w, s, e, n]: Bbox) =>
-  (p: { lng: number; lat: number }): boolean =>
-    p.lng >= w && p.lng <= e && p.lat >= s && p.lat <= n;
+  (p: { longitude: number; latitude: number }): boolean =>
+    p.longitude >= w && p.longitude <= e && p.latitude >= s && p.latitude <= n;
 
 export type Near = Place & { distance_m: number };
 
@@ -65,9 +65,9 @@ export const inIndustry =
       ? p.industry_code === code
       : (p.industry_detail_code?.startsWith(code) ?? false);
 
-const tileX = (lng: number) => Math.floor(((lng + 180) / 360) * TILES);
-const tileY = (lat: number) => {
-  const r = (lat * Math.PI) / 180;
+const tileX = (longitude: number) => Math.floor(((longitude + 180) / 360) * TILES);
+const tileY = (latitude: number) => {
+  const r = (latitude * Math.PI) / 180;
   return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * TILES);
 };
 
@@ -84,9 +84,9 @@ export const withPoi = (types?: readonly string[]): boolean =>
 /** 中心から半径 radius (m) の円にかかるタイルの cell */
 export const cellsAround = (q: NearbyQuery): number[] => {
   const dLat = q.radius / 111_320;
-  const dLng = dLat / Math.cos((q.center.lat * Math.PI) / 180);
-  const [x0, x1] = [tileX(q.center.lng - dLng), tileX(q.center.lng + dLng)];
-  const [y0, y1] = [tileY(q.center.lat + dLat), tileY(q.center.lat - dLat)];
+  const dLng = dLat / Math.cos((q.center.latitude * Math.PI) / 180);
+  const [x0, x1] = [tileX(q.center.longitude - dLng), tileX(q.center.longitude + dLng)];
+  const [y0, y1] = [tileY(q.center.latitude + dLat), tileY(q.center.latitude - dLat)];
   const listed = Array.from({ length: x1 - x0 + 1 }, (_, i) =>
     Array.from({ length: y1 - y0 + 1 }, (_, j) => morton(x0 + i, y0 + j)),
   ).flat();
@@ -105,7 +105,7 @@ export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near
   const { industry } = q;
   // 列を足す前の索引は産業分類の列を持たない。黙って 0 件を返さず、索引を読めないとして返す
   if (industry !== undefined && rows.some((p) => !("industry_code" in p))) {
-    throw new Error("place_near に産業分類の列がありません");
+    throw new Error("nearby_places に産業分類の列がありません");
   }
   return rows
     .filter((p) => typeFilter(q.types, q.excludeTypes)(p.primary_type))

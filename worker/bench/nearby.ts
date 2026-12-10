@@ -1,10 +1,10 @@
-// 手元の place_near で周りの場所を引き、読む量と時間を見る。
-//   pnpm tsx bench/nearby.ts <place_near.parquet,...> <lat> <lng> <radius> [type...]
+// 手元の nearby_places で周りの場所を引き、読む量と時間を見る。
+//   pnpm tsx bench/nearby.ts <nearby_places.parquet,...> <lat> <lng> <radius> [type...]
 import { statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { openParquet } from "@queria-io/fdl-js";
-import { fileStore } from "@queria-io/fdl-js/node";
+import { openParquet } from "@queria-io/fdl";
+import { fileStore } from "@queria-io/fdl/node";
 
 import { nearby } from "../src/nearby";
 

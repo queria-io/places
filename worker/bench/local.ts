@@ -1,11 +1,11 @@
 // 手元の索引 (dbt で作った DuckLake の Parquet) で候補を引き、当たり方と読む量を見る。
-//   pnpm tsx bench/local.ts <place_key.parquet,...> <place_top.parquet,...> "しんじゅく" "吉" ...
+//   pnpm tsx bench/local.ts <place_keys.parquet,...> <prefix_places.parquet,...> "しんじゅく" "吉" ...
 // 表が複数のファイルに分かれているときは、カンマでつないで全部渡す
 import { statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { openParquet } from "@queria-io/fdl-js";
-import { fileStore } from "@queria-io/fdl-js/node";
+import { openParquet } from "@queria-io/fdl";
+import { fileStore } from "@queria-io/fdl/node";
 
 import { AUTOCOMPLETE, autocomplete, searchMode } from "../src/search";
 

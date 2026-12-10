@@ -1,6 +1,6 @@
 // test/fixture/ の Parquet (make-fixture.py が作る小さな索引) を開く
-import { openParquet, type Store } from "@queria-io/fdl-js";
-import { fileStore } from "@queria-io/fdl-js/node";
+import { openParquet, type Store } from "@queria-io/fdl";
+import { fileStore } from "@queria-io/fdl/node";
 
 import type { Tables } from "../src/source";
 
@@ -20,13 +20,13 @@ const open = async (store: Store, key: string) => {
   return files;
 };
 
-/** store を渡すと、フッターと行グループもそこから読む。place_key は key_bucket ごとのファイル */
+/** store を渡すと、フッターと行グループもそこから読む。place_keys は key_bucket ごとのファイル */
 export const fixture = async (store: Store = fixtureStore()): Promise<Tables> => {
-  await open(store, "place_top.parquet");
+  await open(store, "prefix_places.parquet");
   return {
-    key: (bucket) => openIfAny(store, `place_key/key_bucket=${bucket}/data_0.parquet`),
-    top: () => open(store, "place_top.parquet"),
-    near: () => open(store, "place_near.parquet"),
-    place: () => open(store, "place.parquet"),
+    key: (bucket) => openIfAny(store, `place_keys/key_bucket=${bucket}/data_0.parquet`),
+    top: () => open(store, "prefix_places.parquet"),
+    near: () => open(store, "nearby_places.parquet"),
+    place: () => open(store, "places.parquet"),
   };
 };

@@ -1,11 +1,11 @@
-// 場所の候補を引く。入力を正規化し (fold.ts)、検索キーの表 (place_key) を前方一致で読んで並べる。
-// 前方一致が多すぎる短い入力は、前もって並べた上位の候補 (place_top) を読む。並べ方は DESIGN.md
-import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl-js";
+// 場所の候補を引く。入力を正規化し (fold.ts)、検索キーの表 (place_keys) を前方一致で読んで並べる。
+// 前方一致が多すぎる短い入力は、前もって並べた上位の候補 (prefix_places) を読む。並べ方は DESIGN.md
+import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl";
 
 import { fold } from "./fold";
 import { typeFilter } from "./types";
 
-/** 候補 1 件。place_key・place_top の行のうち、答えに使う列 */
+/** 候補 1 件。place_keys・prefix_places の行のうち、答えに使う列 */
 export type Place = {
   place_id: string;
   /** 出典 (ID の元にした種類。station・overture など)。出典の表示に使う */
@@ -20,8 +20,8 @@ export type Place = {
   address: string | null;
   /** 所在地のローマ字。列を足す前の索引には無い */
   address_en?: string | null;
-  lng: number;
-  lat: number;
+  longitude: number;
+  latitude: number;
   primary_type: string;
   importance: number;
 };
@@ -31,7 +31,7 @@ export const OTHER_NAME_COLUMNS = ["name_en", "name_zh_hans", "name_zh_hant", "n
 
 type KeyRow = Place & { key: string; whole: boolean };
 
-/** 索引のファイル。使うときに開く。place_key は key_bucket (keyBucket) ごとのファイルに分けてある */
+/** 索引のファイル。使うときに開く。place_keys は key_bucket (keyBucket) ごとのファイルに分けてある */
 export type Index = {
   key: (bucket: number) => Promise<ParquetFile[]>;
   top: () => Promise<ParquetFile[]>;
@@ -40,7 +40,7 @@ export type Index = {
 export type Query = {
   input: string;
   /** 近い場所を先に並べる中心 (地図の中心など) */
-  near?: { lng: number; lat: number };
+  near?: { longitude: number; latitude: number };
   /** primary_type がこのどれかの候補だけを返す */
   types?: readonly string[];
   /** primary_type がこのどれかの候補を除く */
@@ -56,37 +56,38 @@ export const PLACE_COLUMNS = [
   ...OTHER_NAME_COLUMNS,
   "address",
   "address_en",
-  "lng",
-  "lat",
+  "longitude",
+  "latitude",
   "primary_type",
   "importance",
 ];
 
 /**
- * place_key を範囲で読む行数の上限。超える入力は place_top を読む。place_top に入る接頭辞は前方一致が
- * 4,096 行 (place_key の行グループ 1 つ) を超えるものなので、行グループ 3 つ分までは place_key を読む
+ * place_keys を範囲で読む行数の上限。超える入力は prefix_places を読む。prefix_places に入る接頭辞は前方一致が
+ * 4,096 行 (place_keys の行グループ 1 つ) を超えるものなので、行グループ 3 つ分までは place_keys を読む
  */
 const MAX_RANGE_ROWS = 3 * 4096;
 
 /**
- * 検索キーの長さの上限 (文字数)。models/main/mart/place_key.py の KEY_LENGTH と同じ。キーはこの長さで切ってあるので、
+ * 検索キーの長さの上限 (文字数)。models/search/mart/place_keys.py の KEY_LENGTH と同じ。キーはこの長さで切ってあるので、
  * 入力の 1 語目も同じ長さで切って引く
  */
 const KEY_LENGTH = 60;
 
-/** place_key のファイルの数。models/main/mart/place_key.py の KEY_BUCKETS と同じ */
+/** place_keys のファイルの数。models/search/mart/place_keys.py の KEY_BUCKETS と同じ */
 const KEY_BUCKETS = 64;
 
-/** キーが入る place_key のファイル (key_bucket)。キーの 1 文字目のコードポイントを KEY_BUCKETS で割った余り */
+/** キーが入る place_keys のファイル (key_bucket)。キーの 1 文字目のコードポイントを KEY_BUCKETS で割った余り */
 export const keyBucket = (key: string): number => (key.codePointAt(0) ?? 0) % KEY_BUCKETS;
 
 /** 2 点の距離 (km)。並べる重みにだけ使うので、近似 (正距円筒) でよい */
 export const distanceKm = (
-  a: { lng: number; lat: number },
-  b: { lng: number; lat: number },
+  a: { longitude: number; latitude: number },
+  b: { longitude: number; latitude: number },
 ): number => {
-  const x = (a.lng - b.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
-  return Math.hypot(x, a.lat - b.lat) * 111.32;
+  const x =
+    (a.longitude - b.longitude) * Math.cos(((a.latitude + b.latitude) / 2) * (Math.PI / 180));
+  return Math.hypot(x, a.latitude - b.latitude) * 111.32;
 };
 
 /**
@@ -98,7 +99,7 @@ export const score = (importance: number, exact: boolean, km?: number, weight = 
 
 /** 引き方。autocomplete と search で、読む量の上限と距離の重みだけが違う */
 export type Mode = {
-  /** place_key を範囲で読む行数の上限。超える入力は place_top を読む */
+  /** place_keys を範囲で読む行数の上限。超える入力は prefix_places を読む */
   maxRangeRows: number;
   /** 距離 10 倍ごとに引く点 */
   distanceWeight: number;
@@ -107,8 +108,8 @@ export type Mode = {
 export const AUTOCOMPLETE: Mode = { maxRangeRows: MAX_RANGE_ROWS, distanceWeight: 0.5 };
 
 /**
- * search は近さを強く効かせる (距離 10 倍ごとに 2)。place_top は中心を見ずに並べた上位なので、中心があるときは
- * place_key を行グループ 10 個分まで読み、中心の近くの候補を落とさないようにする
+ * search は近さを強く効かせる (距離 10 倍ごとに 2)。prefix_places は中心を見ずに並べた上位なので、中心があるときは
+ * place_keys を行グループ 10 個分まで読み、中心の近くの候補を落とさないようにする
  */
 export const searchMode = (near: boolean): Mode => ({
   maxRangeRows: near ? 10 * 4096 : MAX_RANGE_ROWS,
@@ -153,7 +154,7 @@ const best = (rows: Scored[]): Scored[] =>
       .values(),
   ].toSorted((a, b) => b.score - a.score || a.place.place_id.localeCompare(b.place.place_id));
 
-/** 点の高い順に limit 件。別の出典が重ねて持つ場所は、ビルドで索引から外してある (place_same) */
+/** 点の高い順に limit 件。別の出典が重ねて持つ場所は、ビルドで索引から外してある (same_places) */
 const answer = (rows: Scored[], limit: number): Place[] =>
   best(rows)
     .slice(0, limit)
@@ -185,8 +186,8 @@ const placeOf = (r: Place): Place => ({
   name_ko: r.name_ko ?? null,
   address: r.address,
   address_en: r.address_en ?? null,
-  lng: r.lng,
-  lat: r.lat,
+  longitude: r.longitude,
+  latitude: r.latitude,
   primary_type: r.primary_type,
   importance: r.importance,
 });
@@ -196,7 +197,7 @@ const headOf = (term: string): string => Array.from(term).slice(0, KEY_LENGTH).j
 type Split = { head: string; files: ParquetFile[]; rows: number; rest: string[] };
 
 /**
- * キーを引く語と、名前か所在地に含まれるかで絞る残りの語の組を、試す順に返す。前方一致する place_key の行が
+ * キーを引く語と、名前か所在地に含まれるかで絞る残りの語の組を、試す順に返す。前方一致する place_keys の行が
  * 少ない語から試す (「新宿 南口」は「南口」から)。行数は行グループの単位で数えるので、同じ行グループに入る語は
  * 入力の順にする
  */
@@ -220,7 +221,7 @@ const splits = async (index: Index, input: string): Promise<Split[]> => {
     }));
 };
 
-/** キーを引く語で前方一致する place_key の行が、mode の上限を超えるか */
+/** キーを引く語で前方一致する place_keys の行が、mode の上限を超えるか */
 export const tooBroad = async (index: Index, input: string, mode: Mode): Promise<boolean> =>
   ((await splits(index, input))[0]?.rows ?? 0) > mode.maxRangeRows;
 
@@ -242,9 +243,9 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
         score: score(r.importance, r.whole && r.key === head, km(r), mode.distanceWeight),
       }));
 
-  // place_top は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
+  // prefix_places は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
   if (matches > mode.maxRangeRows) {
-    // place_top は中心を見ずに並べた上位 20 件なので、全国に同じ名前の店が多いチェーン (「スタバ」) では、
+    // prefix_places は中心を見ずに並べた上位 20 件なので、全国に同じ名前の店が多いチェーン (「スタバ」) では、
     // 中心の近くの店が入らない。中心があれば、入力とキーがちょうど同じ行も読み、近い順に混ぜる
     const [top, exactRows] = await Promise.all([
       index
@@ -257,13 +258,13 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
         : Promise.resolve([]),
     ]);
     const exact = scoreKeys(exactRows);
-    // place_top に無い接頭辞は、キーがちょうど同じ行だけで答えず、前方一致で読み直す
+    // prefix_places に無い接頭辞は、キーがちょうど同じ行だけで答えず、前方一致で読み直す
     if (top.length > 0) {
       return answer(
         [
           ...top
             .filter(filter)
-            // place_top の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
+            // prefix_places の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
             .map((r) => ({
               place: placeOf(r),
               score: score(r.score, false, km(r), mode.distanceWeight),

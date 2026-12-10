@@ -12,18 +12,15 @@
     "DATASET": "queria/places",
   },
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、1 文字ごとに呼ぶ使い方では当たらない高さ
-  // 住所の候補は Queria Geocoder の /v1/autocomplete で引く (src/address.ts)
   // data.queria.io は同じゾーンの Worker route なので、fetch ではなくサービスバインディングで呼ぶ。
   // entrypoint の Internal は Queria の API の Worker 用の入口で、トークンなしで公開データを読める
   "services": [
-    // 住所の候補。この入口でキーを照合して数えたので、ジオコーダーの Internal はキーを照合しない
-    { "binding": "GEOCODER", "service": "queria-geocoder", "entrypoint": "Internal" },
     { "binding": "DATA_GATEWAY", "service": "queria-data-gateway", "entrypoint": "Internal" },
     // API キーの照合と回数の上限 (src/keys.ts)。queria.io の queria-api-keys
     { "binding": "KEYS", "service": "queria-api-keys" },
   ],
   "observability": { "enabled": true, "head_sampling_rate": 1, "issues": { "enabled": true } },
-  // stg (places.stg.queria.io)。キーの照合は queria-api-keys-stg、住所の候補は queria-geocoder-stg。
+  // stg (places.stg.queria.io)。キーの照合は queria-api-keys-stg。
   // データは本番と同じ data.queria.io の公開データセットを読むだけ (stg のバケットに索引は無い)。
   // named env はバインディングを継承しないので全部書き直す。workers.dev と preview URL は出さない（入口は stg のドメインだけ）
   "env": {
@@ -34,7 +31,6 @@
       "routes": [{ "pattern": "places.stg.queria.io", "custom_domain": true }],
       "vars": { "DATASET": "queria/places" },
       "services": [
-        { "binding": "GEOCODER", "service": "queria-geocoder-stg", "entrypoint": "Internal" },
         { "binding": "DATA_GATEWAY", "service": "queria-data-gateway", "entrypoint": "Internal" },
         { "binding": "KEYS", "service": "queria-api-keys-stg" },
       ],
