@@ -28,6 +28,12 @@ export const UNATTENDED_TYPES: ReadonlySet<string> = new Set(
   PLACE_TYPES.filter((t) => t.unattended).map((t) => t.type),
 );
 
+/** 台帳に載っていない地図データだけの飲食店 (registry_unlisted) は、include_unlisted のときだけ通す */
+export const listedFilter =
+  (includeUnlisted?: boolean) =>
+  (place: { registry_unlisted?: boolean | null }): boolean =>
+    includeUnlisted === true || place.registry_unlisted !== true;
+
 /** type で選び exclude_type で除く。type が無ければ人のいない設備のほかをすべて通す */
 export const typeFilter =
   (types?: readonly string[], exclude?: readonly string[]) =>

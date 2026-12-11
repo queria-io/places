@@ -20,3 +20,6 @@ columns:
     title: 産業分類（細分類）
     description: "place の industry_detail_code"
     dimension: categorical
+  - name: registry_unlisted
+    title: 台帳に載っていない飲食店か
+    description: "place の registry_unlisted。Worker は include_unlisted のときだけこの行を返す"

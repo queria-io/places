@@ -3,7 +3,7 @@
 import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl";
 
 import { fold } from "./fold";
-import { typeFilter } from "./types";
+import { listedFilter, typeFilter } from "./types";
 
 /** 候補 1 件。place_keys・prefix_places の行のうち、答えに使う列 */
 export type Place = {
@@ -24,6 +24,11 @@ export type Place = {
   latitude: number;
   primary_type: string;
   importance: number;
+  /**
+   * 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。既定で返さない。
+   * 列を足す前の索引には無い
+   */
+  registry_unlisted?: boolean | null;
 };
 
 /** 日本語でない名前の列 */
@@ -45,6 +50,8 @@ export type Query = {
   types?: readonly string[];
   /** primary_type がこのどれかの候補を除く */
   excludeTypes?: readonly string[];
+  /** 台帳に載っていない地図データだけの飲食店 (registry_unlisted) も返すか */
+  includeUnlisted?: boolean;
   limit: number;
 };
 
@@ -60,6 +67,7 @@ export const PLACE_COLUMNS = [
   "latitude",
   "primary_type",
   "importance",
+  "registry_unlisted",
 ];
 
 /**
@@ -172,7 +180,9 @@ const matchesRest = (place: Place, rest: string[]): boolean => {
 };
 
 const keep = (q: Query, rest: string[]) => (place: Place) =>
-  typeFilter(q.types, q.excludeTypes)(place.primary_type) && matchesRest(place, rest);
+  typeFilter(q.types, q.excludeTypes)(place.primary_type) &&
+  listedFilter(q.includeUnlisted)(place) &&
+  matchesRest(place, rest);
 
 /** 行から答えに使う列だけを取る */
 const placeOf = (r: Place): Place => ({
