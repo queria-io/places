@@ -421,7 +421,7 @@ describe("API キー", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: { code: "rate_limited", message: "no" } });
     expect(loaded).toBe(false);
-    expect(seen).toEqual([{ api: "places", key: "qa_x", origin: null, ip: null }]);
+    expect(seen).toEqual([{ api: "places", key: "qa_x", origin: null, referer: null, ip: null }]);
   });
 
   it("仕様書にキーの渡し方を載せる", async () => {
