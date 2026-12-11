@@ -308,6 +308,23 @@ describe("GET /v1/nearby", () => {
     expect(await auto("&type=rental_kiosk")).toContain("サントリー");
   });
 
+  it("台帳に載っていない地図データだけの飲食店は include_unlisted のときだけ返す", async () => {
+    const names = async (path: string) =>
+      ((await (await get(path)).json()) as { places: { name: string }[] }).places.map(
+        (p) => p.name,
+      );
+    const near = (query: string) => names(`/v1/nearby?lat=35.69&lng=139.70&radius=1000${query}`);
+    expect(await near("")).not.toContain("台帳なし食堂");
+    expect(await near("&include_unlisted=true")).toContain("台帳なし食堂");
+    const auto = (query: string) => names(`/v1/autocomplete?q=台帳なし${query}`);
+    expect(await auto("")).not.toContain("台帳なし食堂");
+    expect(await auto("&include_unlisted=true")).toContain("台帳なし食堂");
+    const search = (query: string) => names(`/v1/search?q=台帳なし&lat=35.69&lng=139.70${query}`);
+    expect(await search("")).not.toContain("台帳なし食堂");
+    expect(await search("&include_unlisted=true")).toContain("台帳なし食堂");
+    expect((await get("/v1/nearby?lat=35.69&lng=139.70&include_unlisted=yes")).status).toBe(400);
+  });
+
   it("範囲の中の場所だけを返し、広すぎる範囲と lat・lng との併用は 400", async () => {
     const body = await near("bbox=139.695,35.685,139.705,35.695");
     expect(body.places.length).toBeGreaterThan(0);

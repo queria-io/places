@@ -91,6 +91,9 @@ columns:
   - name: opening_hours
     title: 営業時間
     description: "各社の公式の店舗一覧（AllThePlaces）の営業時間。OpenStreetMap の opening_hours の書式（Mo-Fr 09:00-21:00 など）。一覧と対応の付いていない場所は NULL"
+  - name: registry_unlisted
+    title: 台帳に載っていない飲食店か
+    description: "食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店（poi の registry_unlisted）なら true。ほかの場所は false。検索の API は既定で返さない"
   - name: wikidata_id
     title: Wikidata の QID
     description: "場所に対応する Wikidata の項目。施設は poi の wikidata_id、都道府県・市区町村は全国地方公共団体コード（P429）と名前、駅は名前と位置で当てる。対応の無い場所は NULL"
