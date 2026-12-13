@@ -11,14 +11,14 @@
 ```bash
 curl -s -G https://places.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく" \
   -H "Authorization: Bearer $QUERIA_API_KEY"
-curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station&key=$QUERIA_API_KEY"
+curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/nearby?latitude=35.6812&longitude=139.7671&radius=1000&type=train_station"
 ```
 
 | パス | 内容 |
 | --- | --- |
-| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）、チェーンの名前と略称（「スタバ」「マック」）からも検索する。都道府県・市区町村・町字は返すが、丁目・番地までの住所は返さない。`lat`・`lng` を渡すと近い候補を先に並べる |
-| `GET /v1/search` | `/v1/autocomplete` と同じ索引で検索する。`lat`・`lng` を渡すと近さを重視して並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `lat`・`lng` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す。`bbox` を渡すとその範囲の中から引く |
-| `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`lat`・`lng`・`radius` の代わりに `bbox`（西,南,東,北）で地図の表示範囲を渡せる。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞り、`exclude_type` で種類を除く。続きは応答の `next_page_token` を `page_token` に渡して取得する |
+| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）、チェーンの名前と略称（「スタバ」「マック」）からも検索する。都道府県・市区町村・町字は返すが、丁目・番地までの住所は返さない。`latitude`・`longitude` を渡すと近い候補を先に並べる |
+| `GET /v1/search` | `/v1/autocomplete` と同じ索引で検索する。`latitude`・`longitude` を渡すと近さを重視して並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `latitude`・`longitude` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す。`bbox` を渡すとその範囲の中から引く |
+| `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`latitude`・`longitude`・`radius` の代わりに `bbox`（西,南,東,北）で地図の表示範囲を渡せる。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞り、`exclude_type` で種類を除く。続きは応答の `next_cursor` を `cursor` に渡して取得する |
 | `GET /v1/types` | 場所の種類（`type`）の一覧と表示名を返す。一覧は [`reference/types.json`](reference/types.json) |
 | `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典、店と施設は電話番号・Web サイト・ブランド・日本標準産業分類、チェーンの店は営業時間）を返す |
 | `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
