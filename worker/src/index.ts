@@ -10,7 +10,7 @@ import {
   encodeCursor,
   errorResponse,
   ErrorSchema,
-  fail,
+  reject,
   SourceSchema as Source,
   Unavailable,
   waitUntilOf,
@@ -384,7 +384,7 @@ export const makeApp = (load: Load) => {
     } = c.req.valid("query");
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     if ((lat === undefined) !== (lng === undefined)) {
-      return fail("invalid_request", "Pass both latitude and longitude") as never;
+      return reject("invalid_request", "Pass both latitude and longitude");
     }
     const started = Date.now();
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
@@ -475,18 +475,18 @@ export const makeApp = (load: Load) => {
     } = c.req.valid("query");
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     if ((lat === undefined) !== (lng === undefined)) {
-      return fail("invalid_request", "Pass both latitude and longitude") as never;
+      return reject("invalid_request", "Pass both latitude and longitude");
     }
     const near =
       lat !== undefined && lng !== undefined ? { latitude: lat, longitude: lng } : undefined;
     if (near !== undefined && bbox !== undefined) {
-      return fail("invalid_request", "Pass latitude and longitude, or bbox, not both") as never;
+      return reject("invalid_request", "Pass latitude and longitude, or bbox, not both");
     }
     if (industry !== undefined && near === undefined && bbox === undefined) {
-      return fail("invalid_request", "industry needs latitude and longitude, or bbox") as never;
+      return reject("invalid_request", "industry needs latitude and longitude, or bbox");
     }
     const wide = bbox && tooWide(bbox, type);
-    if (wide) return fail("invalid_request", wide) as never;
+    if (wide) return reject("invalid_request", wide);
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     // 範囲か産業分類で絞るときは、周りの場所から名前か所在地に語を含むものを近い順に返す
     // (検索キーの索引は座標と産業分類を持たない)
@@ -620,10 +620,10 @@ export const makeApp = (load: Load) => {
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     const { latitude: lat, longitude: lng, bbox, type, industry } = q;
     if (bbox !== undefined && (lat !== undefined || lng !== undefined || q.radius !== undefined)) {
-      return fail(
+      return reject(
         "invalid_request",
         "Pass latitude, longitude and radius, or bbox, not both",
-      ) as never;
+      );
     }
     const radius = q.radius ?? 500;
     const area =
@@ -633,15 +633,15 @@ export const makeApp = (load: Load) => {
           ? { center: { latitude: lat, longitude: lng }, radius }
           : undefined;
     if (area === undefined) {
-      return fail("invalid_request", "Pass latitude and longitude, or bbox") as never;
+      return reject("invalid_request", "Pass latitude and longitude, or bbox");
     }
     const wide = bbox && tooWide(bbox, type);
-    if (wide) return fail("invalid_request", wide) as never;
+    if (wide) return reject("invalid_request", wide);
     if (bbox === undefined && withPoi(type) && radius > MAX_RADIUS_WITH_POI) {
-      return fail(
+      return reject(
         "invalid_request",
         `radius is at most ${MAX_RADIUS_WITH_POI} m when the types include places outside the public lists`,
-      ) as never;
+      );
     }
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const offset = q.cursor === undefined ? 0 : decodeCursor(q.cursor, isOffset).offset;
@@ -758,7 +758,7 @@ export const makeApp = (load: Load) => {
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
-    if (!p) return fail("not_found", "No place has this ID") as never;
+    if (!p) return reject("not_found", "No place has this ID");
     return c.json({ place: detail(p, language), source: sourceOf(version, [p]) }, 200, CACHED);
   });
 
