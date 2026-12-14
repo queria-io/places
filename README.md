@@ -25,6 +25,8 @@ curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/
 
 `/v1/autocomplete`・`/v1/search`・`/v1/nearby` の `type`（この種類だけ）と `exclude_type`（この種類を除く）は、`type=cafe&type=restaurant` のように繰り返して複数の種類を渡せます。人のいない設備（自動販売機・ATM・駐車場・宅配ロッカー・証明写真機など、`/v1/types` の `unattended` が true の種類）は、`type` で名指ししたときだけ返します（`type=atm`）。食品営業許可の台帳がある市区町村で台帳に載っていない、地図データだけの飲食店（閉店や重複が多い）は、`include_unlisted=true` を渡したときだけ返します。
 
+`GET /v1/autocomplete` には任意の `session` を渡せます。同じ session の autocomplete の呼び出しは、まとめて 1 件と数えます。入力欄に入力を始めるたびに新しい値を作ってください（UUID を推奨）。1 つの session は 50 回の呼び出しか、最初の呼び出しから 180 秒で終わります。その後に同じ値で呼ぶと、新しい 1 件として数えます。値には半角英数字・`_`・`-` の 8〜64 文字を使えます。
+
 住所の途中入力（丁目・番地まで）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` が扱います。住所も出す検索欄は、2 つの `/v1/autocomplete` を並べて呼び、場所の候補を先に出して、住所の候補は届いたら後ろに足します。
 
 ## 利用条件
