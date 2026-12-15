@@ -92,6 +92,14 @@ describe("GET /v1/autocomplete", () => {
     expect((await get(`/v1/places/${FORMER}`)).status).toBe(200);
   });
 
+  it("未定義のクエリパラメータは 400", async () => {
+    const res = await get("/v1/autocomplete?q=しんじゅく&limt=5");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "invalid_request", message: "Unknown parameter: limt" },
+    });
+  });
+
   it("誤りは共通の形で返す", async () => {
     const res = await get("/v1/autocomplete?q=&limit=0");
     expect(res.status).toBe(400);
@@ -225,6 +233,14 @@ describe("/v1/places", () => {
     const res = await get("/v1/places/00000000-0000-5000-8000-000000000000");
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("not_found");
+  });
+
+  it("batch の未定義の JSON キーは 400", async () => {
+    const res = await post("/v1/places/batch", { place_ids: [TOKYO], langauge: "ja" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "invalid_request", message: "Unknown parameter: langauge" },
+    });
   });
 
   it("batch は渡した順・同じ数で返す", async () => {
@@ -462,10 +478,13 @@ describe("API キー", () => {
     },
   );
 
-  it("検索では session を無視する", async () => {
+  it("検索では session を照合に渡さず、未定義のパラメータとして拒否する", async () => {
     const KEYS = { check: check() };
     const res = await app.request("/v1/search?q=新宿&session=abc-1234", {}, { ...env, KEYS });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "invalid_request", message: "Unknown parameter: session" },
+    });
     expect(KEYS.check).toHaveBeenCalledExactlyOnceWith(
       expect.not.objectContaining({ session: expect.anything() }),
     );

@@ -207,7 +207,7 @@ export const makeApp = (load: Load) => {
         {
           content: { "application/json": { schema: ErrorSchema } },
           description: {
-            400: "パラメータが不正",
+            400: "パラメータが不正 (unknown parameters を含む)",
             401: "API キーが正しくない (invalid_key)",
             403: "キーが止められている (key_suspended) か、キーに登録していない Origin から呼んだ (origin_not_allowed)",
             404: "その ID の場所が無い",
@@ -723,7 +723,7 @@ export const makeApp = (load: Load) => {
         },
         description: "場所の種類の一覧。type パラメーターと応答の type はこのどれか",
       },
-      ...errors([429]),
+      ...errors([400, 429]),
     },
   });
 
@@ -757,7 +757,7 @@ export const makeApp = (load: Load) => {
         },
         description: "場所の詳細",
       },
-      ...errors([404, 429, 500]),
+      ...errors([400, 404, 429, 500]),
     },
   });
 

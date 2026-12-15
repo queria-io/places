@@ -33,6 +33,7 @@ curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/
 
 - API キーを `key` のクエリか `Authorization: Bearer` で渡します。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行します。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録します
 - 呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回です。キーなしでも IP アドレスごとに 1 分に 10 回・1 日 100 回まで試せます。超えると 429 を返します
+- 未定義のクエリパラメータや JSON キーを渡すと 400（`invalid_request`）を返します
 - 無効なキーは 401、止めたキーと登録していない Origin からの呼び出しは 403 を返します
 - 無料のキーで結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示してください
 
