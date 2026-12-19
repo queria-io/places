@@ -4,13 +4,13 @@ import {
   cachedStore,
   type DataOrigin,
   datasetStore,
+  type Followed,
+  followMain,
   Unavailable,
   versionName,
 } from "@queria-io/api-kit";
 import {
   type FooterCache,
-  openRef,
-  type Ref,
   openParquet,
   type ParquetFile,
   type Store,
@@ -73,11 +73,8 @@ export const openTables = (store: Store, v: Version, cache?: FooterCache): Table
   };
 };
 
-/** データセットごとの refs/heads/main と、開いた表。バージョンが変わらなければ、開いたファイルをそのまま使う */
-const mains = new Map<
-  string,
-  { store: Store; main: Ref; last?: { id: string; loaded: { version: string; tables: Tables } } }
->();
+/** データセットごとの refs/heads/main の追従。バージョンが変わらなければ、開いたファイルをそのまま使う */
+const mains = new Map<string, Followed<{ version: string; tables: Tables }>>();
 
 /**
  * 読む先。リクエストには今わかっているバージョンで答え、refs/heads/main は裏で読み直す (waitUntil に渡す)。
@@ -90,22 +87,17 @@ export const loadTables = async (
   waitUntil?: (p: Promise<unknown>) => void,
   objects?: Cache,
 ): Promise<{ version: string; tables: Tables }> => {
-  let entry = mains.get(dataset);
-  if (!entry) {
+  let follow = mains.get(dataset);
+  if (!follow) {
     const remote = datasetStore(dataset, origin);
     const store = objects
       ? cachedStore(remote, objects, `https://fdl.invalid/object/${encodeURIComponent(dataset)}/`)
       : remote;
-    entry = { store, main: openRef(store, "refs/heads/main") };
-    mains.set(dataset, entry);
+    follow = followMain(store, (v) => ({
+      version: versionName("places", v),
+      tables: openTables(store, v, cache),
+    }));
+    mains.set(dataset, follow);
   }
-  const e = entry;
-  const v = await e.main.current();
-  waitUntil?.(e.main.refresh().catch(console.error));
-  if (e.last?.id !== v.record.id)
-    e.last = {
-      id: v.record.id,
-      loaded: { version: versionName("places", v), tables: openTables(e.store, v, cache) },
-    };
-  return e.last.loaded;
+  return (await follow(waitUntil)).value;
 };
