@@ -11,19 +11,21 @@
 ```bash
 curl -s -G https://places.queria.io/v1/autocomplete --data-urlencode "q=しんじゅく" \
   -H "Authorization: Bearer $QUERIA_API_KEY"
-curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000&type=train_station&key=$QUERIA_API_KEY"
+curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/nearby?latitude=35.6812&longitude=139.7671&radius=1000&type=train_station"
 ```
 
 | パス | 内容 |
 | --- | --- |
-| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）、チェーンの名前と略称（「スタバ」「マック」）からも検索する。都道府県・市区町村・町字は返すが、丁目・番地までの住所は返さない。`lat`・`lng` を渡すと近い候補を先に並べる |
-| `GET /v1/search` | `/v1/autocomplete` と同じ索引で検索する。`lat`・`lng` を渡すと近さを重視して並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `lat`・`lng` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す。`bbox` を渡すとその範囲の中から引く |
-| `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`lat`・`lng`・`radius` の代わりに `bbox`（西,南,東,北）で地図の表示範囲を渡せる。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞り、`exclude_type` で種類を除く。続きは応答の `next_page_token` を `page_token` に渡して取得する |
+| `GET /v1/autocomplete` | 入力の途中から候補を返す。ひらがなの読み、表記の揺れ（ヶとケ、全角と半角、長音）、名前の 2 語目以降（「附属病院」「新宿南口」）、チェーンの名前と略称（「スタバ」「マック」）からも検索する。都道府県・市区町村・町字は返すが、丁目・番地までの住所は返さない。`latitude`・`longitude` を渡すと近い候補を先に並べる |
+| `GET /v1/search` | `/v1/autocomplete` と同じ索引で検索する。`latitude`・`longitude` を渡すと近さを重視して並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `latitude`・`longitude` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す。`bbox` を渡すとその範囲の中から引く |
+| `GET /v1/nearby` | 座標の周りの場所を近い順に返す。`latitude`・`longitude`・`radius` の代わりに `bbox`（西,南,東,北）で地図の表示範囲を渡せる。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞り、`exclude_type` で種類を除く。続きは応答の `next_cursor` を `cursor` に渡して取得する |
 | `GET /v1/types` | 場所の種類（`type`）の一覧と表示名を返す。一覧は [`reference/types.json`](reference/types.json) |
 | `GET /v1/places/{place_id}` | ID から場所の詳細（読み・地方公共団体コード・路線・出典、店と施設は電話番号・Web サイト・ブランド・日本標準産業分類、チェーンの店は営業時間）を返す |
 | `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
 
 `/v1/autocomplete`・`/v1/search`・`/v1/nearby` の `type`（この種類だけ）と `exclude_type`（この種類を除く）は、`type=cafe&type=restaurant` のように繰り返して複数の種類を渡せます。人のいない設備（自動販売機・ATM・駐車場・宅配ロッカー・証明写真機など、`/v1/types` の `unattended` が true の種類）は、`type` で名指ししたときだけ返します（`type=atm`）。食品営業許可の台帳がある市区町村で台帳に載っていない、地図データだけの飲食店（閉店や重複が多い）は、`include_unlisted=true` を渡したときだけ返します。
+
+`GET /v1/autocomplete` には任意の `session` を渡せます。同じ session の autocomplete の呼び出しは、まとめて 1 件と数えます。入力欄に入力を始めるたびに新しい値を作ってください（UUID を推奨）。1 つの session は 50 回の呼び出しか、最初の呼び出しから 180 秒で終わります。その後に同じ値で呼ぶと、新しい 1 件として数えます。値には半角英数字・`_`・`-` の 8〜64 文字を使えます。
 
 住所の途中入力（丁目・番地まで）は [Queria Geocoder](https://github.com/queria-io/geocoder) の `/v1/autocomplete` が扱います。住所も出す検索欄は、2 つの `/v1/autocomplete` を並べて呼び、場所の候補を先に出して、住所の候補は届いたら後ろに足します。
 
@@ -31,6 +33,7 @@ curl -s "https://places.queria.io/v1/nearby?lat=35.6812&lng=139.7671&radius=1000
 
 - API キーを `key` のクエリか `Authorization: Bearer` で渡します。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行します。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録します
 - 呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回です。キーなしでも IP アドレスごとに 1 分に 10 回・1 日 100 回まで試せます。超えると 429 を返します
+- 未定義のクエリパラメータや JSON キーを渡すと 400（`invalid_request`）を返します
 - 無効なキーは 401、止めたキーと登録していない Origin からの呼び出しは 403 を返します
 - 無料のキーで結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示してください
 
@@ -56,8 +59,8 @@ API のバージョンは仕様書の `info.version` に出しています（今
 ```bash
 cd worker
 pnpm install
-npx wrangler login
-npx wrangler r2 bucket create places-data
+pnpm exec cf auth login
+pnpm exec cf r2 buckets create --name places-data
 ```
 
 R2 の [API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換）を作り、環境変数に入れます。
@@ -75,9 +78,9 @@ pnpm mirror
 pnpm self-host
 ```
 
-`https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/wrangler.self-host.jsonc`](worker/wrangler.self-host.jsonc) にあります。
+`https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/cloudflare.config.ts`](worker/cloudflare.config.ts) の `self-host` にあります。
 
-- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `s3://places-data/datasets/queria/places/` にコピーします。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせます
+- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `s3://places-data/datasets/queria/places/` にコピーします。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます。バケット名を変えるときは `R2_BUCKET` に入れ、`worker/cloudflare.config.ts` の `self-host` の R2 バケット名も合わせます
 - Queria の索引は毎月更新されます。最新のデータにするときは `pnpm mirror` をもう一度実行します。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーします。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せます
 - データの更新は自分で行います。その代わり、API の呼び出しに Queria への依存も料金もありません
 - API キーの照合と回数の上限は付けていません。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかけます

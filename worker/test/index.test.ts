@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { makeApp } from "../src/index";
 import { fixture } from "./fixture";
@@ -28,8 +28,8 @@ describe("GET /v1/autocomplete", () => {
     const res = await get("/v1/autocomplete?q=しんじゅく&limit=2");
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      places: { place_id: string; lat: number; lng: number }[];
-      source: { dataset: string; attribution: string[] };
+      places: { place_id: string; latitude: number; longitude: number }[];
+      source: { dataset: string; attribution: string };
     };
     expect(body.places[0]).toEqual({
       place_id: "9e393e15-cdb7-576e-8f7a-667184a7e349",
@@ -38,11 +38,11 @@ describe("GET /v1/autocomplete", () => {
       kind: "station",
       type: "train_station",
       type_label: "駅",
-      lat: 35.69,
-      lng: 139.7,
+      latitude: 35.69,
+      longitude: 139.7,
     });
     expect(body.source.dataset).toBe("queria/places");
-    expect(body.source.attribution.some((a) => a.includes("鉄道データ"))).toBe(true);
+    expect(body.source.attribution).toContain("鉄道データ");
   });
 
   it("種類の一覧を返し、応答の種類はすべて一覧にある", async () => {
@@ -54,7 +54,9 @@ describe("GET /v1/autocomplete", () => {
       label: "駅",
       listed: true,
     });
-    const near = (await (await get("/v1/nearby?lat=35.69&lng=139.70&radius=1000")).json()) as {
+    const near = (await (
+      await get("/v1/nearby?latitude=35.69&longitude=139.70&radius=1000")
+    ).json()) as {
       places: { type: string }[];
     };
     expect(near.places.length).toBeGreaterThan(0);
@@ -81,18 +83,28 @@ describe("GET /v1/autocomplete", () => {
       places: { place_id: string }[];
     };
     expect(found.places.map((p) => p.place_id)).not.toContain(FORMER);
-    const near = (await (await get("/v1/nearby?lat=36.22&lng=140.10&radius=1000")).json()) as {
+    const near = (await (
+      await get("/v1/nearby?latitude=36.22&longitude=140.10&radius=1000")
+    ).json()) as {
       places: { place_id: string }[];
     };
     expect(near.places.map((p) => p.place_id)).not.toContain(FORMER);
     expect((await get(`/v1/places/${FORMER}`)).status).toBe(200);
   });
 
+  it("未定義のクエリパラメータは 400", async () => {
+    const res = await get("/v1/autocomplete?q=しんじゅく&limt=5");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "invalid_request", message: "Unknown parameter: limt" },
+    });
+  });
+
   it("誤りは共通の形で返す", async () => {
     const res = await get("/v1/autocomplete?q=&limit=0");
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
-    expect((await get("/v1/autocomplete?q=a&lat=35")).status).toBe(400);
+    expect((await get("/v1/autocomplete?q=a&latitude=35")).status).toBe(400);
   });
 });
 
@@ -223,6 +235,14 @@ describe("/v1/places", () => {
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("not_found");
   });
 
+  it("batch の未定義の JSON キーは 400", async () => {
+    const res = await post("/v1/places/batch", { place_ids: [TOKYO], langauge: "ja" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "invalid_request", message: "Unknown parameter: langauge" },
+    });
+  });
+
   it("batch は渡した順・同じ数で返す", async () => {
     const res = await post("/v1/places/batch", {
       place_ids: [TOKYO, "nope-1", TOKYO],
@@ -240,7 +260,9 @@ describe("/v1/places", () => {
 
 it("仕様書を出す", async () => {
   const res = await get("/openapi.json");
-  const spec = (await res.json()) as { paths: Record<string, unknown> };
+  const spec = (await res.json()) as {
+    paths: Record<string, { get?: { parameters: { name: string }[] } }>;
+  };
   expect(Object.keys(spec.paths).sort()).toEqual([
     "/v1/autocomplete",
     "/v1/nearby",
@@ -249,6 +271,15 @@ it("仕様書を出す", async () => {
     "/v1/search",
     "/v1/types",
   ]);
+  expect(spec.paths["/v1/autocomplete"].get?.parameters).toContainEqual(
+    expect.objectContaining({
+      name: "session",
+      in: "query",
+      required: false,
+      schema: expect.objectContaining({ pattern: "^[A-Za-z0-9_-]{8,64}$" }),
+    }),
+  );
+  expect(spec.paths["/v1/search"].get?.parameters.map((p) => p.name)).not.toContain("session");
 });
 
 describe("GET /v1/nearby", () => {
@@ -258,7 +289,7 @@ describe("GET /v1/nearby", () => {
     };
 
   it("近い順に距離つきで返す", async () => {
-    const body = await near("lat=35.69&lng=139.70&radius=1000");
+    const body = await near("latitude=35.69&longitude=139.70&radius=1000");
     expect(body.places.map((p) => p.distance_m)).toEqual(
       body.places.map((p) => p.distance_m).toSorted((a, b) => a - b),
     );
@@ -267,21 +298,21 @@ describe("GET /v1/nearby", () => {
   });
 
   it("種類で絞る", async () => {
-    const body = await near("lat=35.69&lng=139.70&radius=5000&type=train_station");
+    const body = await near("latitude=35.69&longitude=139.70&radius=5000&type=train_station");
     expect(body.places).toHaveLength(2);
     expect(body.places.every((p) => p.name.endsWith("駅"))).toBe(true);
   });
 
   it("産業分類の中分類・小分類・細分類で絞る", async () => {
     const names = async (industry: string) =>
-      (await near(`lat=35.69&lng=139.70&radius=1000&industry=${industry}`)).places.map(
+      (await near(`latitude=35.69&longitude=139.70&radius=1000&industry=${industry}`)).places.map(
         (p) => p.name,
       );
     expect(await names("7671")).toEqual(["スターバックス 新宿南口店"]);
     expect(await names("767")).toEqual(["スターバックス 新宿南口店"]);
     expect(await names("76")).toEqual(["スターバックス 新宿南口店"]);
     expect(await names("7611")).toEqual([]);
-    expect((await get("/v1/nearby?lat=35.69&lng=139.70&industry=7")).status).toBe(400);
+    expect((await get("/v1/nearby?latitude=35.69&longitude=139.70&industry=7")).status).toBe(400);
   });
 
   it("除く種類を外す", async () => {
@@ -289,8 +320,10 @@ describe("GET /v1/nearby", () => {
       (
         (await (await get(`/v1/nearby?${query}`)).json()) as { places: { type: string }[] }
       ).places.map((p) => p.type);
-    const all = await types("lat=35.69&lng=139.70&radius=1000");
-    const rest = await types("lat=35.69&lng=139.70&radius=1000&exclude_type=train_station");
+    const all = await types("latitude=35.69&longitude=139.70&radius=1000");
+    const rest = await types(
+      "latitude=35.69&longitude=139.70&radius=1000&exclude_type=train_station",
+    );
     expect(all).toContain("train_station");
     expect(rest).toEqual(all.filter((t) => t !== "train_station"));
   });
@@ -300,7 +333,8 @@ describe("GET /v1/nearby", () => {
       ((await (await get(path)).json()) as { places: { name: string }[] }).places.map(
         (p) => p.name,
       );
-    const near = (query: string) => names(`/v1/nearby?lat=35.69&lng=139.70&radius=1000${query}`);
+    const near = (query: string) =>
+      names(`/v1/nearby?latitude=35.69&longitude=139.70&radius=1000${query}`);
     expect(await near("")).not.toContain("サントリー");
     expect(await near("&type=rental_kiosk")).toEqual(["サントリー"]);
     const auto = (query: string) => names(`/v1/autocomplete?q=サントリー${query}`);
@@ -313,46 +347,56 @@ describe("GET /v1/nearby", () => {
       ((await (await get(path)).json()) as { places: { name: string }[] }).places.map(
         (p) => p.name,
       );
-    const near = (query: string) => names(`/v1/nearby?lat=35.69&lng=139.70&radius=1000${query}`);
+    const near = (query: string) =>
+      names(`/v1/nearby?latitude=35.69&longitude=139.70&radius=1000${query}`);
     expect(await near("")).not.toContain("台帳なし食堂");
     expect(await near("&include_unlisted=true")).toContain("台帳なし食堂");
     const auto = (query: string) => names(`/v1/autocomplete?q=台帳なし${query}`);
     expect(await auto("")).not.toContain("台帳なし食堂");
     expect(await auto("&include_unlisted=true")).toContain("台帳なし食堂");
-    const search = (query: string) => names(`/v1/search?q=台帳なし&lat=35.69&lng=139.70${query}`);
+    const search = (query: string) =>
+      names(`/v1/search?q=台帳なし&latitude=35.69&longitude=139.70${query}`);
     expect(await search("")).not.toContain("台帳なし食堂");
     expect(await search("&include_unlisted=true")).toContain("台帳なし食堂");
-    expect((await get("/v1/nearby?lat=35.69&lng=139.70&include_unlisted=yes")).status).toBe(400);
+    expect(
+      (await get("/v1/nearby?latitude=35.69&longitude=139.70&include_unlisted=yes")).status,
+    ).toBe(400);
   });
 
   it("範囲の中の場所だけを返し、広すぎる範囲と lat・lng との併用は 400", async () => {
     const body = await near("bbox=139.695,35.685,139.705,35.695");
     expect(body.places.length).toBeGreaterThan(0);
-    const wide = await near("lat=35.69&lng=139.70&radius=1000");
+    const wide = await near("latitude=35.69&longitude=139.70&radius=1000");
     expect(body.places.length).toBeLessThanOrEqual(wide.places.length);
     expect((await get("/v1/nearby?bbox=139.6,35.6,139.8,35.8")).status).toBe(400);
     expect((await get("/v1/nearby?bbox=139.705,35.685,139.695,35.695")).status).toBe(400);
-    expect((await get("/v1/nearby?bbox=139.695,35.685,139.705,35.695&lat=35.69")).status).toBe(400);
+    expect((await get("/v1/nearby?bbox=139.695,35.685,139.705,35.695&latitude=35.69")).status).toBe(
+      400,
+    );
   });
 
-  it("page_token で続きを引く", async () => {
-    const all = (await near("lat=35.69&lng=139.70&radius=1000&limit=20")).places;
+  it("cursor で続きを引く", async () => {
+    const all = (await near("latitude=35.69&longitude=139.70&radius=1000&limit=20")).places;
     const first = (await (
-      await get("/v1/nearby?lat=35.69&lng=139.70&radius=1000&limit=1")
+      await get("/v1/nearby?latitude=35.69&longitude=139.70&radius=1000&limit=1")
     ).json()) as {
       places: { name: string }[];
-      next_page_token: string | null;
+      next_cursor: string | null;
     };
     expect(first.places.map((p) => p.name)).toEqual([all[0]?.name]);
-    expect(first.next_page_token).toBe("1");
-    const second = await near("lat=35.69&lng=139.70&radius=1000&limit=20&page_token=1");
+    expect(first.next_cursor).toEqual(expect.any(String));
+    const second = await near(
+      `latitude=35.69&longitude=139.70&radius=1000&limit=20&cursor=${first.next_cursor}`,
+    );
     expect(second.places.map((p) => p.name)).toEqual(all.slice(1).map((p) => p.name));
+    expect((await get("/v1/nearby?latitude=35.69&longitude=139.70&cursor=1")).status).toBe(400);
   });
 
   it("POI を含む半径の上限を超えると 400", async () => {
-    expect((await get("/v1/nearby?lat=35.69&lng=139.70&radius=5000")).status).toBe(400);
+    expect((await get("/v1/nearby?latitude=35.69&longitude=139.70&radius=5000")).status).toBe(400);
     expect(
-      (await get("/v1/nearby?lat=35.69&lng=139.70&radius=5001&type=train_station")).status,
+      (await get("/v1/nearby?latitude=35.69&longitude=139.70&radius=5001&type=train_station"))
+        .status,
     ).toBe(400);
   });
 });
@@ -374,12 +418,18 @@ describe("GET /v1/search", () => {
     expect(await names("139.695,35.685,139.705,35.695")).toEqual(["スターバックス 新宿南口店"]);
     expect(await names("140.095,36.215,140.105,36.225")).toEqual([]);
     expect(
-      (await get("/v1/search?q=a&bbox=139.695,35.685,139.705,35.695&lat=35.69&lng=139.7")).status,
+      (
+        await get(
+          "/v1/search?q=a&bbox=139.695,35.685,139.705,35.695&latitude=35.69&longitude=139.7",
+        )
+      ).status,
     ).toBe(400);
   });
 
   it("産業分類で絞るときは周りの場所から引き、中心が無ければ 400", async () => {
-    const res = await get("/v1/search?q=スターバックス&lat=35.69&lng=139.70&industry=7671");
+    const res = await get(
+      "/v1/search?q=スターバックス&latitude=35.69&longitude=139.70&industry=7671",
+    );
     const body = (await res.json()) as { places: { name: string }[] };
     expect(body.places.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
     expect((await get("/v1/search?q=スターバックス&industry=7671")).status).toBe(400);
@@ -400,6 +450,46 @@ describe("GET /v1/search", () => {
 });
 
 describe("API キー", () => {
+  const check = () => vi.fn(async () => ({ ok: true, tier: "free" }) as const);
+
+  it("入力補助の session を照合に渡し、既存のキャッシュヘッダーを返す", async () => {
+    const KEYS = { check: check() };
+    const res = await app.request("/v1/autocomplete?q=新宿&session=abc-1234", {}, { ...env, KEYS });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(res.headers.get("Vary")).toBe("Accept-Language");
+    expect(KEYS.check).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ api: "places", session: "abc-1234" }),
+    );
+  });
+
+  it.each(["", "a".repeat(7), "a".repeat(65), "abc%211234", "abc-1234&session=abc-5678"])(
+    "不正な session (%s) は照合の前に拒否する",
+    async (session) => {
+      const KEYS = { check: check() };
+      const res = await app.request(
+        `/v1/autocomplete?q=新宿&session=${session}`,
+        {},
+        { ...env, KEYS },
+      );
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: "invalid_request" } });
+      expect(KEYS.check).not.toHaveBeenCalled();
+    },
+  );
+
+  it("検索では session を照合に渡さず、未定義のパラメータとして拒否する", async () => {
+    const KEYS = { check: check() };
+    const res = await app.request("/v1/search?q=新宿&session=abc-1234", {}, { ...env, KEYS });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "invalid_request", message: "Unknown parameter: session" },
+    });
+    expect(KEYS.check).toHaveBeenCalledExactlyOnceWith(
+      expect.not.objectContaining({ session: expect.anything() }),
+    );
+  });
+
   it("照合が断ったら、索引を読まずにそのコードと状態で返す", async () => {
     let loaded = false;
     const guarded = makeApp(async () => {
@@ -421,7 +511,10 @@ describe("API キー", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: { code: "rate_limited", message: "no" } });
     expect(loaded).toBe(false);
-    expect(seen).toEqual([{ api: "places", key: "qa_x", origin: null, ip: null }]);
+    expect(seen).toMatchObject([
+      { api: "places", key: "qa_x", place: "query", origin: null, referer: null, ip: null },
+    ]);
+    expect(seen[0]).not.toHaveProperty("session");
   });
 
   it("仕様書にキーの渡し方を載せる", async () => {

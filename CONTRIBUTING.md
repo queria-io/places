@@ -21,11 +21,11 @@ pnpm dev
 curl -G http://localhost:8787/v1/autocomplete --data-urlencode "q=しんじゅく"
 ```
 
-手元の設定は `worker/wrangler.dev.jsonc` です。写しを作らずに済むよう、索引は `https://data.queria.io/datasets/queria/places/` から HTTP の Range で読みます。試した検索に要る範囲だけを読むので、data.queria.io の上限（IP アドレスごとに 1 分 300 回のファイルの読み）にはふつう当たりません。手元ではジオコーダーを呼ばないので、住所の候補は返しません。
+手元の設定は `worker/cloudflare.config.ts` の `development` です。写しを作らずに済むよう、索引は `https://data.queria.io/datasets/queria/places/` から HTTP の Range で読みます。試した検索に要る範囲だけを読むので、data.queria.io の上限（IP アドレスごとに 1 分 300 回のファイルの読み）にはふつう当たりません。手元ではジオコーダーを呼ばないので、住所の候補は返しません。
 
 ### デプロイ
 
-Cloudflare の Workers Builds が、`main` に入った変更を `npx wrangler deploy` で本番（`queria-places`）にデプロイします。PR をマージすると本番に出ます。`main` 以外のブランチへの push では `npx wrangler versions upload` を実行し、本番に出さないバージョン（プレビューの URL）だけを作ります。どちらもルートは `worker/` で、ビルドのコマンドはありません。
+Cloudflare の Workers Builds が、`main` に入った変更を `pnpm run deploy:stg`（`cf deploy --mode stg`）で stg（`queria-places-stg`）にデプロイします。PR をマージすると stg に出ます。`production` ブランチに入った変更は `pnpm run deploy`（`cf deploy`）で本番（`queria-places`）にデプロイします。ほかのブランチへの push ではデプロイしません。どちらもルートは `worker/` で、ビルドのコマンドはありません。
 
 Worker は索引を `refs/heads/main` が指すバージョンから読むので、Sync（`.github/workflows/sync.yml`、Actions では Apply）で索引が新しくなってもデプロイは要りません。索引の列やファイルの分け方を変えるときは、索引の変更と Worker の変更を同じ PR に入れます。マージすると Worker はすぐにデプロイされますが、索引は Sync が終わるまで前のバージョンのままです。そのあいだも答えを返すには、Worker を前の索引と新しい索引の両方を読めるようにしてマージし、Sync が終わってから前の索引の読み方を消す PR を出します。
 
