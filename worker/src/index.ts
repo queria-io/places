@@ -1,28 +1,36 @@
 // 場所検索 API。地名 (都道府県・市区町村・町字)・駅・施設を、入力の途中から引く (README.md)。旧市町村は /v1/places でだけ引ける。
 // 応答は Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}})
-import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
+import {
+  type ApiBindings,
+  apiApp,
+  ErrorSchema,
+  reject,
+  SessionSchema,
+  SourceSchema as Source,
+  waitUntilOf,
+} from "./api/app";
+import { decodeCursor, encodeCursor } from "./api/cursor";
+import { dataOriginOf } from "./api/dataset";
+import { ApiError, errorResponse, Unavailable } from "./api/errors";
 import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl";
-import type { Context } from "hono";
-import { cors } from "hono/cors";
 
 import {
   detail,
-  type ErrorCode,
-  errorBody,
   LANGUAGES,
   languageOf,
+  notFoundItem,
   type PlaceRow,
   sourceOf,
   suggestion,
 } from "./answer";
-import { checkKey, type KeyService } from "./keys";
 import { type Bbox, bboxCircle, MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
 import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
-import { loadTables, type Tables, Unavailable } from "./source";
+import { loadTables, type Tables } from "./source";
 import { PLACE_TYPES } from "./types";
 
-export type Env = {
+export type Env = ApiBindings & {
   /** 索引のデータセット (handle/name)。DATA が無ければ data.queria.io/datasets/<DATASET>/ から読む */
   DATASET: string;
   /** 索引を写した自分の R2 バケット (セルフホスト)。datasets/<DATASET>/ の下に置く。あれば data.queria.io を読まない */
@@ -31,8 +39,6 @@ export type Env = {
   DATA_GATEWAY?: Fetcher;
   /** Queria の API トークン (任意、secret)。DATA_GATEWAY が無いときに名乗り、data.queria.io の上限をトークンごとにする */
   QUERIA_TOKEN?: string;
-  /** API キーの照合と回数の上限 (src/keys.ts)。無ければ照合しない (セルフホスト・テスト・手元) */
-  KEYS?: KeyService;
   /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
 };
 
@@ -42,23 +48,16 @@ const MAX_LIMIT = 20;
 const BATCH_MAX = 100;
 /** ページ送りで飛ばせる件数の上限 */
 const MAX_OFFSET = 10_000;
-const RATE_LIMIT =
-  "無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回、キーなしは IP アドレスごとに 1 分に 10 回・1 日 100 回まで";
 
-/** エラーの code と HTTP のステータス。ジオコーダーと同じく internal は 502 */
-const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 405 | 429 | 502> = {
-  invalid_request: 400,
-  invalid_key: 401,
-  key_suspended: 403,
-  origin_not_allowed: 403,
-  not_found: 404,
-  method_not_allowed: 405,
-  rate_limited: 429,
-  internal: 502,
-};
-
-const fail = (c: Context, code: ErrorCode, message: string) =>
-  c.json(errorBody(code, message), STATUS[code], { "Cache-Control": "no-store" });
+/** cursor の中身。nearby の何件目から返すか */
+const isOffset = (v: unknown): v is { offset: number } =>
+  typeof v === "object" &&
+  v !== null &&
+  "offset" in v &&
+  Number.isSafeInteger(v.offset) &&
+  (v.offset as number) >= 0 &&
+  (v.offset as number) <= MAX_OFFSET;
+const RATE_LIMIT = "無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回まで";
 
 /** 索引を読む。テストでは手元の Parquet を渡す。waitUntil にはリクエストのあとも続ける処理を渡す */
 export type Load = (
@@ -70,78 +69,30 @@ export type Load = (
  * フッターと、中身の変わらないオブジェクト (行グループ・バージョンのファイル) は拠点のキャッシュに置く。
  * キーは置き場からのパスなので、置き場をキャッシュのキーに含める
  */
-const fromQueria: Load = (
-  { DATASET, DATA: bucket, DATA_GATEWAY: gateway, QUERIA_TOKEN: token },
-  waitUntil,
-) =>
+const fromQueria: Load = (env, waitUntil) =>
   loadTables(
-    DATASET,
-    bucket ??
-      (gateway
-        ? { fetch: (input, init) => gateway.fetch(input, init) }
-        : { headers: token ? { Authorization: `Bearer ${token}` } : {} }),
+    env.DATASET,
+    dataOriginOf(env),
     cacheApiFooterCache(
       caches.default,
-      `https://fdl.invalid/footer/${encodeURIComponent(DATASET)}/`,
+      `https://fdl.invalid/footer/${encodeURIComponent(env.DATASET)}/`,
     ),
     waitUntil,
     caches.default,
   );
 
 export const makeApp = (load: Load) => {
-  /** リクエストの waitUntil。テストの app.request には ExecutionContext が無い */
-  const waitUntilOf = (c: Context) => {
-    try {
-      const ctx = c.executionCtx;
-      return (p: Promise<unknown>) => ctx.waitUntil(p);
-    } catch {
-      return undefined;
-    }
-  };
   const tables: Load = async (env, waitUntil) => {
     try {
       return await load(env, waitUntil);
     } catch (e) {
-      throw new Unavailable("索引を読めません", { cause: e });
+      throw new Unavailable("cannot read the index", { cause: e });
     }
   };
-  const app = new OpenAPIHono<{ Bindings: Env }>({
-    defaultHook: (result, c) => {
-      if (result.success) return undefined;
-      const issue = result.error.issues[0];
-      return fail(c, "invalid_request", `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}`);
-    },
+  // エラーの形・CORS・API キーの照合 (/v1/*) は src/api/app.ts
+  const app = apiApp<{ Bindings: Env }>("places", undefined, {
+    sessionPaths: ["/v1/autocomplete"],
   });
-
-  app.onError((err, c) => {
-    console.error(err);
-    if (err instanceof Unavailable) return fail(c, "internal", "索引を読めません");
-    return fail(c, "internal", "サーバーで問題が起きました");
-  });
-
-  app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"] }));
-
-  // API キーと Origin を照合し、回数の上限を数える (src/keys.ts)。索引を読む前に断る
-  app.use("/v1/*", async (c, next) => {
-    if (c.req.method === "OPTIONS") return next();
-    const checked = await checkKey(c.env.KEYS, "places", c.req.raw);
-    if (!checked.ok) return fail(c, checked.code, checked.message);
-    return next();
-  });
-
-  const ErrorSchema = z
-    .object({ error: z.object({ code: z.string(), message: z.string() }) })
-    .openapi("Error");
-
-  const Source = z
-    .object({
-      dataset: z.string(),
-      version: z.string().openapi({ description: "答えに使ったデータのバージョン" }),
-      attribution: z
-        .array(z.string())
-        .openapi({ description: "出典の表示。結果を公開するときは一緒に表示する" }),
-    })
-    .openapi("Source");
 
   const Kind = z
     .enum(["prefecture", "city", "former_city", "town", "station", "poi"])
@@ -165,8 +116,8 @@ export const makeApp = (load: Load) => {
           "場所の種類 (train_station・bus_stop・hospital など)。一覧は /v1/types。店・施設は Overture の basic_category",
       }),
       type_label: z.string().openapi({ description: "種類の表示名", example: "駅" }),
-      lat: z.number(),
-      lng: z.number(),
+      latitude: z.number(),
+      longitude: z.number(),
     })
     .openapi("Suggestion");
 
@@ -181,7 +132,7 @@ export const makeApp = (load: Load) => {
       example: "003766",
     }),
     reading: z.string().nullable().openapi({ description: "読み (カタカナ)" }),
-    lg_code: z
+    local_government_code: z
       .string()
       .nullable()
       .openapi({ description: "所在する市区町村の地方公共団体コード (6 桁、検査数字つき)" }),
@@ -246,19 +197,19 @@ export const makeApp = (load: Load) => {
       }),
   }).openapi("Place");
 
-  const errors = (codes: (400 | 404 | 429 | 502)[]) =>
+  const errors = (codes: (400 | 404 | 429 | 500)[]) =>
     Object.fromEntries(
       [...codes, ...([401, 403] as const)].map((code) => [
         code,
         {
           content: { "application/json": { schema: ErrorSchema } },
           description: {
-            400: "パラメータが不正",
+            400: "パラメータが不正 (unknown parameters を含む)",
             401: "API キーが正しくない (invalid_key)",
             403: "キーが止められている (key_suspended) か、キーに登録していない Origin から呼んだ (origin_not_allowed)",
             404: "その ID の場所が無い",
             429: `リクエストの回数が上限 (${RATE_LIMIT}) を超えた`,
-            502: "索引を読めない",
+            500: "索引を読めない (internal)",
           }[code],
         },
       ]),
@@ -323,7 +274,7 @@ export const makeApp = (load: Load) => {
           z.number().min(-180).max(180),
           z.number().min(-90).max(90),
         ])
-        .refine(([w, s, e, n]) => w < e && s < n, "西端 < 東端、南端 < 北端にしてください"),
+        .refine(([w, s, e, n]) => w < e && s < n, "bbox needs west < east and south < north"),
     )
     .optional()
     .openapi({
@@ -338,7 +289,7 @@ export const makeApp = (load: Load) => {
   const tooWide = (bbox: Bbox, type?: readonly string[]): string | undefined => {
     const max = withPoi(type) ? MAX_RADIUS_WITH_POI : MAX_RADIUS;
     return bboxCircle(bbox).radius > max
-      ? `bbox が広すぎます。中央から角までを ${max} m 以内にしてください`
+      ? `bbox is too wide: keep the center to corner within ${max} m`
       : undefined;
   };
 
@@ -385,7 +336,7 @@ export const makeApp = (load: Load) => {
     path: "/v1/autocomplete",
     summary: "入力の途中から場所の候補を返す",
     description:
-      "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った複数の語は、1 つの語で引き、ほかの語が名前か所在地に含まれる候補に絞る。lat と lng を渡すと、近い候補を先に並べる。都道府県・市区町村・町字は返すが、丁目・番地までの住所の途中 (「千代田区紀尾井町1」) は返さない。住所も出す検索欄は、Queria Geocoder の /v1/autocomplete を並べて呼び、届いた候補を後ろに足す",
+      "地名・駅・施設を、入力の途中・ひらがなの読み・表記の揺れ (ヶとケ、全角と半角など) から引く。空白で区切った複数の語は、1 つの語で引き、ほかの語が名前か所在地に含まれる候補に絞る。latitude と longitude を渡すと、近い候補を先に並べる。都道府県・市区町村・町字は返すが、丁目・番地までの住所の途中 (「千代田区紀尾井町1」) は返さない。住所も出す検索欄は、Queria Geocoder の /v1/autocomplete を並べて呼び、届いた候補を後ろに足す",
     request: {
       query: z.object({
         q: z
@@ -397,13 +348,21 @@ export const makeApp = (load: Load) => {
             example: "しんじゅく",
             description: `入力の途中。${MAX_INPUT_LENGTH} 文字まで`,
           }),
-        lat: number("lat", -90, 90),
-        lng: number("lng", -180, 180),
+        latitude: number("latitude", -90, 90),
+        longitude: number("longitude", -180, 180),
         type: typeParam,
         exclude_type: excludeTypeParam,
         include_unlisted: includeUnlistedParam,
         limit: limitParam(10),
         language: languageParam,
+        session: SessionSchema.openapi({
+          param: {
+            name: "session",
+            in: "query",
+            description:
+              "同じ session の autocomplete の呼び出しは、まとめて 1 件と数えます。入力欄に入力を始めるたびに新しい値を作ってください（UUID を推奨）。1 つの session は 50 回の呼び出しか、最初の呼び出しから 180 秒で終わります。その後に同じ値で呼ぶと、新しい 1 件として数えます。",
+          },
+        }),
       }),
     },
     responses: {
@@ -417,15 +376,15 @@ export const makeApp = (load: Load) => {
         },
         description: "候補を並べた順に返す",
       },
-      ...errors([400, 429, 502]),
+      ...errors([400, 429, 500]),
     },
   });
 
   app.openapi(autocompleteRoute, async (c) => {
     const {
       q,
-      lat,
-      lng,
+      latitude: lat,
+      longitude: lng,
       type,
       exclude_type: exclude,
       include_unlisted: includeUnlisted,
@@ -433,7 +392,7 @@ export const makeApp = (load: Load) => {
     } = c.req.valid("query");
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     if ((lat === undefined) !== (lng === undefined)) {
-      return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
+      return reject("invalid_request", "Pass both latitude and longitude");
     }
     const started = Date.now();
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
@@ -472,7 +431,7 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/search",
     summary: "文字で場所を検索し、近い順に寄せて返す",
-    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引く。住所の候補は足さない (autocomplete と同じ)。lat と lng を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (lat と lng か bbox が要る)。bbox を渡すと、その範囲の中で名前か所在地に語を含む場所を範囲の中央に近い順に返す。周りの場所から引くときは読みでは引かない`,
+    description: `/v1/autocomplete と同じ索引 (名前・読み・名前の途中の語の頭から) で引く。住所の候補は足さない (autocomplete と同じ)。latitude と longitude を渡すと、近さを autocomplete より強く効かせて並べる (距離 10 倍ごとに 2 点)。industry を渡すと、中心から ${MAX_RADIUS_WITH_POI} m の中で名前か所在地に語を含み、その産業分類の付いた場所を近い順に返す (latitude と longitude か bbox が要る)。bbox を渡すと、その範囲の中で名前か所在地に語を含む場所を範囲の中央に近い順に返す。周りの場所から引くときは読みでは引かない`,
     request: {
       query: z.object({
         q: z
@@ -484,8 +443,8 @@ export const makeApp = (load: Load) => {
             example: "附属病院",
             description: `検索する文字。${MAX_INPUT_LENGTH} 文字まで`,
           }),
-        lat: number("lat", -90, 90),
-        lng: number("lng", -180, 180),
+        latitude: number("latitude", -90, 90),
+        longitude: number("longitude", -180, 180),
         bbox: bboxParam,
         type: typeParam,
         exclude_type: excludeTypeParam,
@@ -506,15 +465,15 @@ export const makeApp = (load: Load) => {
         },
         description: "並べた順",
       },
-      ...errors([400, 429, 502]),
+      ...errors([400, 429, 500]),
     },
   });
 
   app.openapi(searchRoute, async (c) => {
     const {
       q,
-      lat,
-      lng,
+      latitude: lat,
+      longitude: lng,
       bbox,
       type,
       exclude_type: exclude,
@@ -524,22 +483,18 @@ export const makeApp = (load: Load) => {
     } = c.req.valid("query");
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     if ((lat === undefined) !== (lng === undefined)) {
-      return fail(c, "invalid_request", "lat と lng は両方渡してください") as never;
+      return reject("invalid_request", "Pass both latitude and longitude");
     }
     const near =
       lat !== undefined && lng !== undefined ? { latitude: lat, longitude: lng } : undefined;
     if (near !== undefined && bbox !== undefined) {
-      return fail(c, "invalid_request", "lat・lng と bbox はどちらかだけ渡してください") as never;
+      return reject("invalid_request", "Pass latitude and longitude, or bbox, not both");
     }
     if (industry !== undefined && near === undefined && bbox === undefined) {
-      return fail(
-        c,
-        "invalid_request",
-        "industry で絞るときは lat と lng か bbox を渡してください",
-      ) as never;
+      return reject("invalid_request", "industry needs latitude and longitude, or bbox");
     }
     const wide = bbox && tooWide(bbox, type);
-    if (wide) return fail(c, "invalid_request", wide) as never;
+    if (wide) return reject("invalid_request", wide);
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     // 範囲か産業分類で絞るときは、周りの場所から名前か所在地に語を含むものを近い順に返す
     // (検索キーの索引は座標と産業分類を持たない)
@@ -609,11 +564,11 @@ export const makeApp = (load: Load) => {
     method: "get",
     path: "/v1/nearby",
     summary: "座標の周りの場所を近い順に返す",
-    description: `中心から半径 radius (m) の中の場所を近い順に返す。最寄りの駅は type=train_station、避難場所は type=evacuation_site のように種類で絞る。industry=7671 (喫茶店) のように日本標準産業分類でも絞れる。半径は ${MAX_RADIUS} m まで。公的な一覧に無い種類 (飲食店など) を含むとき (type を渡さないときも) は ${MAX_RADIUS_WITH_POI} m まで。lat・lng・radius の代わりに bbox を渡すと、地図の表示範囲の中の場所を範囲の中央に近い順に返す。続きは応答の next_page_token を page_token に渡して引く`,
+    description: `中心から半径 radius (m) の中の場所を近い順に返す。最寄りの駅は type=train_station、避難場所は type=evacuation_site のように種類で絞る。industry=7671 (喫茶店) のように日本標準産業分類でも絞れる。半径は ${MAX_RADIUS} m まで。公的な一覧に無い種類 (飲食店など) を含むとき (type を渡さないときも) は ${MAX_RADIUS_WITH_POI} m まで。latitude・longitude・radius の代わりに bbox を渡すと、地図の表示範囲の中の場所を範囲の中央に近い順に返す。続きは応答の next_cursor を cursor に渡して引く`,
     request: {
       query: z.object({
-        lat: number("lat", -90, 90),
-        lng: number("lng", -180, 180),
+        latitude: number("latitude", -90, 90),
+        longitude: number("longitude", -180, 180),
         radius: z
           .string()
           .regex(/^\d+$/)
@@ -632,16 +587,14 @@ export const makeApp = (load: Load) => {
         industry: industryParam,
         limit: limitParam(10),
         language: languageParam,
-        page_token: z
+        cursor: z
           .string()
-          .regex(/^\d+$/)
-          .transform(Number)
-          .pipe(z.number().int().min(0).max(MAX_OFFSET))
+          .max(200)
           .optional()
           .openapi({
-            param: { name: "page_token", in: "query" },
+            param: { name: "cursor", in: "query" },
             description:
-              "前の応答の next_page_token。ほかのパラメーターは前と同じにする。中身の形に頼らない",
+              "前の応答の next_cursor。ほかのパラメーターは前と同じにする。中身の形に頼らない",
           } as never),
       }),
     },
@@ -656,8 +609,8 @@ export const makeApp = (load: Load) => {
                     distance_m: z.number().int().openapi({ description: "中心からの距離 (m)" }),
                   }),
                 ),
-                next_page_token: z.string().nullable().openapi({
-                  description: "続きがあれば、page_token に渡す値。無ければ null",
+                next_cursor: z.string().nullable().openapi({
+                  description: "続きがあれば、cursor に渡す値。無ければ null",
                 }),
                 source: Source,
               })
@@ -666,20 +619,16 @@ export const makeApp = (load: Load) => {
         },
         description: "近い順",
       },
-      ...errors([400, 429, 502]),
+      ...errors([400, 429, 500]),
     },
   });
 
   app.openapi(nearbyRoute, async (c) => {
     const q = c.req.valid("query");
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
-    const { lat, lng, bbox, type, industry } = q;
+    const { latitude: lat, longitude: lng, bbox, type, industry } = q;
     if (bbox !== undefined && (lat !== undefined || lng !== undefined || q.radius !== undefined)) {
-      return fail(
-        c,
-        "invalid_request",
-        "bbox と lat・lng・radius はどちらかだけ渡してください",
-      ) as never;
+      return reject("invalid_request", "Pass latitude, longitude and radius, or bbox, not both");
     }
     const radius = q.radius ?? 500;
     const area =
@@ -689,19 +638,19 @@ export const makeApp = (load: Load) => {
           ? { center: { latitude: lat, longitude: lng }, radius }
           : undefined;
     if (area === undefined) {
-      return fail(c, "invalid_request", "lat と lng か bbox を渡してください") as never;
+      return reject("invalid_request", "Pass latitude and longitude, or bbox");
     }
     const wide = bbox && tooWide(bbox, type);
-    if (wide) return fail(c, "invalid_request", wide) as never;
+    if (wide) return reject("invalid_request", wide);
     if (bbox === undefined && withPoi(type) && radius > MAX_RADIUS_WITH_POI) {
-      return fail(
-        c,
+      return reject(
         "invalid_request",
-        `公的な一覧に無い種類を含むときの radius は ${MAX_RADIUS_WITH_POI} m までです`,
-      ) as never;
+        `radius is at most ${MAX_RADIUS_WITH_POI} m when the types include places outside the public lists`,
+      );
     }
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
-    const [offset, n] = [q.page_token ?? 0, q.limit ?? 10];
+    const offset = q.cursor === undefined ? 0 : decodeCursor(q.cursor, isOffset).offset;
+    const n = q.limit ?? 10;
     // 1 件多く読み、続きがあるかを見る
     const found = await nearby(await t.near(), {
       ...area,
@@ -715,8 +664,10 @@ export const makeApp = (load: Load) => {
     return c.json(
       {
         places: places.map((p) => ({ ...suggestion(p, language), distance_m: p.distance_m })),
-        next_page_token:
-          found.length > offset + n && offset + n <= MAX_OFFSET ? String(offset + n) : null,
+        next_cursor:
+          found.length > offset + n && offset + n <= MAX_OFFSET
+            ? encodeCursor({ offset: offset + n })
+            : null,
         source: sourceOf(version, places),
       },
       200,
@@ -769,7 +720,7 @@ export const makeApp = (load: Load) => {
         },
         description: "場所の種類の一覧。type パラメーターと応答の type はこのどれか",
       },
-      ...errors([429]),
+      ...errors([400, 429]),
     },
   });
 
@@ -803,7 +754,7 @@ export const makeApp = (load: Load) => {
         },
         description: "場所の詳細",
       },
-      ...errors([404, 429, 502]),
+      ...errors([400, 404, 429, 500]),
     },
   });
 
@@ -812,7 +763,7 @@ export const makeApp = (load: Load) => {
     const language = languageOf(c.req.valid("query").language, c.req.header("Accept-Language"));
     const { version, tables: t } = await tables(c.env, waitUntilOf(c));
     const p = (await readPlaces(await t.place(), [id])).get(id);
-    if (!p) return fail(c, "not_found", "その ID の場所はありません") as never;
+    if (!p) return reject("not_found", "No place has this ID");
     return c.json({ place: detail(p, language), source: sourceOf(version, [p]) }, 200, CACHED);
   });
 
@@ -847,7 +798,7 @@ export const makeApp = (load: Load) => {
         },
         description: "渡した ID と同じ順・同じ数",
       },
-      ...errors([400, 429, 502]),
+      ...errors([400, 429, 500]),
     },
   });
 
@@ -860,9 +811,7 @@ export const makeApp = (load: Load) => {
       {
         results: ids.map((id) => {
           const p = found.get(id);
-          return p
-            ? { place: detail(p, language) }
-            : errorBody("not_found", "その ID の場所はありません");
+          return p ? { place: detail(p, language) } : notFoundItem();
         }),
         source: sourceOf(version, [...found.values()]),
       },
@@ -895,7 +844,7 @@ export const makeApp = (load: Load) => {
           "- `GET /v1/places/{place_id}`: ID から詳細を返す",
           `- \`POST /v1/places/batch\`: ID から詳細を ${BATCH_MAX} 件までまとめて返す`,
         ].join("\n"),
-        "API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する。",
+        "API キーは `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶキーは呼び出し元の Origin を登録し、そのキーだけは `key` のクエリでも渡せる。",
         `呼び出しの回数の上限は、${RATE_LIMIT}。無料のキーで結果を公開するときは \`source.attribution\` の出典も表示する。`,
         "場所の ID は、元のデータのコード (駅・町字・学校・避難場所・Overture の ID) か、市区町村コードと名前 (医療機関・公共施設・福祉施設は一覧の住所も) から作る。データを更新しても同じ場所は同じ ID のままで、名前か市区町村 (と住所) が変わったときだけ変わる。",
         "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。",
@@ -928,13 +877,11 @@ export const makeApp = (load: Load) => {
     ["/v1/places/batch", "POST"],
     ["/v1/places/:place_id", "GET"],
   ] as const) {
-    app.all(path, (c) => {
-      c.header("Allow", allow);
-      return fail(c, "method_not_allowed", `${allow} で呼んでください`);
-    });
+    app.all(path, () =>
+      errorResponse(new ApiError("method_not_allowed", `Use ${allow}`, 405, { Allow: allow })),
+    );
   }
 
-  app.notFound((c) => fail(c, "not_found", "見つかりません"));
   return app;
 };
 

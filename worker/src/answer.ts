@@ -72,10 +72,11 @@ export const attributionOf = (sources: readonly string[]): string[] => {
 /** データセットの名前。Queria の API で共通の「所有者/名前」の形 */
 export const DATASET = "queria/places";
 
+/** 出典。attribution は表示する 1 つの文 (Queria の API で共通) */
 export const sourceOf = (version: string, places: readonly { source: string }[]) => ({
   dataset: DATASET,
   version,
-  attribution: attributionOf(places.map((p) => p.source)),
+  attribution: attributionOf(places.map((p) => p.source)).join(" / "),
 });
 
 /** 名前を返す言語 (BCP 47)。ja のほかは Wikidata の名前で、その言語の名前が無い場所は日本語の名前を返す */
@@ -121,7 +122,7 @@ const nameIn = (p: Place, language: Language): string =>
 const addressIn = (p: Place, language: Language): string | null =>
   (language === "en" && "address_en" in p ? p.address_en : null) ?? p.address;
 
-/** 候補 1 件。地図を動かせるように座標も返す (lat・lng はジオコーダーと同じく平らに置く) */
+/** 候補 1 件。地図を動かせるように座標も返す (latitude・longitude はジオコーダーと同じく平らに置く) */
 export const suggestion = (p: Place, language: Language = "ja") => ({
   place_id: p.place_id,
   name: nameIn(p, language),
@@ -129,8 +130,8 @@ export const suggestion = (p: Place, language: Language = "ja") => ({
   kind: p.kind,
   type: p.primary_type,
   type_label: typeLabel(p.primary_type),
-  lat: p.latitude,
-  lng: p.longitude,
+  latitude: p.latitude,
+  longitude: p.longitude,
 });
 
 /** place の行。詳細に使う列 */
@@ -181,7 +182,7 @@ export const detail = (p: PlaceRow, language: Language = "ja") => ({
   source_type: p.source,
   source_id: p.source_id,
   reading: p.reading,
-  lg_code: p.local_government_code,
+  local_government_code: p.local_government_code,
   lines: p.lines ? p.lines.split("・") : null,
   phone: p.phone ?? null,
   websites: p.websites ? p.websites.split(" ") : null,
@@ -194,14 +195,7 @@ export const detail = (p: PlaceRow, language: Language = "ja") => ({
   photos: photos(p),
 });
 
-export type ErrorCode =
-  | "invalid_request"
-  | "invalid_key"
-  | "key_suspended"
-  | "origin_not_allowed"
-  | "not_found"
-  | "method_not_allowed"
-  | "rate_limited"
-  | "internal";
-
-export const errorBody = (code: ErrorCode, message: string) => ({ error: { code, message } });
+/** まとめて引くときの、無い ID の要素 */
+export const notFoundItem = () => ({
+  error: { code: "not_found", message: "No place has this ID" },
+});

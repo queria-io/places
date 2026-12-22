@@ -12,7 +12,13 @@ const DATASET = bindings.text("queria/places");
 // data.queria.io は同じゾーンの Worker route なので、fetch ではなくサービスバインディングで呼ぶ。
 // entrypoint の Internal は Queria の API の Worker 用の入口で、トークンなしで公開データを読める
 const DATA_GATEWAY = bindings.worker({ worker: "queria-data-gateway", exportName: "Internal" });
-const observability = { enabled: true, headSamplingRate: 1, issues: { enabled: true } };
+// 呼び出しのログ (URL に検索語が入る) は Workers Logs に残さない。console.log は残る
+const observability = {
+  enabled: true,
+  headSamplingRate: 1,
+  logs: { invocationLogs: false },
+  issues: { enabled: true },
+};
 
 export default defineConfig(({ mode }) => {
   switch (mode) {
@@ -77,7 +83,7 @@ export default defineConfig(({ mode }) => {
           env: {
             DATASET,
             DATA_GATEWAY,
-            // API キーの照合と回数の上限 (src/keys.ts)。queria.io の queria-api-keys
+            // API キーの照合と回数の上限 (src/api/keys.ts)。queria.io の queria-api-keys
             KEYS: bindings.worker({ worker: "queria-api-keys" }),
           },
         },
