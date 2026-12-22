@@ -1,22 +1,18 @@
 // 索引の置き場。Queria の places データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
 // Parquet を、data.queria.io から HTTP の Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
-  cachedStore,
-  type DataOrigin,
-  datasetStore,
-  type Followed,
-  followMain,
-  Unavailable,
-  versionName,
-} from "@queria-io/api-kit";
-import {
   type FooterCache,
+  type Followed,
+  follow,
   openParquet,
   type ParquetFile,
   type Store,
   tableFiles,
   type Version,
 } from "@queria-io/fdl";
+
+import { cachedStore, type DataOrigin, datasetStore, versionName } from "./api/dataset";
+import { Unavailable } from "./api/errors";
 
 import type { Index } from "./search";
 
@@ -87,17 +83,17 @@ export const loadTables = async (
   waitUntil?: (p: Promise<unknown>) => void,
   objects?: Cache,
 ): Promise<{ version: string; tables: Tables }> => {
-  let follow = mains.get(dataset);
-  if (!follow) {
+  let followed = mains.get(dataset);
+  if (!followed) {
     const remote = datasetStore(dataset, origin);
     const store = objects
       ? cachedStore(remote, objects, `https://fdl.invalid/object/${encodeURIComponent(dataset)}/`)
       : remote;
-    follow = followMain(store, (v) => ({
+    followed = follow(store, (v) => ({
       version: versionName("places", v),
       tables: openTables(store, v, cache),
     }));
-    mains.set(dataset, follow);
+    mains.set(dataset, followed);
   }
-  return (await follow(waitUntil)).value;
+  return (await followed(waitUntil)).value;
 };

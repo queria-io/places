@@ -1,5 +1,6 @@
 import type { Store } from "@queria-io/fdl";
-import { datasetUrl, Unavailable } from "@queria-io/api-kit";
+import { datasetUrl } from "../src/api/dataset";
+import { Unavailable } from "../src/api/errors";
 import { describe, expect, it } from "vitest";
 
 import { makeApp } from "../src/index";

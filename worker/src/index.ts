@@ -3,19 +3,16 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   type ApiBindings,
-  ApiError,
   apiApp,
-  dataOriginOf,
-  decodeCursor,
-  encodeCursor,
-  errorResponse,
   ErrorSchema,
   reject,
   SessionSchema,
   SourceSchema as Source,
-  Unavailable,
   waitUntilOf,
-} from "@queria-io/api-kit";
+} from "./api/app";
+import { decodeCursor, encodeCursor } from "./api/cursor";
+import { dataOriginOf } from "./api/dataset";
+import { ApiError, errorResponse, Unavailable } from "./api/errors";
 import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl";
 
 import {
@@ -92,7 +89,7 @@ export const makeApp = (load: Load) => {
       throw new Unavailable("cannot read the index", { cause: e });
     }
   };
-  // エラーの形・CORS・API キーの照合 (/v1/*) は共通 (@queria-io/api-kit)
+  // エラーの形・CORS・API キーの照合 (/v1/*) は src/api/app.ts
   const app = apiApp<{ Bindings: Env }>("places", undefined, {
     sessionPaths: ["/v1/autocomplete"],
   });
