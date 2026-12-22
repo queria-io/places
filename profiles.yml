@@ -43,27 +43,48 @@ places:
           alias: address_br
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/address_br/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_NLFTP', 'https://data.queria.io/datasets/queria/nlftp/metadata.db') }}"
           alias: nlftp
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/nlftp/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_E_STAT', 'https://data.queria.io/datasets/queria/e_stat/metadata.db') }}"
           alias: e_stat
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/e_stat/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_POI', 'https://data.queria.io/datasets/queria/poi/metadata.db') }}"
           alias: poi
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/poi/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_WIKIDATA', 'https://data.queria.io/datasets/queria/wikidata/metadata.db') }}"
           alias: wikidata
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/wikidata/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_WIKIMEDIA_COMMONS', 'https://data.queria.io/datasets/queria/wikimedia_commons/metadata.db') }}"
           alias: wikimedia_commons
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/wikimedia_commons/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_CODH', 'https://data.queria.io/datasets/queria/codh/metadata.db') }}"
           alias: codh
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/codh/tables/"
+            OVERRIDE_DATA_PATH: true
