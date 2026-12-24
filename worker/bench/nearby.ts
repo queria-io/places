@@ -35,5 +35,5 @@ const places = await nearby(files, {
 });
 const ms = (performance.now() - t0).toFixed(0);
 console.log(
-  `${ms}ms\t${reads} reads ${(bytes / 1024).toFixed(0)}KB\t${places.map((p) => `${p.name}(${p.distance_m}m)`).join(" / ")}`,
+  `${ms}ms\t${reads} reads ${(bytes / 1024).toFixed(0)}KB\t${places.map((p) => `${p.name}(${p.distance}m)`).join(" / ")}`,
 );
