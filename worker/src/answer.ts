@@ -90,31 +90,6 @@ const NAME_COLUMN = {
   ko: "name_ko",
 } as const;
 
-/** Accept-Language の言語を、名前を返す言語に当てる。zh は地域 (TW・HK・MO) で繁体字、ほかは簡体字 */
-const fromTag = (tag: string): Language | undefined => {
-  const t = tag.trim().toLowerCase();
-  if (t.startsWith("ja")) return "ja";
-  if (t.startsWith("en")) return "en";
-  if (t.startsWith("ko")) return "ko";
-  if (t.startsWith("zh")) return /hant|-tw|-hk|-mo/.test(t) ? "zh-Hant" : "zh-Hans";
-  return undefined;
-};
-
-/** 名前を返す言語。language の指定、無ければ Accept-Language の先頭から当たるもの、どれも無ければ en */
-export const languageOf = (
-  param: Language | undefined,
-  acceptLanguage: string | undefined,
-): Language =>
-  param ??
-  (acceptLanguage ?? "")
-    .split(",")
-    .map((part) => ({ tag: part.split(";")[0], q: Number(/;\s*q=([\d.]+)/.exec(part)?.[1] ?? 1) }))
-    .filter((t) => t.q > 0)
-    .toSorted((a, b) => b.q - a.q)
-    .map((t) => fromTag(t.tag))
-    .find((l) => l !== undefined) ??
-  "en";
-
 const nameIn = (p: Place, language: Language): string =>
   (language !== "ja" && "name_en" in p ? p[NAME_COLUMN[language]] : null) ?? p.name;
 
@@ -173,26 +148,43 @@ const photos = (p: PlaceRow) =>
           source_url: p.photo_source_url ?? null,
         },
       ]
-    : [];
+    : null;
+
+export const DETAIL_GROUPS = ["contact", "industry", "lines", "photos", "wikidata"] as const;
+type DetailGroup = (typeof DETAIL_GROUPS)[number];
 
 /** 1 件の詳細 */
-export const detail = (p: PlaceRow, language: Language = "ja") => ({
+const detail = (p: PlaceRow, language: Language, include: readonly DetailGroup[]) => ({
   ...suggestion(p, language),
   country: p.country,
   source_type: p.source,
   source_id: p.source_id,
   reading: p.reading,
   local_government_code: p.local_government_code,
-  lines: p.lines ? p.lines.split("・") : null,
-  phone: p.phone ?? null,
-  websites: p.websites ? p.websites.split(" ") : null,
-  brand: p.brand ?? null,
-  industry_code: p.industry_code ?? null,
-  industry_detail_code: p.industry_detail_code ?? null,
-  industry_detail_name: p.industry_detail_name ?? null,
-  opening_hours: p.opening_hours ?? null,
-  wikidata_id: p.wikidata_id ?? null,
-  photos: photos(p),
+  ...(include.includes("contact") && {
+    phone: p.phone ?? null,
+    websites: p.websites ? p.websites.split(" ") : null,
+    opening_hours: p.opening_hours ?? null,
+  }),
+  ...(include.includes("industry") && {
+    brand: p.brand ?? null,
+    industry_code: p.industry_code ?? null,
+    industry_detail_code: p.industry_detail_code ?? null,
+    industry_detail_name: p.industry_detail_name ?? null,
+  }),
+  ...(include.includes("lines") && { lines: p.lines ? p.lines.split("・") : null }),
+  ...(include.includes("photos") && { photos: photos(p) }),
+  ...(include.includes("wikidata") && { wikidata_id: p.wikidata_id ?? null }),
+});
+
+export const placeResponse = (
+  p: PlaceRow,
+  language: Language,
+  version: string,
+  include: readonly DetailGroup[] = [],
+) => ({
+  place: detail(p, language, include),
+  source: sourceOf(version, [p]),
 });
 
 /** まとめて引くときの、無い ID の要素 */

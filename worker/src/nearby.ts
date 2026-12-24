@@ -53,7 +53,7 @@ const inBbox =
   (p: { longitude: number; latitude: number }): boolean =>
     p.longitude >= w && p.longitude <= e && p.latitude >= s && p.latitude <= n;
 
-export type Near = Place & { distance_m: number };
+export type Near = Place & { distance: number };
 
 type NearRow = Place & { industry_code: string | null; industry_detail_code: string | null };
 
@@ -115,8 +115,8 @@ export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near
     .filter(q.bbox === undefined ? () => true : inBbox(q.bbox))
     .filter(industry === undefined ? () => true : inIndustry(industry))
     .filter((p) => q.match === undefined || q.match(p))
-    .map((p) => ({ ...p, distance_m: Math.round(distanceKm(q.center, p) * 1000) }))
-    .filter((p) => p.distance_m <= q.radius)
-    .toSorted((a, b) => a.distance_m - b.distance_m || a.place_id.localeCompare(b.place_id))
+    .map((p) => ({ ...p, distance: Math.round(distanceKm(q.center, p) * 1000) }))
+    .filter((p) => p.distance <= q.radius)
+    .toSorted((a, b) => a.distance - b.distance || a.place_id.localeCompare(b.place_id))
     .slice(0, q.limit);
 };
