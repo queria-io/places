@@ -18,6 +18,10 @@ const LABELS: ReadonlyMap<string, string> = new Map(PLACE_TYPES.map((t) => [t.ty
 /** 種類の表示名。一覧に無い種類は type をそのまま返す */
 export const typeLabel = (type: string): string => LABELS.get(type) ?? type;
 
+/** 一覧にある種類だけを、重ねずに返す */
+export const knownTypes = (types: readonly string[]): string[] =>
+  [...new Set(types)].filter((t) => LABELS.has(t));
+
 /** 公的な一覧から作った場所だけが持つ種類。これだけに絞った問い合わせは POI を読まない */
 export const LISTED_TYPES: ReadonlySet<string> = new Set(
   PLACE_TYPES.filter((t) => t.listed).map((t) => t.type),

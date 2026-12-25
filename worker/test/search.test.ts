@@ -105,6 +105,30 @@ describe("前方一致が多い語", () => {
     expect(read("place_keys")).toBe(false);
   });
 
+  it("種類で絞ると、全体の上位ではなく、種類ごとの上位で答える", async () => {
+    const opened = await fixture(fixtureFiles(reads));
+    const broad = { ...opened, broad: new Map([["シ", { matches: 50_000, same: 0 }]]) };
+    reads.length = 0;
+    const found = await autocomplete(broad, {
+      input: "し",
+      types: ["restaurant", "なし"],
+      limit: 5,
+    });
+    expect(found.length).toBeGreaterThan(0);
+    expect(new Set(found.map((p) => p.primary_type))).toEqual(new Set(["restaurant"]));
+    expect(read("prefix_type_places")).toBe(true);
+    expect(read("prefix_places")).toBe(false);
+    expect(read("place_keys")).toBe(false);
+  });
+
+  it("返せる場所が無い語では、place_keys を読まずに 0 件を返す", async () => {
+    const opened = await fixture(fixtureFiles(reads));
+    const broad = { ...opened, broad: new Map([["セフン銀行", { matches: 50_000, same: 0 }]]) };
+    reads.length = 0;
+    expect(await autocomplete(broad, { input: "セブン銀行", limit: 5 })).toEqual([]);
+    expect(read("place_keys")).toBe(false);
+  });
+
   it("前方一致の少ない語があれば、そちらで引く", async () => {
     const broad = { ...index, broad: new Map([["シ", { matches: 50_000, same: 0 }]]) };
     const [first, second] = await splits(broad, "し 西新宿");

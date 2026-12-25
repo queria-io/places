@@ -11,12 +11,9 @@ export default {
   source: views(mirrorSource("mirror"), queries),
   indexes,
   check: { expect },
-  // 1 ファイルを 1,200 行ほどにする。既定の 190 行ほどでは、前方一致が多い入力で 60 個を超えるファイルを読む
-  tables: { place_keys_byPrefix: { layout: { buckets: 16_384 } } },
   host: r2({
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
     bucket: process.env.R2_INDEX_BUCKET ?? "places-index-stg",
-    latencyMs: 30,
   }),
   output: "./src/sdb.generated.ts",
 } satisfies Config;

@@ -6,7 +6,7 @@ import { local } from "static-db-builder/host/local";
 import { parquet } from "static-db-builder/source/parquet";
 import { views } from "static-db-builder/source/views";
 
-import { indexes, keyColumns, queries } from "../../sdb.tables.ts";
+import { indexes, keyColumns, prefixTypePlaces, queries } from "../../sdb.tables.ts";
 
 const files = "../fixture";
 const tables = views(
@@ -20,7 +20,9 @@ const tables = views(
   }),
   {
     ...queries,
-    // 小さな索引には前方一致が多い入力が無いので、チェーンの名前と都道府県のキーを入れておく
+    // 小さな索引には前方一致が多い入力が無いので、種類ごとの上位はどの接頭辞にも作り、チェーンの名前と
+    // 都道府県のキーも入れておく
+    prefix_type_places: prefixTypePlaces(0),
     whole_keys: `SELECT ${keyColumns} FROM place_keys WHERE key IN ('スタハ', 'トウキヨウト')`,
   },
 );
@@ -34,6 +36,6 @@ export default {
     }),
   },
   indexes,
-  host: local("./out", { versioned: true, latencyMs: 30 }),
+  host: local("./out", { versioned: true }),
   output: "../../src/sdb.generated.ts",
 } satisfies Config;

@@ -11,14 +11,47 @@ const cell = (zoom: number) => `(
     + floor((1 - ln(tan(radians(latitude)) + 1 / cos(radians(latitude))) / pi()) / 2 * ${2 ** zoom})::BIGINT
   )`;
 
-const broad = `
+/** 前方一致が rows 行を超える接頭辞と、前方一致する行・キーがちょうど同じ行の数 */
+const broad = (rows: number) => `
   WITH keys AS (SELECT key, count(*) AS n FROM place_keys GROUP BY key)
   SELECT left(key, length) AS prefix, sum(n)::INTEGER AS matches,
     coalesce(sum(n) FILTER (key = left(key, length)), 0)::INTEGER AS same
   FROM keys, range(1, ${KEY_LENGTH + 1}) AS r(length)
   WHERE length(key) >= length
   GROUP BY 1
-  HAVING sum(n) > ${BROAD_ROWS}`;
+  HAVING sum(n) > ${rows}`;
+
+/** 前方一致が place_keys を読む上限を超える接頭辞と種類の組ごとの、上位の件数 */
+const TYPE_TOP = 20;
+
+/**
+ * 前方一致が rows 行を超える接頭辞の、種類ごとの上位。点は models/search/mart/prefix_places.sql と同じ。
+ * 種類を名指ししたときだけ読むので、人のいない設備も入れる
+ */
+export const prefixTypePlaces = (rows: number) => `
+  WITH prefixes AS (SELECT prefix FROM (${broad(rows)})),
+  heads AS (
+    SELECT k.*, left(k.key, n.length) AS head
+    FROM place_keys AS k, (SELECT DISTINCT length(prefix) AS length FROM prefixes) AS n
+    WHERE length(k.key) >= n.length AND NOT k.registry_unlisted
+  ),
+  matched AS (
+    SELECT p.prefix, k.primary_type, k.place_id,
+      max(k.importance + CASE WHEN k.whole AND k.key = p.prefix THEN 1 ELSE 0 END) AS score
+    FROM heads AS k JOIN prefixes AS p ON p.prefix = k.head
+    GROUP BY ALL
+  ),
+  top AS (
+    SELECT * FROM matched
+    QUALIFY row_number() OVER (PARTITION BY prefix, primary_type ORDER BY score DESC, place_id) <= ${TYPE_TOP}
+  ),
+  found AS (
+    SELECT place_id, source, kind, name, name_en, name_zh_hans, name_zh_hant, name_ko, address, address_en,
+      longitude, latitude, primary_type, importance, registry_unlisted
+    FROM places WHERE place_id IN (SELECT place_id FROM top)
+  )
+  SELECT t.prefix || ' ' || t.primary_type AS prefix_type, f.*, t.score
+  FROM top AS t JOIN found AS f USING (place_id)`;
 
 /** 読みと、データセットのファイル分けに使う列は答えに使わない */
 export const keyColumns = "COLUMNS(lambda name: name NOT IN ('reading', 'key_bucket'))";
@@ -35,12 +68,12 @@ export const queries = {
     FROM places`,
   place_keys: `SELECT ${keyColumns} FROM place_keys`,
   prefix_places: "SELECT * EXCLUDE (reading) FROM prefix_places",
-  // 前方一致が多い接頭辞と、前方一致する行・キーがちょうど同じ行の数
-  broad_prefixes: broad,
+  prefix_type_places: prefixTypePlaces(MAX_RANGE_ROWS),
+  broad_prefixes: broad(BROAD_ROWS),
   // 前方一致が多い入力と、キーがちょうど同じ行 (チェーンの店など)
   whole_keys: `
     SELECT ${keyColumns} FROM place_keys
-    WHERE key IN (SELECT prefix FROM (${broad}) WHERE matches > ${MAX_RANGE_ROWS} AND same BETWEEN 1 AND ${MAX_RANGE_ROWS})`,
+    WHERE key IN (SELECT prefix FROM (${broad(MAX_RANGE_ROWS)}) WHERE same BETWEEN 1 AND ${MAX_RANGE_ROWS})`,
   // 店は公的な一覧の場所よりはるかに多いので、小さいタイルに分ける。公的な一覧の場所は負の番号にする
   nearby_places: `
     SELECT * EXCLUDE (cell),
@@ -49,10 +82,18 @@ export const queries = {
 };
 
 export const indexes = {
-  place_keys: { byPrefix: prefix("key", { order: ["importance desc", "place_id"] }) },
+  place_keys: {
+    byPrefix: prefix("key", {
+      order: ["importance desc", "place_id"],
+      // 1 ファイルを 1,200 行ほどにする。既定の 190 行ほどでは、前方一致が多い入力で 60 個を超えるファイルを読む
+      layout: { buckets: 16_384 },
+    }),
+  },
   broad_prefixes: { all: all({ order: ["prefix"] }) },
   whole_keys: { byKey: exact("key", { order: ["importance desc", "place_id"] }) },
   prefix_places: { byPrefix: exact("prefix", { order: ["score desc", "place_id"] }) },
+  // キーは空白を含まないので、接頭辞と種類を空白でつなげば組ごとに 1 つの値になる
+  prefix_type_places: { byPrefixType: exact("prefix_type", { order: ["score desc", "place_id"] }) },
   nearby_places: { byCell: exact("cell", { order: ["place_id"] }) },
   places: { byId: exact("place_id") },
 } satisfies Config["indexes"];
