@@ -7,6 +7,9 @@ on:
     workflows: [Apply]
     types: [completed]
   workflow_dispatch:
+  # 最初の索引を置くための一時的な起動。マージする前に消す
+  push:
+    branches: [claude/project-thread-f4f70b]
 
 concurrency:
   group: index
