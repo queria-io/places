@@ -109,7 +109,7 @@ pnpm self-host
 `https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/cloudflare.config.ts`](worker/cloudflare.config.ts) の `self-host` にあります。
 
 - `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `worker/mirror/` にコピーします。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます
-- `pnpm index` は [Static Database Builder](https://github.com/queria-io/static-db-builder) で索引を作り、R2 に置きます。空きディスクは 25GB を見込んでください。4 コアのマシンで 20 分ほどかかり、約 6.8 万のファイル（2.7GB）になります
+- `pnpm index` は [Static Database Builder](https://github.com/queria-io/static-db-builder) で索引を作り、R2 に置きます。空きディスクは 25GB を見込んでください。4 コアのマシンで 15 分ほどかかり、約 6.8 万のファイル（2.7GB）になります
 - バケット名を変えるときは、`R2_INDEX_BUCKET` と `worker/cloudflare.config.ts` の `self-host` の R2 バケット名を合わせます
 - データセットは毎月更新されます。最新のデータにするときは `pnpm mirror` と `pnpm index` をもう一度実行します。Worker をデプロイし直さなくても、1 分ほどで新しい索引に切り替わります。`pnpm index:prune` で、新しい 3 つを残して古い索引をバケットから消せます
 - データの更新は自分で行います。その代わり、API の呼び出しに Queria への依存も料金もありません
