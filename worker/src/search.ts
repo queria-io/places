@@ -3,7 +3,7 @@
 import { fold } from "./fold.ts";
 import type { Rows } from "./sdb.generated.ts";
 import type { Index } from "./source.ts";
-import { listedFilter, typeFilter } from "./types.ts";
+import { knownTypes, listedFilter, typeFilter } from "./types.ts";
 
 /** 場所の区分 */
 export const KINDS = ["prefecture", "city", "former_city", "town", "station", "poi"] as const;
@@ -208,30 +208,30 @@ const lookup = async ({ db }: Index, q: Query, mode: Mode, split: Split): Promis
         score: score(r.importance, r.whole && r.key === head, km(r), mode.distanceWeight),
       }));
 
-  // prefix_places は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
   if (matches > mode.maxRangeRows) {
-    // prefix_places は中心を見ずに並べた上位 20 件なので、全国に同じ名前の店が多いチェーン (「スタバ」) では、
+    // 前もって並べた上位は中心を見ていないので、全国に同じ名前の店が多いチェーン (「スタバ」) では、
     // 中心の近くの店が入らない。中心があれば、入力とキーがちょうど同じ行 (whole_keys) も読み、近い順に混ぜる
     const [top, sameRows] = await Promise.all([
-      db.prefix_places.byPrefix(head),
+      // 種類を名指ししたときは、種類ごとの上位を読む。全体の上位には、その種類が 1 件も無いことがある
+      q.types
+        ? db.prefix_type_places.byPrefixType.many(knownTypes(q.types).map((t) => `${head} ${t}`))
+        : db.prefix_places.byPrefix(head),
       q.near && same > 0 && same <= MAX_RANGE_ROWS ? db.whole_keys.byKey(head) : [],
     ]);
-    // prefix_places に無い接頭辞は、キーがちょうど同じ行だけで答えず、前方一致で読み直す
-    if (top.length > 0) {
-      return answer(
-        [
-          ...top
-            .filter(filter)
-            // prefix_places の score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
-            .map((r) => ({
-              place: placeOf(r),
-              score: score(r.score, false, km(r), mode.distanceWeight),
-            })),
-          ...scoreKeys(sameRows),
-        ],
-        q.limit,
-      );
-    }
+    // どちらにも無ければ、返せる場所が無い (人のいない設備だけの「セブン銀行」など)
+    return answer(
+      [
+        ...top
+          .filter(filter)
+          // score は完全一致の分まで足してある。中心からの距離の分だけ引き直す
+          .map((r) => ({
+            place: placeOf(r),
+            score: score(r.score, false, km(r), mode.distanceWeight),
+          })),
+        ...scoreKeys(sameRows),
+      ],
+      q.limit,
+    );
   }
 
   return answer(scoreKeys(split.rows ?? (await db.place_keys.byPrefix(head))), q.limit);

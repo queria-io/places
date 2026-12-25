@@ -66,6 +66,25 @@ const columns = {
     registry_unlisted: boolean(),
     score: real(),
   }),
+  prefix_type_places: table({
+    prefix_type: text(),
+    place_id: text(),
+    source: text(),
+    kind: text(),
+    name: text(),
+    name_en: nullable(text()),
+    name_zh_hans: nullable(text()),
+    name_zh_hant: nullable(text()),
+    name_ko: nullable(text()),
+    address: nullable(text()),
+    address_en: nullable(text()),
+    longitude: real(),
+    latitude: real(),
+    primary_type: text(),
+    importance: real(),
+    registry_unlisted: boolean(),
+    score: real(),
+  }),
   nearby_places: table({
     place_id: text(),
     source: text(),
@@ -131,6 +150,7 @@ export type Rows = {
   broad_prefixes: InferRow<typeof columns.broad_prefixes>;
   whole_keys: InferRow<typeof columns.whole_keys>;
   prefix_places: InferRow<typeof columns.prefix_places>;
+  prefix_type_places: InferRow<typeof columns.prefix_type_places>;
   nearby_places: InferRow<typeof columns.nearby_places>;
   places: InferRow<typeof columns.places>;
 };
@@ -166,6 +186,13 @@ export const search = {
       },
       { namespace: "prefix_places" },
     ),
+    prefix_type_places: parquet(
+      columns.prefix_type_places,
+      {
+        byPrefixType: exact(columns.prefix_type_places.prefix_type),
+      },
+      { namespace: "prefix_type_places" },
+    ),
     nearby_places: parquet(
       columns.nearby_places,
       {
@@ -181,7 +208,7 @@ export const search = {
       { namespace: "places" },
     ),
   },
-  destination: {"host":{"delivery":"versioned","maxFiles":null,"maxFile":1073741824,"range":true,"latencyMs":30},"path":"data","manifest":"manifest.json","pin":{"current":"a2270d5f08100c40"}},
+  destination: {"host":{"delivery":"versioned","maxFiles":null,"maxFile":1073741824,"range":true,"latencyMs":30},"path":"data","manifest":"manifest.json","pin":{"current":"163d5d7842390728"}},
 } as const;
 
 /** Client passed to check.expect and check.answer. */
