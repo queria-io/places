@@ -1,16 +1,15 @@
 // fdl mirror で手元に写した places データセットを、索引の元にする。
 // data.queria.io から直接読むと、1 分あたりの回数の上限を超えるため、先に写す (pnpm mirror)
-import { readVersion, resolve, tableFiles } from "@queria-io/fdl";
+import { open, tableFiles } from "@queria-io/fdl";
 import { fileStore } from "@queria-io/fdl/node";
 import { describeSource, type SourcePlugin, type SourceTable } from "static-db-builder/build";
 
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
-/** folder に写したデータセットの、refs/heads/main が指すバージョンの表 (スキーマは search) */
+/** folder に写したデータセットの、最新のバージョンの表 (スキーマは search) */
 export const mirrorSource = (folder: string): SourcePlugin => ({
   async snapshot({ db, table, requested }) {
-    const store = fileStore(folder);
-    const version = await readVersion(store, await resolve(store, "refs/heads/main"));
+    const version = await open(fileStore(folder));
     const names = [...new Set([...(table ? [table] : []), ...requested])];
     const tables: Record<string, SourceTable> = {};
     for (const name of names) {
@@ -24,6 +23,6 @@ export const mirrorSource = (folder: string): SourcePlugin => ({
       );
       tables[name] = { relation, schema: await describeSource(db, relation), stored: true };
     }
-    return { version: version.record.id, primary: table ?? names[0] ?? "", tables };
+    return { version: version.commit, primary: table ?? names[0] ?? "", tables };
   },
 });
