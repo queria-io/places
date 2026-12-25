@@ -27,7 +27,9 @@ curl -G http://localhost:8787/v1/autocomplete --data-urlencode "q=しんじゅ�
 
 Cloudflare の Workers Builds が、`main` に入った変更を `pnpm run deploy:stg`（`cf deploy --mode stg`）で stg（`queria-places-stg`）にデプロイします。PR をマージすると stg に出ます。`production` ブランチに入った変更は `pnpm run deploy`（`cf deploy`）で本番（`queria-places`）にデプロイします。ほかのブランチへの push ではデプロイしません。どちらもルートは `worker/` で、ビルドのコマンドはありません。
 
-Apply（`.github/workflows/sync.yml`）がデータセットを作り直すと、Index（`.github/workflows/index.yml`）が続けて索引を作り、stg の R2 バケットに置きます。切り替える前に `worker/sdb.check.ts` の検索を試し、期待した答えが出なければ、使用中の索引を残して止まります。Worker は 1 分ごとに使用中の索引を確かめるので、索引が新しくなってもデプロイは要りません。
+Apply（`.github/workflows/sync.yml`）がデータセットを作り直すと、Index（`.github/workflows/index.yml`）が続けて索引を作り、stg（`places-index-stg`）と本番（`places-index`）の R2 バケットに置きます。切り替える前に `worker/sdb.check.ts` の検索を試し、期待した答えが出なければ、使用中の索引を残して止まります。Worker は 1 分ごとに使用中の索引を確かめるので、索引が新しくなってもデプロイは要りません。
+
+`worker/sdb.tables.ts` の宣言を変えると、`src/sdb.generated.ts` の `pin` が変わり、デプロイ済みの Worker は新しい宣言の索引を読みません。PR のブランチで Index を手動で実行し、stg に索引を置いてからマージします。本番の索引は main の Index が置くので、その実行が終わってから `main` を `production` に出します。
 
 索引の表や検索の宣言（`worker/sdb.tables.ts`）を変えるときは、`pnpm index:test --update` を実行し、書き換わった `worker/src/sdb.generated.ts` と `worker/test/index/out/` を同じ PR に入れます。Worker は、自分と同じ宣言で作った索引だけを読みます。新しい宣言の索引が無いまま Worker をデプロイすると API が 500 を返すので、マージする前に、PR のブランチで Index を手動で実行します。前の宣言の索引はバケットに残り、デプロイ済みの Worker はそれを読み続けます。
 
