@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { autocomplete, keyBucket, score, terms } from "../src/search";
-import { fixture } from "./fixture";
+import { autocomplete, score, splits, terms } from "../src/search";
+import { fixture, fixtureFiles } from "./fixture";
 
 const index = await fixture();
 const names = async (input: string, extra: object = {}) =>
@@ -63,9 +63,25 @@ describe("score", () => {
 
 describe("中心の近くのチェーンの店", () => {
   it("前もって並べた上位で答える入力でも、キーがちょうど同じ店を近い順に混ぜる", async () => {
-    const top = { maxRangeRows: 0, distanceWeight: 0.5 };
+    // prefix_places の上位には、中心を見ずに選んだ店 (新宿南口店) だけが入る
+    const broad = {
+      ...index,
+      broad: new Map([["スタハ", { matches: 50_000, same: 2 }]]),
+      db: {
+        ...index.db,
+        prefix_places: {
+          byPrefix: Object.assign(
+            async (prefix: string) =>
+              (await index.db.place_keys.byPrefix(prefix))
+                .filter((r) => r.name.includes("新宿"))
+                .map((r) => ({ ...r, prefix, score: r.importance + 1 })),
+            { many: index.db.prefix_places.byPrefix.many },
+          ),
+        },
+      },
+    };
     const kyoto = { longitude: 135.76, latitude: 34.99 };
-    const near = await autocomplete(index, { input: "すたば", limit: 5, near: kyoto }, top);
+    const near = await autocomplete(broad, { input: "すたば", limit: 5, near: kyoto });
     expect(near[0]?.name).toBe("スターバックス 京都駅店");
   });
 });
@@ -76,17 +92,24 @@ describe("terms", () => {
   });
 });
 
-describe("place_keys のファイル", () => {
-  it("入力の 1 文字目のファイルだけを開く", async () => {
-    const opened: number[] = [];
-    const recording = {
-      ...index,
-      key: (bucket: number) => {
-        opened.push(bucket);
-        return index.key(bucket);
-      },
-    };
-    await autocomplete(recording, { input: "しんじゅ", limit: 5 });
-    expect(opened).toEqual([keyBucket("シ")]);
+describe("前方一致が多い語", () => {
+  const reads: string[] = [];
+  const read = (table: string) => reads.some((path) => path.includes(`/${table}`));
+
+  it("place_keys を読まず、prefix_places の上位で答える", async () => {
+    const opened = await fixture(fixtureFiles(reads));
+    const broad = { ...opened, broad: new Map([["シ", { matches: 50_000, same: 0 }]]) };
+    reads.length = 0;
+    expect((await autocomplete(broad, { input: "し", limit: 5 }))[0]?.name).toBe("新宿駅");
+    expect(read("prefix_places")).toBe(true);
+    expect(read("place_keys")).toBe(false);
+  });
+
+  it("前方一致の少ない語があれば、そちらで引く", async () => {
+    const broad = { ...index, broad: new Map([["シ", { matches: 50_000, same: 0 }]]) };
+    const [first, second] = await splits(broad, "し 西新宿");
+    expect(first?.head).toBe("西新宿");
+    expect(second).toMatchObject({ head: "シ", matches: 50_000 });
+    expect(second?.rows).toBeUndefined();
   });
 });

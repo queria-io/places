@@ -1,46 +1,38 @@
 // 場所の候補を引く。入力を正規化し (fold.ts)、検索キーの表 (place_keys) を前方一致で読んで並べる。
 // 前方一致が多すぎる短い入力は、前もって並べた上位の候補 (prefix_places) を読む。並べ方は DESIGN.md
-import { type Condition, type ParquetFile, readWhere, rowRangesFor } from "@queria-io/fdl";
+import { fold } from "./fold.ts";
+import type { Rows } from "./sdb.generated.ts";
+import type { Index } from "./source.ts";
+import { listedFilter, typeFilter } from "./types.ts";
 
-import { fold } from "./fold";
-import { listedFilter, typeFilter } from "./types";
+/** 場所の区分 */
+export const KINDS = ["prefecture", "city", "former_city", "town", "station", "poi"] as const;
 
-/** 候補 1 件。place_keys・prefix_places の行のうち、答えに使う列 */
-export type Place = {
-  place_id: string;
+/** 候補 1 件。place_keys・prefix_places・nearby_places の行のうち、答えに使う列 */
+export type Place = Pick<
+  Rows["places"],
+  | "place_id"
   /** 出典 (ID の元にした種類。station・overture など)。出典の表示に使う */
-  source: string;
-  kind: "prefecture" | "city" | "former_city" | "town" | "station" | "poi";
-  name: string;
-  /** 英語・中国語 (簡体字・繁体字)・韓国語の名前 (Wikidata)。列を足す前の索引には無い */
-  name_en?: string | null;
-  name_zh_hans?: string | null;
-  name_zh_hant?: string | null;
-  name_ko?: string | null;
-  address: string | null;
-  /** 所在地のローマ字。列を足す前の索引には無い */
-  address_en?: string | null;
-  longitude: number;
-  latitude: number;
-  primary_type: string;
-  importance: number;
-  /**
-   * 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。既定で返さない。
-   * 列を足す前の索引には無い
-   */
-  registry_unlisted?: boolean | null;
-};
+  | "source"
+  /** 場所の区分。KINDS のどれか */
+  | "kind"
+  | "name"
+  | (typeof OTHER_NAME_COLUMNS)[number]
+  | "address"
+  /** 所在地のローマ字 */
+  | "address_en"
+  | "longitude"
+  | "latitude"
+  | "primary_type"
+  | "importance"
+  /** 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。既定で返さない */
+  | "registry_unlisted"
+>;
 
-/** 日本語でない名前の列 */
+/** 日本語でない名前の列。英語・中国語 (簡体字・繁体字)・韓国語 (Wikidata) */
 export const OTHER_NAME_COLUMNS = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"] as const;
 
-type KeyRow = Place & { key: string; whole: boolean };
-
-/** 索引のファイル。使うときに開く。place_keys は key_bucket (keyBucket) ごとのファイルに分けてある */
-export type Index = {
-  key: (bucket: number) => Promise<ParquetFile[]>;
-  top: () => Promise<ParquetFile[]>;
-};
+type KeyRow = Rows["place_keys"];
 
 export type Query = {
   input: string;
@@ -55,38 +47,17 @@ export type Query = {
   limit: number;
 };
 
-export const PLACE_COLUMNS = [
-  "place_id",
-  "source",
-  "kind",
-  "name",
-  ...OTHER_NAME_COLUMNS,
-  "address",
-  "address_en",
-  "longitude",
-  "latitude",
-  "primary_type",
-  "importance",
-  "registry_unlisted",
-];
+/** 前方一致がこの行数を超える接頭辞だけを broad_prefixes と prefix_places が持つ (models/search/mart/prefix_places.sql) */
+export const BROAD_ROWS = 4096;
 
-/**
- * place_keys を範囲で読む行数の上限。超える入力は prefix_places を読む。prefix_places に入る接頭辞は前方一致が
- * 4,096 行 (place_keys の行グループ 1 つ) を超えるものなので、行グループ 3 つ分までは place_keys を読む
- */
-const MAX_RANGE_ROWS = 3 * 4096;
+/** place_keys を前方一致で読む行数の上限。超える入力は prefix_places を読む */
+export const MAX_RANGE_ROWS = 3 * BROAD_ROWS;
 
 /**
  * 検索キーの長さの上限 (文字数)。models/search/mart/place_keys.py の KEY_LENGTH と同じ。キーはこの長さで切ってあるので、
  * 入力の 1 語目も同じ長さで切って引く
  */
-const KEY_LENGTH = 60;
-
-/** place_keys のファイルの数。models/search/mart/place_keys.py の KEY_BUCKETS と同じ */
-const KEY_BUCKETS = 64;
-
-/** キーが入る place_keys のファイル (key_bucket)。キーの 1 文字目のコードポイントを KEY_BUCKETS で割った余り */
-export const keyBucket = (key: string): number => (key.codePointAt(0) ?? 0) % KEY_BUCKETS;
+export const KEY_LENGTH = 60;
 
 /** 2 点の距離 (km)。並べる重みにだけ使うので、近似 (正距円筒) でよい */
 export const distanceKm = (
@@ -107,7 +78,7 @@ export const score = (importance: number, exact: boolean, km?: number, weight = 
 
 /** 引き方。autocomplete と search で、読む量の上限と距離の重みだけが違う */
 export type Mode = {
-  /** place_keys を範囲で読む行数の上限。超える入力は prefix_places を読む */
+  /** place_keys を前方一致で読む行数の上限。超える入力は prefix_places を読む */
   maxRangeRows: number;
   /** 距離 10 倍ごとに引く点 */
   distanceWeight: number;
@@ -117,10 +88,10 @@ export const AUTOCOMPLETE: Mode = { maxRangeRows: MAX_RANGE_ROWS, distanceWeight
 
 /**
  * search は近さを強く効かせる (距離 10 倍ごとに 2)。prefix_places は中心を見ずに並べた上位なので、中心があるときは
- * place_keys を行グループ 10 個分まで読み、中心の近くの候補を落とさないようにする
+ * place_keys を多めに読み、中心の近くの候補を落とさないようにする
  */
 export const searchMode = (near: boolean): Mode => ({
-  maxRangeRows: near ? 10 * 4096 : MAX_RANGE_ROWS,
+  maxRangeRows: near ? 10 * BROAD_ROWS : MAX_RANGE_ROWS,
   distanceWeight: 2,
 });
 
@@ -130,23 +101,6 @@ export const terms = (input: string): string[] =>
     .split(/[\s　]+/)
     .map(fold)
     .filter((t) => t !== "");
-
-const rangeRows = (files: ParquetFile[], condition: Condition): number =>
-  files.reduce(
-    (n, f) =>
-      n + rowRangesFor(f.metadata, "key", condition).reduce((m, r) => m + r.rowEnd - r.rowStart, 0),
-    0,
-  );
-
-const readAll = async <T>(
-  files: ParquetFile[],
-  column: string,
-  condition: Condition,
-  columns: string[],
-): Promise<T[]> =>
-  (
-    await Promise.all(files.map((f) => readWhere<T>(f, column, condition, present(f, columns))))
-  ).flat();
 
 type Scored = { place: Place; score: number };
 
@@ -168,10 +122,6 @@ const answer = (rows: Scored[], limit: number): Place[] =>
     .slice(0, limit)
     .map((r) => r.place);
 
-/** ファイルにある列だけにする。列を足す前の索引も読めるように */
-export const present = (f: ParquetFile, columns: string[]): string[] =>
-  f.columns ? columns.filter((c) => f.columns?.some((t) => t.name === c)) : columns;
-
 /** 2 語目以降がすべて名前 (どの言語でも) か所在地に含まれる */
 const matchesRest = (place: Place, rest: string[]): boolean => {
   const names = OTHER_NAME_COLUMNS.map((c) => place[c] ?? "").join(" ");
@@ -190,58 +140,63 @@ const placeOf = (r: Place): Place => ({
   source: r.source,
   kind: r.kind,
   name: r.name,
-  name_en: r.name_en ?? null,
-  name_zh_hans: r.name_zh_hans ?? null,
-  name_zh_hant: r.name_zh_hant ?? null,
-  name_ko: r.name_ko ?? null,
+  name_en: r.name_en,
+  name_zh_hans: r.name_zh_hans,
+  name_zh_hant: r.name_zh_hant,
+  name_ko: r.name_ko,
   address: r.address,
-  address_en: r.address_en ?? null,
+  address_en: r.address_en,
   longitude: r.longitude,
   latitude: r.latitude,
   primary_type: r.primary_type,
   importance: r.importance,
+  registry_unlisted: r.registry_unlisted,
 });
 
 const headOf = (term: string): string => Array.from(term).slice(0, KEY_LENGTH).join("");
 
-type Split = { head: string; files: ParquetFile[]; rows: number; rest: string[] };
+/** キーを引く語 head と、名前か所在地に含まれるかで絞る残りの語 */
+type Split = {
+  head: string;
+  rest: string[];
+  /** 前方一致する place_keys の行数 */
+  matches: number;
+  /** キーが head とちょうど同じ行数。前方一致が多い語 (broad_prefixes) だけが持つ */
+  same: number;
+  /** 前方一致する行。前方一致が多い語はまだ読んでいないので無い */
+  rows?: KeyRow[];
+};
 
 /**
- * キーを引く語と、名前か所在地に含まれるかで絞る残りの語の組を、試す順に返す。前方一致する place_keys の行が
- * 少ない語から試す (「新宿 南口」は「南口」から)。行数は行グループの単位で数えるので、同じ行グループに入る語は
- * 入力の順にする
+ * キーを引く語の候補を、試す順に返す。前方一致する place_keys の行が少ない語から試す (「新宿 南口」は「南口」から)。
+ * 前方一致が多い語は行数だけを broad_prefixes から取り、ほかの語はここで行を読む
  */
-const splits = async (index: Index, input: string): Promise<Split[]> => {
+export const splits = async (index: Index, input: string): Promise<Split[]> => {
   const words = terms(input);
   const found = await Promise.all(
-    words.map(async (t, i) => {
-      const head = headOf(t);
-      const files = await index.key(keyBucket(head));
-      return { head, files, i, rows: rangeRows(files, { prefix: head }) };
+    words.map(async (word, i) => {
+      const head = headOf(word);
+      const rest = words.filter((_, j) => j !== i);
+      const broad = index.broad.get(head);
+      if (broad) return { head, rest, ...broad };
+      const rows = await index.db.place_keys.byPrefix(head);
+      return { head, rest, rows, matches: rows.length, same: 0 };
     }),
   );
-  return found
-    .filter((w) => w.rows > 0)
-    .toSorted((a, b) => a.rows - b.rows || a.i - b.i)
-    .map(({ head, files, rows, i }) => ({
-      head,
-      files,
-      rows,
-      rest: words.filter((_, j) => j !== i),
-    }));
+  return found.filter((w) => w.matches > 0).toSorted((a, b) => a.matches - b.matches);
 };
 
 /** キーを引く語で前方一致する place_keys の行が、mode の上限を超えるか */
-export const tooBroad = async (index: Index, input: string, mode: Mode): Promise<boolean> =>
-  ((await splits(index, input))[0]?.rows ?? 0) > mode.maxRangeRows;
+export const tooBroad = ([first]: Split[], mode: Mode): boolean =>
+  first !== undefined && first.matches > mode.maxRangeRows;
 
 /** 名前か所在地に入力の語がすべて含まれる */
 export const containsAll = (place: Place, input: string): boolean =>
   matchesRest(place, terms(input));
 
 /** 1 つの語でキーを引き、残りの語で絞って点の高い順に返す */
-const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise<Place[]> => {
-  const { head, files, rows: matches, rest } = words;
+const lookup = async ({ db }: Index, q: Query, mode: Mode, split: Split): Promise<Place[]> => {
+  const { head, rest, matches, same } = split;
   const km = (p: Place) => (q.near ? distanceKm(q.near, p) : undefined);
   const filter = keep(q, rest);
 
@@ -256,18 +211,11 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
   // prefix_places は前方一致が多い接頭辞をキーの長さまで持つ。公的な一覧の種類ごとの上位も持つので、駅などに絞っても読める
   if (matches > mode.maxRangeRows) {
     // prefix_places は中心を見ずに並べた上位 20 件なので、全国に同じ名前の店が多いチェーン (「スタバ」) では、
-    // 中心の近くの店が入らない。中心があれば、入力とキーがちょうど同じ行も読み、近い順に混ぜる
-    const [top, exactRows] = await Promise.all([
-      index
-        .top()
-        .then((f) =>
-          readAll<Place & { score: number }>(f, "prefix", head, [...PLACE_COLUMNS, "score"]),
-        ),
-      q.near && rangeRows(files, head) <= MAX_RANGE_ROWS
-        ? readAll<KeyRow>(files, "key", head, ["key", "whole", ...PLACE_COLUMNS])
-        : Promise.resolve([]),
+    // 中心の近くの店が入らない。中心があれば、入力とキーがちょうど同じ行 (whole_keys) も読み、近い順に混ぜる
+    const [top, sameRows] = await Promise.all([
+      db.prefix_places.byPrefix(head),
+      q.near && same > 0 && same <= MAX_RANGE_ROWS ? db.whole_keys.byKey(head) : [],
     ]);
-    const exact = scoreKeys(exactRows);
     // prefix_places に無い接頭辞は、キーがちょうど同じ行だけで答えず、前方一致で読み直す
     if (top.length > 0) {
       return answer(
@@ -279,31 +227,30 @@ const lookup = async (index: Index, q: Query, mode: Mode, words: Split): Promise
               place: placeOf(r),
               score: score(r.score, false, km(r), mode.distanceWeight),
             })),
-          ...exact,
+          ...scoreKeys(sameRows),
         ],
         q.limit,
       );
     }
   }
 
-  return answer(
-    scoreKeys(
-      await readAll<KeyRow>(files, "key", { prefix: head }, ["key", "whole", ...PLACE_COLUMNS]),
-    ),
-    q.limit,
-  );
+  return answer(scoreKeys(split.rows ?? (await db.place_keys.byPrefix(head))), q.limit);
 };
 
-/** 候補を点の高い順に返す。キーを引いた語で 1 件も無ければ (名前の途中の語だったなど)、次の語で引く */
+/**
+ * 候補を点の高い順に返す。キーを引いた語で 1 件も無ければ (名前の途中の語だったなど)、次の語で引く。
+ * words には、先に splits(index, q.input) を呼んでいればその結果を渡す
+ */
 export const autocomplete = async (
   index: Index,
   q: Query,
   mode: Mode = AUTOCOMPLETE,
+  words?: Split[],
 ): Promise<Place[]> => {
-  const tryFrom = async ([words, ...others]: Split[]): Promise<Place[]> => {
-    if (words === undefined) return [];
-    const places = await lookup(index, q, mode, words);
+  const tryFrom = async ([split, ...others]: Split[]): Promise<Place[]> => {
+    if (split === undefined) return [];
+    const places = await lookup(index, q, mode, split);
     return places.length > 0 || others.length === 0 ? places : tryFrom(others);
   };
-  return tryFrom(await splits(index, q.input));
+  return tryFrom(words ?? (await splits(index, q.input)));
 };

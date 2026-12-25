@@ -1,14 +1,13 @@
-// 座標の周りの場所。nearby_places をタイルの番号 (cell) で読み、距離で並べる。cell の作り方は
-// models/search/mart/nearby_places.sql と同じ
-import { type ParquetFile, readWhere } from "@queria-io/fdl";
+// 座標の周りの場所。nearby_places をタイルの番号 (cell) で読み、距離で並べる。cell の作り方は sdb.tables.ts と同じ
+import { distanceKm, type Place } from "./search.ts";
+import type { Rows } from "./sdb.generated.ts";
+import type { Index } from "./source.ts";
+import { LISTED_TYPES, listedFilter, typeFilter } from "./types.ts";
 
-import { distanceKm, type Place, PLACE_COLUMNS, present } from "./search";
-import { LISTED_TYPES, listedFilter, typeFilter } from "./types";
-
-const ZOOM = 14;
-const TILES = 2 ** ZOOM;
-/** POI (Overture) の cell に足す値。公的な一覧の場所の後ろにまとめてある */
-const POI_OFFSET = 2 ** 28;
+/** 公的な一覧の場所のタイルのズーム。数が少なく、半径 5,000 m まで引くので大きいタイルにする */
+export const LISTED_ZOOM = 13;
+/** 店 (出典が overture・poi) のタイルのズーム。数が多く、半径 1,000 m までしか引かないので小さいタイルにする */
+export const POI_ZOOM = 15;
 
 /** 半径の上限 (m)。POI を含むときは数が多いので小さくする */
 export const MAX_RADIUS = 5000;
@@ -55,60 +54,46 @@ const inBbox =
 
 export type Near = Place & { distance: number };
 
-type NearRow = Place & { industry_code: string | null; industry_detail_code: string | null };
-
-const INDUSTRY_COLUMNS = ["industry_code", "industry_detail_code"];
-
 /** 産業分類のコードに当たる。中分類は industry_code、小分類・細分類は industry_detail_code の頭で比べる */
 export const inIndustry =
   (code: string) =>
-  (p: NearRow): boolean =>
+  (p: Rows["nearby_places"]): boolean =>
     code.length === 2
       ? p.industry_code === code
       : (p.industry_detail_code?.startsWith(code) ?? false);
 
-const tileX = (longitude: number) => Math.floor(((longitude + 180) / 360) * TILES);
-const tileY = (latitude: number) => {
+const tileX = (zoom: number, longitude: number) =>
+  Math.floor(((longitude + 180) / 360) * 2 ** zoom);
+const tileY = (zoom: number, latitude: number) => {
   const r = (latitude * Math.PI) / 180;
-  return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * TILES);
+  return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** zoom);
 };
 
-/** x と y のビットを交互に並べる (Z 順)。x が偶数のビット */
-export const morton = (x: number, y: number): number =>
-  Array.from(
-    { length: ZOOM },
-    (_, i) => (((x >> i) & 1) << (2 * i)) + (((y >> i) & 1) << (2 * i + 1)),
-  ).reduce((a, b) => a + b, 0);
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** 中心から半径 radius (m) の円を囲む四角にかかる、ズーム zoom のタイルの番号 */
+const tilesAround = (zoom: number, { center, radius }: NearbyQuery): number[] => {
+  const dLat = radius / 111_320;
+  const dLng = dLat / Math.cos((center.latitude * Math.PI) / 180);
+  const xs = range(tileX(zoom, center.longitude - dLng), tileX(zoom, center.longitude + dLng));
+  const ys = range(tileY(zoom, center.latitude + dLat), tileY(zoom, center.latitude - dLat));
+  return xs.flatMap((x) => ys.map((y) => x * 2 ** zoom + y));
+};
 
 export const withPoi = (types?: readonly string[]): boolean =>
   types === undefined || types.some((t) => !LISTED_TYPES.has(t));
 
-/** 中心から半径 radius (m) の円にかかるタイルの cell */
-export const cellsAround = (q: NearbyQuery): number[] => {
-  const dLat = q.radius / 111_320;
-  const dLng = dLat / Math.cos((q.center.latitude * Math.PI) / 180);
-  const [x0, x1] = [tileX(q.center.longitude - dLng), tileX(q.center.longitude + dLng)];
-  const [y0, y1] = [tileY(q.center.latitude + dLat), tileY(q.center.latitude - dLat)];
-  const listed = Array.from({ length: x1 - x0 + 1 }, (_, i) =>
-    Array.from({ length: y1 - y0 + 1 }, (_, j) => morton(x0 + i, y0 + j)),
-  ).flat();
-  return withPoi(q.types) ? [...listed, ...listed.map((c) => c + POI_OFFSET)] : listed;
-};
+/** 中心から半径 radius (m) の円にかかるタイルの cell。公的な一覧の場所は負、店は 0 以上 */
+export const cellsAround = (q: NearbyQuery): number[] => [
+  ...tilesAround(LISTED_ZOOM, q).map((tile) => -1 - tile),
+  ...(withPoi(q.types) ? tilesAround(POI_ZOOM, q) : []),
+];
 
 /** 近い順に返す */
-export const nearby = async (files: ParquetFile[], q: NearbyQuery): Promise<Near[]> => {
-  const columns =
-    q.industry === undefined ? PLACE_COLUMNS : [...PLACE_COLUMNS, ...INDUSTRY_COLUMNS];
-  const rows = (
-    await Promise.all(
-      files.map((f) => readWhere<NearRow>(f, "cell", { in: cellsAround(q) }, present(f, columns))),
-    )
-  ).flat();
+export const nearby = async ({ db }: Index, q: NearbyQuery): Promise<Near[]> => {
+  const rows = await db.nearby_places.byCell.many(cellsAround(q).map(BigInt));
   const { industry } = q;
-  // 列を足す前の索引は産業分類の列を持たない。黙って 0 件を返さず、索引を読めないとして返す
-  if (industry !== undefined && rows.some((p) => !("industry_code" in p))) {
-    throw new Error("nearby_places に産業分類の列がありません");
-  }
   return rows
     .filter((p) => typeFilter(q.types, q.excludeTypes)(p.primary_type))
     .filter(listedFilter(q.includeUnlisted))

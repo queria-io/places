@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { makeApp } from "../src/index";
 import { fixture } from "./fixture";
 
-const tables = await fixture();
-const app = makeApp(async () => ({ version: "places-20261130-test", tables }));
+const index = await fixture();
+const app = makeApp(async () => index);
 const env = { DATASET: "" };
 const get = (path: string) => app.request(path, {}, env);
 const post = (path: string, body: unknown) =>
@@ -612,7 +612,7 @@ describe("API キー", () => {
     let loaded = false;
     const guarded = makeApp(async () => {
       loaded = true;
-      return { version: "places-20261130-test", tables };
+      return index;
     });
     const seen: unknown[] = [];
     const KEYS = {
