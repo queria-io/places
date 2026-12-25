@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "cf dev",
     "self-host": "cf deploy --mode self-host",
-    "mirror": "uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/places/ s3://${R2_BUCKET:-places-data}/datasets/queria/places/",
+    "mirror": "uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/places/ mirror/",
+    "index": "sdb deploy",
+    "index:prune": "sdb versions prune --keep 3",
+    "index:test": "cd test/index && rm -rf .sdb out && sdb deploy",
     "deploy": "cf deploy",
     "deploy:stg": "cf deploy --mode stg",
     "test": "vitest run",
@@ -17,17 +20,18 @@
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",
-    "@queria-io/fdl": "^0.32.0",
     "hono": "^4.13.14",
+    "static-db-builder": "github:queria-io/static-db-builder#eaf2fbefec639a29019df308dfdb5176fbbb617e",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/workers-types": "^5.20261014.1",
+    "@queria-io/fdl": "^0.32.0",
+    "@types/node": "26.6.12",
     "cf": "1.1.0",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.76.0",
-    "tsx": "^4.23.15",
     "typescript": "^5.7.4",
     "vite": "^8.4.0",
     "vitest": "^4.1.0"

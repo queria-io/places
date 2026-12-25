@@ -80,41 +80,45 @@ API のバージョンは仕様書の `info.version` に出しています（今
 
 ## セルフホスト
 
-自分の Cloudflare アカウントの Worker として、同じ API を動かせます。API は、自分の R2 バケットにコピーした索引を読みます。data.queria.io から取るのはコピーするときだけで、API を呼ぶたびには取りません。Node.js・pnpm・[uv](https://docs.astral.sh/uv/) を使います。
+自分の Cloudflare アカウントの Worker として、同じ API を動かせます。公開中の places データセットを手元にコピーし、そこから索引を作って自分の R2 バケットに置きます。API は R2 の索引だけを読みます。Node.js・pnpm・[uv](https://docs.astral.sh/uv/) を使います。
 
 ```bash
 cd worker
 pnpm install
 pnpm exec cf auth login
-pnpm exec cf r2 buckets create --name places-data
+pnpm exec cf r2 buckets create --name places-index
 ```
 
 R2 の [API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換）を作り、環境変数に入れます。
 
 ```bash
-export AWS_ENDPOINT_URL=https://<アカウント ID>.r2.cloudflarestorage.com
-export AWS_ACCESS_KEY_ID=…
-export AWS_SECRET_ACCESS_KEY=…
+export CLOUDFLARE_ACCOUNT_ID=<アカウント ID>
+export R2_ACCESS_KEY_ID=…
+export R2_SECRET_ACCESS_KEY=…
+export R2_INDEX_BUCKET=places-index
 ```
 
-索引をコピーして、デプロイします。
+データセットをコピーして索引を作り、デプロイします。
 
 ```bash
 pnpm mirror
+pnpm index
 pnpm self-host
 ```
 
 `https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/cloudflare.config.ts`](worker/cloudflare.config.ts) の `self-host` にあります。
 
-- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `s3://places-data/datasets/queria/places/` にコピーします。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます。バケット名を変えるときは `R2_BUCKET` に入れ、`worker/cloudflare.config.ts` の `self-host` の R2 バケット名も合わせます
-- Queria の索引は毎月更新されます。最新のデータにするときは `pnpm mirror` をもう一度実行します。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーします。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せます
+- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `worker/mirror/` にコピーします。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます
+- `pnpm index` は [Static Database Builder](https://github.com/queria-io/static-db-builder) で索引を作り、R2 に置きます。空きディスクは 25GB を見込んでください。4 コアのマシンで 20 分ほどかかり、約 6.8 万のファイル（2.7GB）になります
+- バケット名を変えるときは、`R2_INDEX_BUCKET` と `worker/cloudflare.config.ts` の `self-host` の R2 バケット名を合わせます
+- データセットは毎月更新されます。最新のデータにするときは `pnpm mirror` と `pnpm index` をもう一度実行します。Worker をデプロイし直さなくても、1 分ほどで新しい索引に切り替わります。`pnpm index:prune` で、新しい 3 つを残して古い索引をバケットから消せます
 - データの更新は自分で行います。その代わり、API の呼び出しに Queria への依存も料金もありません
 - API キーの照合と回数の上限は付けていません。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかけます
 
 ## 構成
 
-- 直下: Worker が読む索引を作る dbt のデータセット（Queria の `places`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
-- `worker/`: Cloudflare Workers の API。FDL の `refs/heads/main` が指すバージョンの Parquet を、data.queria.io から HTTP の Range で読みます
+- 直下: 索引の元になる dbt のデータセット（Queria の `places`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
+- `worker/`: Cloudflare Workers の API と、API が読む索引の設定（`sdb.config.ts`・`sdb.tables.ts`）。`.github/workflows/index.yml` が、公開中のデータセットから索引を作って R2 に置きます。API は R2 の索引を読みます
 
 ```bash
 # データセット
@@ -130,7 +134,7 @@ pnpm typecheck
 pnpm check
 ```
 
-`worker/test/fixture/` の小さな索引は `uv run python worker/test/make-fixture.py` で作り直します。
+`worker/test/fixture/` の小さな表は `uv run python worker/test/make-fixture.py` で作り直します。テストが読む索引（`worker/test/index/`）は、この表から `pnpm index:test` で作り直します。
 
 開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](CONTRIBUTING.md) にあります。
 
@@ -138,7 +142,7 @@ pnpm check
 
 Cloudflare の Workers Builds が、`production` ブランチへの push で本番（`queria-places`、https://places.queria.io）に、`main` への push で stg（`queria-places-stg`、https://places.stg.queria.io）にデプロイします。main に入った変更は、main → production の PR を「Create a merge commit」でマージすると本番に出ます。
 
-stg では、stg の Queria で発行した API キーが要ります。キーは stg の Queria で照合します。データは本番と同じ data.queria.io の公開データセットを読みます。手でデプロイするときは`worker/` で `pnpm run deploy`（本番）か `pnpm run deploy:stg`（stg）を実行します。
+stg では、stg の Queria で発行した API キーが要ります。キーは stg の Queria で照合します。索引は R2 のバケットから読みます（stg は `places-index-stg`、本番は `places-index`）。手でデプロイするときは `worker/` で `pnpm run deploy`（本番）か `pnpm run deploy:stg`（stg）を実行します。
 
 ## ライセンス
 

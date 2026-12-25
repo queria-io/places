@@ -7,11 +7,8 @@ import { bindings, defineConfig } from "cf/config";
 
 const compatibilityDate = "2025-12-01";
 const entrypoint = "src/index.ts";
-// 索引のデータセット。data.queria.io/datasets/<DATASET>/ の refs/heads/main が指すバージョンを読む (src/source.ts)。
-const DATASET = bindings.text("queria/places");
-// data.queria.io は同じゾーンの Worker route なので、fetch ではなくサービスバインディングで呼ぶ。
-// entrypoint の Internal は Queria の API の Worker 用の入口で、トークンなしで公開データを読める
-const DATA_GATEWAY = bindings.worker({ worker: "queria-data-gateway", exportName: "Internal" });
+// 索引を置く R2 のバケット。pnpm index (sdb.config.ts) が書き、使用中のバージョンを src/source.ts が読む
+const STG_INDEX = "places-index-stg";
 // 呼び出しのログ (URL に検索語が入る) は Workers Logs に残さない。console.log は残る
 const observability = {
   enabled: true,
@@ -23,7 +20,6 @@ const observability = {
 export default defineConfig(({ mode }) => {
   switch (mode) {
     // stg のキーの照合は queria-api-keys-stg。
-    // データは本番と同じ data.queria.io の公開データセットを読むだけ (stg のバケットに索引は無い)。
     // workers.dev と preview URL は出さない（入口は stg のドメインだけ）
     case "stg":
       return {
@@ -36,14 +32,13 @@ export default defineConfig(({ mode }) => {
           observability,
           domains: ["places.stg.queria.io"],
           env: {
-            DATASET,
-            DATA_GATEWAY,
+            INDEX: bindings.r2({ name: STG_INDEX }),
             KEYS: bindings.worker({ worker: "queria-api-keys-stg" }),
           },
         },
       };
-    // 索引は data.queria.io を公開の URL から HTTP の Range で読む。開発では写しを作らずに済ませるため。
-    // 読むのは試した検索に要る範囲だけで、上限 (IP ごとに 1 分 300 回のファイルの読み) に当たらない。API キーの照合 (KEYS) は置かない
+    // 索引は、手元に作らずに済むよう stg のバケットをそのまま読む (remote)。別のアカウントでは R2_INDEX_BUCKET に
+    // 自分のバケットを入れる。API キーの照合 (KEYS) は置かない
     case "development":
       return {
         worker: {
@@ -51,10 +46,12 @@ export default defineConfig(({ mode }) => {
           compatibilityDate,
           entrypoint,
           workersDev: true,
-          env: { DATASET },
+          env: {
+            INDEX: bindings.r2({ name: process.env.R2_INDEX_BUCKET ?? STG_INDEX, remote: true }),
+          },
         },
       };
-    // 索引は、自分の R2 バケット places-data の datasets/<DATASET>/ を読む。pnpm mirror で data.queria.io から写す。
+    // 索引は、自分の R2 バケット places-index を読む。R2_INDEX_BUCKET=places-index pnpm index で作る。
     // API キーの照合 (KEYS) は置かない
     case "self-host":
       return {
@@ -64,7 +61,7 @@ export default defineConfig(({ mode }) => {
           entrypoint,
           // https://places.<アカウントのサブドメイン>.workers.dev で出す
           workersDev: true,
-          env: { DATA: bindings.r2({ name: "places-data" }), DATASET },
+          env: { INDEX: bindings.r2({ name: "places-index" }) },
         },
       };
     case undefined:
@@ -81,8 +78,7 @@ export default defineConfig(({ mode }) => {
           observability,
           domains: ["places.queria.io"],
           env: {
-            DATASET,
-            DATA_GATEWAY,
+            INDEX: bindings.r2({ name: "places-index" }),
             // API キーの照合と回数の上限 (src/api/keys.ts)。queria.io の queria-api-keys
             KEYS: bindings.worker({ worker: "queria-api-keys" }),
           },

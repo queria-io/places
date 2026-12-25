@@ -1,6 +1,6 @@
 """テスト用の小さな索引を test/fixture/ に作る。
 
-usage (リポジトリの直下で): uv run python worker/test/make-fixture.py
+usage (リポジトリの直下で): uv run python worker/test/make-fixture.py && (cd worker && pnpm index:test)
 
 本番と同じ place_keys.py の keys_of でキーを作り、本番と同じく key_bucket ごとのファイルに key の順に並べて行グループ 4,096 行で書く。
 読みは本番の Sudachi の代わりに下の表で与える。場所は架空の importance を持つ
@@ -100,14 +100,15 @@ def main():
     con = duckdb.connect()
     con.execute("SET threads = 1")
     con.execute("CREATE TABLE place_keys AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(keys)])
-    # prefix_places は 4,096 行を超える接頭辞に作る。テストでは「シ」だけに作る (本番の prefix_places.sql と同じ並び)
+    # prefix_places は 4,096 行を超える接頭辞に作る。テストでは「シ」と「ト」だけに作る (本番の prefix_places.sql と同じ並び)。
+    # 「ト」の東京都は所在地が無いので、address が NULL になりうる列として索引に入る
     con.execute("""
         CREATE TABLE prefix_places AS
-        SELECT 'シ' AS prefix, * EXCLUDE (key, whole, key_bucket, score), score FROM (
-            SELECT *, importance + CASE WHEN key = 'シ' AND whole THEN 1 ELSE 0 END AS score
-            FROM place_keys WHERE starts_with(key, 'シ')
-            QUALIFY row_number() OVER (PARTITION BY place_id ORDER BY score DESC) = 1
-        ) ORDER BY score DESC
+        SELECT prefix, * EXCLUDE (prefix, key, whole, key_bucket, score), score FROM (
+            SELECT *, importance + CASE WHEN key = prefix AND whole THEN 1 ELSE 0 END AS score
+            FROM (VALUES ('シ'), ('ト')) AS p(prefix) JOIN place_keys ON starts_with(key, prefix)
+            QUALIFY row_number() OVER (PARTITION BY prefix, place_id ORDER BY score DESC) = 1
+        ) ORDER BY prefix, score DESC
     """)
     # places は詳細を引く表。本番と同じく place_id の順
     con.execute("CREATE TABLE place_base AS SELECT * REPLACE (place_id::VARCHAR AS place_id) FROM read_json_auto(?)", [_json(places)])

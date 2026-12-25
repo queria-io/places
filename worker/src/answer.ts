@@ -1,5 +1,5 @@
 // 応答の形。Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}}) にそろえる
-import type { Place } from "./search";
+import { KINDS, type Place } from "./search";
 import { typeLabel } from "./types";
 
 const ABR = "「アドレス・ベース・レジストリ」（デジタル庁）を加工して作成";
@@ -97,12 +97,18 @@ const nameIn = (p: Place, language: Language): string =>
 const addressIn = (p: Place, language: Language): string | null =>
   (language === "en" && "address_en" in p ? p.address_en : null) ?? p.address;
 
+const kindOf = (p: Place): (typeof KINDS)[number] => {
+  const kind = KINDS.find((k) => k === p.kind);
+  if (kind === undefined) throw new Error(`unknown kind ${p.kind}`);
+  return kind;
+};
+
 /** 候補 1 件。地図を動かせるように座標も返す (latitude・longitude はジオコーダーと同じく平らに置く) */
 export const suggestion = (p: Place, language: Language = "ja") => ({
   place_id: p.place_id,
   name: nameIn(p, language),
   address: addressIn(p, language),
-  kind: p.kind,
+  kind: kindOf(p),
   type: p.primary_type,
   type_label: typeLabel(p.primary_type),
   latitude: p.latitude,

@@ -1,99 +1,137 @@
-// 索引の置き場。Queria の places データセット (FDL のリポジトリ) の refs/heads/main が指すバージョンの
-// Parquet を、data.queria.io から HTTP の Range で読む。Sync で main が進めば、デプロイなしで読む先が切り替わる
-import {
-  type FooterCache,
-  type Followed,
-  follow,
-  openParquet,
-  type ParquetFile,
-  type Store,
-  tableFiles,
-  type Version,
-} from "@queria-io/fdl";
+// 索引の置き場。sdb deploy (sdb.config.ts) が R2 に置いた索引のうち、使用中のバージョンを読む。
+// 索引が新しくなれば、デプロイなしで読む先が切り替わる
+import { createClient, loadManifest, type Manifest } from "static-db-builder/client";
 
-import { cachedStore, type DataOrigin, datasetStore, versionName } from "./api/dataset";
-import { Unavailable } from "./api/errors";
+import { type Database, search } from "./sdb.generated.ts";
 
-import type { Index } from "./search";
-
-/** 読む表。FDL では右の名前 (スキーマ.表) で引く */
-export const TABLES = {
-  key: "search.place_keys",
-  top: "search.prefix_places",
-  near: "search.nearby_places",
-  place: "search.places",
-} as const;
-
-/**
- * 表のファイル。使うときに開き (フッターを読む)、開いたものを覚えておく。place_keys は key_bucket ごとの
- * ファイルに分けてあり、入力の 1 文字目のファイルだけを開く
- */
-export type Tables = Index & {
-  near: () => Promise<ParquetFile[]>;
-  place: () => Promise<ParquetFile[]>;
+/** 索引のファイルの読み方。path は置き場からのパス */
+export type Files = {
+  /** ファイル全体。無ければ null */
+  files: (path: string) => Promise<ArrayBuffer | null>;
+  /** ファイルの一部 */
+  range: (path: string, offset: number, length: number) => Promise<ArrayBuffer>;
 };
 
-/**
- * 開き終えた結果を覚える。開いている途中の Promise は覚えない。Workers では、あるリクエストが作った Promise を
- * 別のリクエストで待つと、作ったリクエストが先に終わったとき (入力途中の autocomplete の取り消しなど) に決着せず
- * 失敗し続けるため。同時に来たリクエストはそれぞれ開き、先に終えたものを残す
- */
-const once = <K, T>(open: (key: K) => Promise<T>): ((key: K) => Promise<T>) => {
-  const kept = new Map<K, T>();
-  return async (key) => {
-    const hit = kept.get(key);
-    if (hit !== undefined) return hit;
-    const value = await open(key);
-    kept.set(key, value);
-    return value;
-  };
+/** 前方一致が多い接頭辞で、前方一致する place_keys の行数と、キーがちょうど同じ行数 */
+export type Broad = { matches: number; same: number };
+
+export type Index = {
+  /** 答えの source.version に出すバージョンの名前 */
+  version: string;
+  /** 索引の検索 (sdb.tables.ts の indexes) */
+  db: Database;
+  /** 前方一致が多い接頭辞。ほかの接頭辞の前方一致は 4,096 行まで */
+  broad: ReadonlyMap<string, Broad>;
 };
 
-/** バージョンの表のファイルを、使うときに開く。削除ファイルのある表は、Parquet だけを読むこの Worker では読めないので止める */
-export const openTables = (store: Store, v: Version, cache?: FooterCache): Tables => {
-  const files = (table: string, path?: string) => {
-    const data = (tableFiles(v, table) ?? []).filter(
-      (f) => path === undefined || f.key.includes(path),
-    );
-    if (data.some((f) => f.deletes)) {
-      return Promise.reject(new Unavailable(`${table} has deletes`));
+/** R2 のバケットから読む */
+export const bucketFiles = (bucket: R2Bucket): Files => ({
+  files: async (path) => (await bucket.get(path))?.arrayBuffer() ?? null,
+  range: async (path, offset, length) => {
+    const file = await bucket.get(path, { range: { offset, length } });
+    if (!file) throw new Error(`missing ${path}`);
+    return file.arrayBuffer();
+  },
+});
+
+/** 使用中のバージョンを指すファイルのほかは、一度書いたら変わらない */
+const immutable = (path: string): boolean => !path.startsWith("current/");
+
+/** 変わらないファイルを拠点のキャッシュに置く期限 (1 日) */
+const TTL = 86_400;
+
+/**
+ * 変わらないファイルを拠点のキャッシュ (Cache API) に置き、新しい isolate が R2 から読み直さないようにする。
+ * キャッシュは読みを減らすだけで、読み書きに失敗したら R2 から読む
+ */
+export const cachedFiles = (
+  { files, range }: Files,
+  cache: Pick<Cache, "match" | "put">,
+): Files => {
+  const through = async <T extends ArrayBuffer | null>(
+    path: string,
+    part: string,
+    read: () => Promise<T>,
+  ): Promise<T | ArrayBuffer> => {
+    if (!immutable(path)) return read();
+    const url = `https://index.invalid/${path}${part}`;
+    const hit = await cache.match(url).catch(() => undefined);
+    if (hit) return hit.arrayBuffer();
+    const body = await read();
+    if (body) {
+      const headers = { "cache-control": `public, max-age=${TTL}` };
+      await cache.put(url, new Response(body.slice(0), { headers })).catch(() => {});
     }
-    return Promise.all(data.map((f) => openParquet(store, f, { cache })));
+    return body;
   };
-  const table = once((name: string) => files(name));
   return {
-    key: once((bucket: number) => files(TABLES.key, `/key_bucket=${bucket}/`)),
-    top: () => table(TABLES.top),
-    near: () => table(TABLES.near),
-    place: () => table(TABLES.place),
+    files: (path) => through(path, "", () => files(path)),
+    range: (path, offset, length) =>
+      through(path, `?offset=${offset}&length=${length}`, () => range(path, offset, length)),
   };
 };
 
-/** データセットごとの refs/heads/main の追従。バージョンが変わらなければ、開いたファイルをそのまま使う */
-const mains = new Map<string, Followed<{ version: string; tables: Tables }>>();
+/**
+ * データセットのバージョンの名前 (places-<日付>-<ID の頭 8 文字>)。
+ * ID は UUID v7 なので、頭の 48 ビットが作った時刻 (ミリ秒) になる
+ */
+export const versionName = (id: string): string => {
+  const created = new Date(Number.parseInt(id.replaceAll("-", "").slice(0, 12), 16));
+  return `places-${created.toISOString().slice(0, 10).replaceAll("-", "")}-${id.slice(0, 8)}`;
+};
+
+type Kept = { manifest: Manifest; broad: Index["broad"] };
+
+/** 検索がバージョンごとに 1 回だけ読むもの (前方一致のファイルの一覧)。SDB が読み終えたものだけを入れる */
+type Memory = Map<string, unknown>;
+
+const open = async (
+  io: Files,
+  memory: Memory,
+  kept: Kept | undefined,
+): Promise<{ index: Index; kept: Kept }> => {
+  const manifest = kept?.manifest ?? (await loadManifest(search.destination, io.files));
+  const db: Database = await createClient(search, { ...io, manifest, memory });
+  const broad =
+    kept?.broad ??
+    new Map((await db.broad_prefixes.all()).map(({ prefix, ...count }) => [prefix, count]));
+  return {
+    index: { version: versionName(manifest.version), db, broad },
+    kept: { manifest, broad },
+  };
+};
+
+/** 使用中のバージョンを確かめ直す間隔 (ミリ秒) */
+const MAX_AGE = 60_000;
 
 /**
- * 読む先。リクエストには今わかっているバージョンで答え、refs/heads/main は裏で読み直す (waitUntil に渡す)。
- * Sync で main が進めば、読み直しが終わった次のリクエストから新しいバージョンを読む。読み直しに失敗したら今のバージョンを使い続ける
+ * 索引を開く関数を作る。読み終えた目録・broad_prefixes・前方一致のファイルの一覧を覚えて使い回し、クライアントはリクエストごとに作る。
+ * 途中の Promise はリクエストの間で使い回さない。Workers では、作ったリクエストが先に終わると
+ * (入力途中の autocomplete の取り消しなど) 決着しないため。
+ * リクエストには覚えているバージョンで答え、使用中のバージョンは裏で確かめ直す (waitUntil に渡す)
  */
-export const loadTables = async (
-  dataset: string,
-  origin: DataOrigin,
-  cache: FooterCache,
-  waitUntil?: (p: Promise<unknown>) => void,
-  objects?: Cache,
-): Promise<{ version: string; tables: Tables }> => {
-  let followed = mains.get(dataset);
-  if (!followed) {
-    const remote = datasetStore(dataset, origin);
-    const store = objects
-      ? cachedStore(remote, objects, `https://fdl.invalid/object/${encodeURIComponent(dataset)}/`)
-      : remote;
-    followed = follow(store, (v) => ({
-      version: versionName("places", v),
-      tables: openTables(store, v, cache),
-    }));
-    mains.set(dataset, followed);
-  }
-  return (await followed(waitUntil)).value;
+export const indexOpener = (now: () => number = Date.now) => {
+  const memory: Memory = new Map();
+  let kept: Kept | undefined;
+  let checkedAt = 0;
+  return async (io: Files, waitUntil?: (p: Promise<unknown>) => void): Promise<Index> => {
+    const refresh = async () => {
+      const opened = await open(io, memory, undefined);
+      kept = opened.kept;
+      return opened.index;
+    };
+    if (!kept) {
+      checkedAt = now();
+      return refresh();
+    }
+    if (now() - checkedAt > MAX_AGE) {
+      checkedAt = now();
+      // 確かめ直しに失敗したら、次の間隔まで今のバージョンを使い続ける
+      const checking = refresh().catch((e: unknown) =>
+        console.error("cannot refresh the index", e),
+      );
+      waitUntil?.(checking);
+    }
+    return (await open(io, memory, kept)).index;
+  };
 };

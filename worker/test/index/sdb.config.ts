@@ -1,0 +1,39 @@
+// テスト用の小さな索引。test/fixture/ の Parquet から、本番と同じ表と検索で作る (pnpm index:test)
+import { readdirSync } from "node:fs";
+
+import type { Config } from "static-db-builder/config";
+import { local } from "static-db-builder/host/local";
+import { parquet } from "static-db-builder/source/parquet";
+import { views } from "static-db-builder/source/views";
+
+import { indexes, keyColumns, queries } from "../../sdb.tables.ts";
+
+const files = "../fixture";
+const tables = views(
+  parquet({
+    place_keys: readdirSync(`${files}/place_keys`)
+      .toSorted()
+      .map((bucket) => `${files}/place_keys/${bucket}/data_0.parquet`),
+    prefix_places: `${files}/prefix_places.parquet`,
+    nearby_places: `${files}/nearby_places.parquet`,
+    places: `${files}/places.parquet`,
+  }),
+  {
+    ...queries,
+    // 小さな索引には前方一致が多い入力が無いので、チェーンの名前と都道府県のキーを入れておく
+    whole_keys: `SELECT ${keyColumns} FROM place_keys WHERE key IN ('スタハ', 'トウキヨウト')`,
+  },
+);
+
+export default {
+  // 答えの source.version に出る、データセットのバージョンの ID
+  source: {
+    snapshot: async (context) => ({
+      ...(await tables.snapshot(context)),
+      version: "01a22e95-0000-7000-8000-000000000001",
+    }),
+  },
+  indexes,
+  host: local("./out", { versioned: true, latencyMs: 30 }),
+  output: "../../src/sdb.generated.ts",
+} satisfies Config;

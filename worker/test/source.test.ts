@@ -1,74 +1,108 @@
-import type { Store } from "@queria-io/fdl";
-import { datasetUrl } from "../src/api/dataset";
-import { Unavailable } from "../src/api/errors";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { makeApp } from "../src/index";
-import { loadTables } from "../src/source";
-import { fixture, fixtureStore } from "./fixture";
+import { cachedFiles, type Files, indexOpener, versionName } from "../src/source";
+import { fixture, fixtureFiles } from "./fixture";
 
-describe("行グループを読めないとき", () => {
+const VERSION = "places-20261130-01a22e95";
+
+describe("索引のファイルを読めないとき", () => {
   it("500 internal を返す", async () => {
-    // フッターまでは読め、そのあとの行グループの読みだけ失敗する (上限の超過やトークンの失効)
-    const files = fixtureStore();
+    const files = fixtureFiles();
     let broken = false;
-    const store: Store = {
-      text: (key) => files.text(key),
-      size: (key) => files.size(key),
-      range: (key, offset, length) =>
-        broken
-          ? Promise.reject(new Unavailable("索引を読めません"))
-          : files.range(key, offset, length),
-    };
-    const tables = await fixture(store);
+    const read =
+      <A extends unknown[], T>(f: (...args: A) => Promise<T>) =>
+      (...args: A) =>
+        broken ? Promise.reject(new Error("R2 を読めません")) : f(...args);
+    const index = await fixture({ files: read(files.files), range: read(files.range) });
     broken = true;
-    const app = makeApp(async () => ({ version: "places-20261130-test", tables }));
-    const res = await app.request("/v1/autocomplete?q=しんじゅく", {}, { DATASET: "" });
+    const app = makeApp(async () => index);
+    const res = await app.request("/v1/autocomplete?q=しんじゅく");
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ error: { code: "internal" } });
   });
 });
 
-describe("loadTables", () => {
-  const V1 = "01a22e95-0000-7000-8000-000000000001";
-  const V2 = "01a22e95-0000-7000-8000-000000000002";
-  /** refs/heads/main が main を指す、表の無いデータセットを返す fetch */
-  const repo = (state: { main: string }) => async (input: RequestInfo | URL) => {
-    const key = String(input).replace(datasetUrl("test/refs"), "");
-    const body: Record<string, string> = {
-      "fdl.json": JSON.stringify({ fdl: "0.1", id: "test" }),
-      "refs/heads/main": state.main,
-      [`versions/${V1}/version.json`]: JSON.stringify({
-        fdl: "0.1",
-        id: V1,
-        created_at: "2026-11-30T00:00:00Z",
-      }),
-      [`versions/${V2}/version.json`]: JSON.stringify({
-        fdl: "0.1",
-        id: V2,
-        created_at: "2026-12-01T00:00:00Z",
-      }),
-      [`versions/${V1}/tables.json`]: JSON.stringify({ tables: {} }),
-      [`versions/${V2}/tables.json`]: JSON.stringify({ tables: {} }),
-    };
-    return key in body ? new Response(body[key]) : new Response(null, { status: 404 });
-  };
-  const noCache = { get: async () => undefined, put: async () => {} };
+describe("versionName", () => {
+  it("データセットのバージョンの ID から、日付と短い ID を取る", () => {
+    expect(versionName("01a22e95-0000-7000-8000-000000000001")).toBe(VERSION);
+  });
+});
 
-  it("覚えたバージョンで答え、refs/heads/main は裏で読み直して次から新しいバージョンを読む", async () => {
-    const state = { main: V1 };
-    const pending: Promise<unknown>[] = [];
-    const waitUntil = (p: Promise<unknown>) => {
-      pending.push(p);
+describe("indexOpener", () => {
+  it("目録と broad_prefixes を覚え、1 分たったら使用中のバージョンを裏で確かめ直す", async () => {
+    const reads: string[] = [];
+    const files = fixtureFiles(reads);
+    let time = 0;
+    const open = indexOpener(() => time);
+    expect((await open(files)).version).toBe(VERSION);
+    const opened = reads.length;
+    await open(files);
+    expect(reads).toHaveLength(opened);
+
+    time = 60_001;
+    const waiting: Promise<unknown>[] = [];
+    expect((await open(files, (p) => waiting.push(p))).version).toBe(VERSION);
+    await Promise.all(waiting);
+    expect(reads.slice(opened).some((path) => path.startsWith("current/"))).toBe(true);
+  });
+
+  it("確かめ直しに失敗したら、覚えているバージョンで答え続ける", async () => {
+    const files = fixtureFiles();
+    let time = 0;
+    const open = indexOpener(() => time);
+    await open(files);
+    time = 60_001;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const waiting: Promise<unknown>[] = [];
+    const down: Files = { ...files, files: () => Promise.reject(new Error("down")) };
+    expect((await open(down, (p) => waiting.push(p))).version).toBe(VERSION);
+    await Promise.all(waiting);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
+
+describe("cachedFiles", () => {
+  const cache = () => {
+    const kept = new Map<string, Response>();
+    return {
+      match: async (url: RequestInfo | URL) => kept.get(String(url))?.clone(),
+      put: async (url: RequestInfo | URL, res: Response) => void kept.set(String(url), res),
     };
-    const load = () => loadTables("test/refs", { fetch: repo(state) }, noCache, waitUntil);
-    const first = await load();
-    expect(first.version).toBe("places-20261130-01a22e95");
-    expect(await load()).toBe(first);
-    await Promise.all(pending);
-    state.main = V2;
-    expect(await load()).toBe(first);
-    await Promise.all(pending);
-    expect((await load()).version).toBe("places-20261201-01a22e95");
+  };
+
+  it("変わらないファイルは 1 回だけ読み、使用中のバージョンは毎回読む", async () => {
+    const read: string[] = [];
+    const bytes = new Uint8Array([1, 2, 3]).buffer;
+    const files = cachedFiles(
+      {
+        files: async (path) => (read.push(path), path.endsWith("none") ? null : bytes),
+        range: async (path, offset) => (read.push(`${path}@${offset}`), bytes),
+      },
+      cache(),
+    );
+    for (const path of ["builds/a", "current/b.json", "builds/none"]) {
+      expect(await files.files(path)).toEqual(await files.files(path));
+    }
+    await files.range("builds/a", 1, 2);
+    await files.range("builds/a", 1, 2);
+    expect(read).toEqual([
+      "builds/a",
+      "current/b.json",
+      "current/b.json",
+      "builds/none",
+      "builds/none",
+      "builds/a@1",
+    ]);
+  });
+
+  it("キャッシュが失敗しても読める", async () => {
+    const down = {
+      match: () => Promise.reject(new Error()),
+      put: () => Promise.reject(new Error()),
+    };
+    expect(await cachedFiles(fixtureFiles(), down).files("current/none")).toBeNull();
+    expect((await indexOpener()(cachedFiles(fixtureFiles(), down))).version).toBe(VERSION);
   });
 });

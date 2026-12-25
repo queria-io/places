@@ -11,9 +11,7 @@ import {
   waitUntilOf,
 } from "./api/app";
 import { decodeCursor, encodeCursor } from "./api/cursor";
-import { dataOriginOf } from "./api/dataset";
 import { ApiError, errorResponse, Unavailable } from "./api/errors";
-import { cacheApiFooterCache, type ParquetFile, readWhere } from "@queria-io/fdl";
 
 import {
   DETAIL_GROUPS,
@@ -26,20 +24,13 @@ import {
 } from "./answer";
 import { type Bbox, bboxCircle, MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
-import { autocomplete, containsAll, searchMode, tooBroad } from "./search";
-import { loadTables, type Tables } from "./source";
+import { autocomplete, containsAll, KINDS, searchMode, splits, tooBroad } from "./search";
+import { bucketFiles, cachedFiles, type Index, indexOpener } from "./source";
 import { PLACE_TYPES } from "./types";
 
 export type Env = ApiBindings & {
-  /** 索引のデータセット (handle/name)。DATA が無ければ data.queria.io/datasets/<DATASET>/ から読む */
-  DATASET: string;
-  /** 索引を写した自分の R2 バケット (セルフホスト)。datasets/<DATASET>/ の下に置く。あれば data.queria.io を読まない */
-  DATA?: R2Bucket;
-  /** data.queria.io (Queria の data-gateway)。無ければふつうの fetch で読む */
-  DATA_GATEWAY?: Fetcher;
-  /** Queria の API トークン (任意、secret)。DATA_GATEWAY が無いときに名乗り、data.queria.io の上限をトークンごとにする */
-  QUERIA_TOKEN?: string;
-  /** ジオコーダー (住所の候補を引く)。無ければ住所の候補を足さない */
+  /** 索引を置いた R2 バケット (sdb.config.ts) */
+  INDEX: R2Bucket;
 };
 
 const API_VERSION = "0.1.0";
@@ -59,30 +50,15 @@ const isOffset = (v: unknown): v is { offset: number } =>
   (v.offset as number) <= MAX_OFFSET;
 const RATE_LIMIT = "無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回まで";
 
-/** 索引を読む。テストでは手元の Parquet を渡す。waitUntil にはリクエストのあとも続ける処理を渡す */
-export type Load = (
-  env: Env,
-  waitUntil?: (p: Promise<unknown>) => void,
-) => Promise<{ version: string; tables: Tables }>;
+/** 索引を開く。テストでは手元の索引を渡す。waitUntil にはリクエストのあとも続ける処理を渡す */
+export type Load = (env: Env, waitUntil?: (p: Promise<unknown>) => void) => Promise<Index>;
 
-/**
- * フッターと、中身の変わらないオブジェクト (行グループ・バージョンのファイル) は拠点のキャッシュに置く。
- * キーは置き場からのパスなので、置き場をキャッシュのキーに含める
- */
-const fromQueria: Load = (env, waitUntil) =>
-  loadTables(
-    env.DATASET,
-    dataOriginOf(env),
-    cacheApiFooterCache(
-      caches.default,
-      `https://fdl.invalid/footer/${encodeURIComponent(env.DATASET)}/`,
-    ),
-    waitUntil,
-    caches.default,
-  );
+const openIndex = indexOpener();
+const fromBucket: Load = ({ INDEX }, waitUntil) =>
+  openIndex(cachedFiles(bucketFiles(INDEX), caches.default), waitUntil);
 
 export const makeApp = (load: Load) => {
-  const tables: Load = async (env, waitUntil) => {
+  const indexOf: Load = async (env, waitUntil) => {
     try {
       return await load(env, waitUntil);
     } catch (e) {
@@ -94,9 +70,7 @@ export const makeApp = (load: Load) => {
     sessionPaths: ["/v1/autocomplete"],
   });
 
-  const Kind = z
-    .enum(["prefecture", "city", "former_city", "town", "station", "poi"])
-    .openapi({ description: "場所の区分" });
+  const Kind = z.enum(KINDS).openapi({ description: "場所の区分" });
 
   const Suggestion = z
     .object({
@@ -397,10 +371,10 @@ export const makeApp = (load: Load) => {
       return reject("invalid_request", "Pass both latitude and longitude");
     }
     const started = Date.now();
-    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
+    const index = await indexOf(c.env, waitUntilOf(c));
     const setup = Date.now();
     const n = limit ?? 10;
-    const found = await autocomplete(t, {
+    const found = await autocomplete(index, {
       input: q,
       near: lat !== undefined && lng !== undefined ? { latitude: lat, longitude: lng } : undefined,
       types: type,
@@ -422,7 +396,7 @@ export const makeApp = (load: Load) => {
     return c.json(
       {
         results: found.map((p) => suggestion(p, language)),
-        source: sourceOf(version, found),
+        source: sourceOf(index.version, found),
       },
       200,
       CACHED,
@@ -497,7 +471,7 @@ export const makeApp = (load: Load) => {
     }
     const wide = bbox && tooWide(bbox, type);
     if (wide) return reject("invalid_request", wide);
-    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
+    const index = await indexOf(c.env, waitUntilOf(c));
     // 範囲か産業分類で絞るときは、周りの場所から名前か所在地に語を含むものを近い順に返す
     // (検索キーの索引は座標と産業分類を持たない)
     const area = bbox
@@ -506,7 +480,7 @@ export const makeApp = (load: Load) => {
         ? { center: near, radius: MAX_RADIUS_WITH_POI }
         : undefined;
     if (area !== undefined) {
-      const places = await nearby(await t.near(), {
+      const places = await nearby(index, {
         ...area,
         types: type,
         excludeTypes: exclude,
@@ -516,18 +490,22 @@ export const makeApp = (load: Load) => {
         limit: limit ?? 10,
       });
       return c.json(
-        { results: places.map((p) => suggestion(p, language)), source: sourceOf(version, places) },
+        {
+          results: places.map((p) => suggestion(p, language)),
+          source: sourceOf(index.version, places),
+        },
         200,
         CACHED,
       );
     }
     const mode = searchMode(near !== undefined);
+    const words = await splits(index, q);
     // 「公園」のようによくある語は、中心があれば周りの場所から名前に含むものを近い順に返す
     // (前もって並べた上位の候補は中心を見ていないため)
     // 周りの場所は読みを持たないので、ひらがなの入力などで 1 件も当たらなければ索引から引き直す
     const around =
-      near && (await tooBroad(t, q, mode))
-        ? await nearby(await t.near(), {
+      near && tooBroad(words, mode)
+        ? await nearby(index, {
             center: near,
             radius: MAX_RADIUS_WITH_POI,
             types: type,
@@ -541,7 +519,7 @@ export const makeApp = (load: Load) => {
       around.length > 0
         ? around
         : await autocomplete(
-            t,
+            index,
             {
               input: q,
               near,
@@ -551,11 +529,12 @@ export const makeApp = (load: Load) => {
               limit: limit ?? 10,
             },
             mode,
+            words,
           );
     return c.json(
       {
         results: places.map((p) => suggestion(p, language)),
-        source: sourceOf(version, places),
+        source: sourceOf(index.version, places),
       },
       200,
       CACHED,
@@ -652,11 +631,11 @@ export const makeApp = (load: Load) => {
         `radius is at most ${MAX_RADIUS_WITH_POI} m when the types include places outside the public lists`,
       );
     }
-    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
+    const index = await indexOf(c.env, waitUntilOf(c));
     const offset = q.cursor === undefined ? 0 : decodeCursor(q.cursor, isOffset).offset;
     const n = q.limit ?? 10;
     // 1 件多く読み、続きがあるかを見る
-    const found = await nearby(await t.near(), {
+    const found = await nearby(index, {
       ...area,
       types: type,
       excludeTypes: q.exclude_type,
@@ -672,19 +651,15 @@ export const makeApp = (load: Load) => {
           found.length > offset + n && offset + n <= MAX_OFFSET
             ? encodeCursor({ offset: offset + n })
             : null,
-        source: sourceOf(version, places),
+        source: sourceOf(index.version, places),
       },
       200,
       CACHED,
     );
   });
 
-  const readPlaces = async (files: ParquetFile[], ids: string[]): Promise<Map<string, PlaceRow>> =>
-    new Map(
-      (await Promise.all(files.map((f) => readWhere<PlaceRow>(f, "place_id", { in: ids }))))
-        .flat()
-        .map((p) => [p.place_id, p]),
-    );
+  const readPlaces = async ({ db }: Index, ids: string[]): Promise<Map<string, PlaceRow>> =>
+    new Map((await db.places.byId.many(ids)).map((p) => [p.place_id, p]));
 
   const PlaceTypeSchema = z
     .object({
@@ -792,10 +767,10 @@ export const makeApp = (load: Load) => {
   app.openapi(placeRoute, async (c) => {
     const id = await currentPlaceId(c.req.valid("param").place_id);
     const { language, include } = c.req.valid("query");
-    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
-    const p = (await readPlaces(await t.place(), [id])).get(id);
+    const index = await indexOf(c.env, waitUntilOf(c));
+    const p = (await readPlaces(index, [id])).get(id);
     if (!p) return reject("not_found", "No place has this ID");
-    return c.json(placeResponse(p, language, version, include), 200, CACHED);
+    return c.json(placeResponse(p, language, index.version, include), 200, CACHED);
   });
 
   const batchRoute = createRoute({
@@ -836,15 +811,15 @@ export const makeApp = (load: Load) => {
   app.openapi(batchRoute, async (c) => {
     const ids = await Promise.all(c.req.valid("json").place_ids.map(currentPlaceId));
     const { language, include } = c.req.valid("query");
-    const { version, tables: t } = await tables(c.env, waitUntilOf(c));
-    const found = await readPlaces(await t.place(), [...new Set(ids)]);
+    const index = await indexOf(c.env, waitUntilOf(c));
+    const found = await readPlaces(index, [...new Set(ids)]);
     return c.json(
       {
         results: ids.map((id) => {
           const p = found.get(id);
-          return p ? placeResponse(p, language, version, include) : notFoundItem();
+          return p ? placeResponse(p, language, index.version, include) : notFoundItem();
         }),
-        source: sourceOf(version, [...found.values()]),
+        source: sourceOf(index.version, [...found.values()]),
       },
       200,
       { "Cache-Control": "no-store" },
@@ -916,4 +891,4 @@ export const makeApp = (load: Load) => {
   return app;
 };
 
-export default makeApp(fromQueria);
+export default makeApp(fromBucket);
