@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "cf dev",
     "self-host": "cf deploy --mode self-host",
-    "mirror": "uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/places/ mirror/",
+    "mirror": "fdl mirror https://data.queria.io/datasets/queria/places/ mirror/",
     "index": "sdb deploy",
     "index:prune": "sdb versions prune --keep 3",
     "index:test": "cd test/index && rm -rf .sdb out && sdb deploy",
@@ -21,7 +21,7 @@
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",
     "hono": "^4.13.14",
-    "static-db-builder": "0.13.0",
+    "static-db-builder": "0.16.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
