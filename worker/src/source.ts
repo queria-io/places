@@ -98,7 +98,7 @@ const open = async (
   const db: Database = await createClient(search, { ...io, manifest, memory });
   const broad = kept?.broad ?? (await broadOf(db));
   return {
-    index: { version: versionName(manifest.version), db, broad },
+    index: { version: versionName(manifest.sourceVersion), db, broad },
     kept: { manifest, broad },
   };
 };
