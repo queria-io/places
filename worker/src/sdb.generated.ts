@@ -208,7 +208,7 @@ export const search = {
       { namespace: "places" },
     ),
   },
-  destination: {"host":{"delivery":"versioned","maxFiles":null,"maxFile":1073741824,"range":true,"latencyMs":30},"path":"data","manifest":"manifest.json","pin":{"current":"163d5d7842390728"}},
+  destination: {"host":{"delivery":"versioned","maxFiles":null,"maxFile":1073741824,"range":true},"path":"data","manifest":"manifest.json","pin":{"current":"163d5d7842390728"}},
 } as const;
 
 /** Client passed to check.expect and check.answer. */

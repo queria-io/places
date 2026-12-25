@@ -36,6 +36,6 @@ export default {
     }),
   },
   indexes,
-  host: local("./out", { versioned: true, latencyMs: 30 }),
+  host: local("./out", { versioned: true }),
   output: "../../src/sdb.generated.ts",
 } satisfies Config;

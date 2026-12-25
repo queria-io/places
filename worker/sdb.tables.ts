@@ -82,7 +82,13 @@ export const queries = {
 };
 
 export const indexes = {
-  place_keys: { byPrefix: prefix("key", { order: ["importance desc", "place_id"] }) },
+  place_keys: {
+    byPrefix: prefix("key", {
+      order: ["importance desc", "place_id"],
+      // 1 ファイルを 1,200 行ほどにする。既定の 190 行ほどでは、前方一致が多い入力で 60 個を超えるファイルを読む
+      layout: { buckets: 16_384 },
+    }),
+  },
   broad_prefixes: { all: all({ order: ["prefix"] }) },
   whole_keys: { byKey: exact("key", { order: ["importance desc", "place_id"] }) },
   prefix_places: { byPrefix: exact("prefix", { order: ["score desc", "place_id"] }) },

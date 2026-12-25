@@ -21,7 +21,7 @@
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",
     "hono": "^4.13.14",
-    "static-db-builder": "0.10.1",
+    "static-db-builder": "github:queria-io/static-db-builder#8802ae7454d4221ae42d62e780f1624e94960cb5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
