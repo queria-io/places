@@ -1,4 +1,5 @@
 // 応答の形。Queria の API で共通の形 (snake_case・source・{"error":{"code","message"}}) にそろえる
+import type { Rows } from "./sdb.generated";
 import { KINDS, type Place } from "./search";
 import { typeLabel } from "./types";
 
@@ -91,11 +92,11 @@ const NAME_COLUMN = {
 } as const;
 
 const nameIn = (p: Place, language: Language): string =>
-  (language !== "ja" && "name_en" in p ? p[NAME_COLUMN[language]] : null) ?? p.name;
+  (language !== "ja" ? p[NAME_COLUMN[language]] : null) ?? p.name;
 
 /** 所在地。en ではローマ字 (無ければ日本語)。中国語・韓国語は漢字の所在地のほうが読めるので日本語のまま */
 const addressIn = (p: Place, language: Language): string | null =>
-  (language === "en" && "address_en" in p ? p.address_en : null) ?? p.address;
+  (language === "en" ? p.address_en : null) ?? p.address;
 
 const kindOf = (p: Place): (typeof KINDS)[number] => {
   const kind = KINDS.find((k) => k === p.kind);
@@ -115,30 +116,7 @@ export const suggestion = (p: Place, language: Language = "ja") => ({
   longitude: p.longitude,
 });
 
-/** place の行。詳細に使う列 */
-export type PlaceRow = Place & {
-  country: string;
-  source_id: string;
-  reading: string | null;
-  local_government_code: string | null;
-  lines: string | null;
-  /** 店と施設の属性。列を足す前の索引では無いので省略できる */
-  phone?: string | null;
-  websites?: string | null;
-  brand?: string | null;
-  industry_code?: string | null;
-  industry_detail_code?: string | null;
-  industry_detail_name?: string | null;
-  opening_hours?: string | null;
-  wikidata_id?: string | null;
-  photo_url?: string | null;
-  photo_width?: number | null;
-  photo_height?: number | null;
-  photo_author?: string | null;
-  photo_license?: string | null;
-  photo_license_url?: string | null;
-  photo_source_url?: string | null;
-};
+export type PlaceRow = Rows["places"];
 
 /** Wikimedia Commons の写真。表示するときは作者・ライセンス・元のページを画像の近くに出す */
 const photos = (p: PlaceRow) =>
@@ -146,12 +124,12 @@ const photos = (p: PlaceRow) =>
     ? [
         {
           url: p.photo_url,
-          width: p.photo_width ?? null,
-          height: p.photo_height ?? null,
-          author: p.photo_author ?? null,
-          license: p.photo_license ?? null,
-          license_url: p.photo_license_url ?? null,
-          source_url: p.photo_source_url ?? null,
+          width: p.photo_width,
+          height: p.photo_height,
+          author: p.photo_author,
+          license: p.photo_license,
+          license_url: p.photo_license_url,
+          source_url: p.photo_source_url,
         },
       ]
     : null;
@@ -168,19 +146,19 @@ const detail = (p: PlaceRow, language: Language, include: readonly DetailGroup[]
   reading: p.reading,
   local_government_code: p.local_government_code,
   ...(include.includes("contact") && {
-    phone: p.phone ?? null,
+    phone: p.phone,
     websites: p.websites ? p.websites.split(" ") : null,
-    opening_hours: p.opening_hours ?? null,
+    opening_hours: p.opening_hours,
   }),
   ...(include.includes("industry") && {
-    brand: p.brand ?? null,
-    industry_code: p.industry_code ?? null,
-    industry_detail_code: p.industry_detail_code ?? null,
-    industry_detail_name: p.industry_detail_name ?? null,
+    brand: p.brand,
+    industry_code: p.industry_code,
+    industry_detail_code: p.industry_detail_code,
+    industry_detail_name: p.industry_detail_name,
   }),
   ...(include.includes("lines") && { lines: p.lines ? p.lines.split("・") : null }),
   ...(include.includes("photos") && { photos: photos(p) }),
-  ...(include.includes("wikidata") && { wikidata_id: p.wikidata_id ?? null }),
+  ...(include.includes("wikidata") && { wikidata_id: p.wikidata_id }),
 });
 
 export const placeResponse = (

@@ -1,5 +1,6 @@
 // 座標の周りの場所。nearby_places をタイルの番号 (cell) で読み、距離で並べる。cell の作り方は sdb.tables.ts と同じ
 import { distanceKm, type Place } from "./search.ts";
+import type { Rows } from "./sdb.generated.ts";
 import type { Index } from "./source.ts";
 import { LISTED_TYPES, listedFilter, typeFilter } from "./types.ts";
 
@@ -53,12 +54,10 @@ const inBbox =
 
 export type Near = Place & { distance: number };
 
-export type NearRow = Place & { industry_code: string | null; industry_detail_code: string | null };
-
 /** 産業分類のコードに当たる。中分類は industry_code、小分類・細分類は industry_detail_code の頭で比べる */
 export const inIndustry =
   (code: string) =>
-  (p: NearRow): boolean =>
+  (p: Rows["nearby_places"]): boolean =>
     code.length === 2
       ? p.industry_code === code
       : (p.industry_detail_code?.startsWith(code) ?? false);

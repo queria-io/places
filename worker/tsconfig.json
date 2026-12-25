@@ -13,5 +13,5 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "test", "scripts", "sdb.config.ts", "sdb.tables.ts"]
+  "include": ["src", "test", "scripts", "sdb.check.ts", "sdb.config.ts", "sdb.tables.ts"]
 }

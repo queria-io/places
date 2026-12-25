@@ -24,6 +24,10 @@ export type Index = {
   broad: ReadonlyMap<string, Broad>;
 };
 
+/** 前方一致が多い接頭辞を全件読む */
+export const broadOf = async (db: Database): Promise<Index["broad"]> =>
+  new Map((await db.broad_prefixes.all()).map(({ prefix, ...count }) => [prefix, count]));
+
 /** R2 のバケットから読む */
 export const bucketFiles = (bucket: R2Bucket): Files => ({
   files: async (path) => (await bucket.get(path))?.arrayBuffer() ?? null,
@@ -92,9 +96,7 @@ const open = async (
 ): Promise<{ index: Index; kept: Kept }> => {
   const manifest = kept?.manifest ?? (await loadManifest(search.destination, io.files));
   const db: Database = await createClient(search, { ...io, manifest, memory });
-  const broad =
-    kept?.broad ??
-    new Map((await db.broad_prefixes.all()).map(({ prefix, ...count }) => [prefix, count]));
+  const broad = kept?.broad ?? (await broadOf(db));
   return {
     index: { version: versionName(manifest.version), db, broad },
     kept: { manifest, broad },

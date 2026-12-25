@@ -1,43 +1,38 @@
 // 場所の候補を引く。入力を正規化し (fold.ts)、検索キーの表 (place_keys) を前方一致で読んで並べる。
 // 前方一致が多すぎる短い入力は、前もって並べた上位の候補 (prefix_places) を読む。並べ方は DESIGN.md
 import { fold } from "./fold.ts";
+import type { Rows } from "./sdb.generated.ts";
 import type { Index } from "./source.ts";
 import { listedFilter, typeFilter } from "./types.ts";
 
 /** 場所の区分 */
 export const KINDS = ["prefecture", "city", "former_city", "town", "station", "poi"] as const;
 
-/** 候補 1 件。place_keys・prefix_places の行のうち、答えに使う列 */
-export type Place = {
-  place_id: string;
+/** 候補 1 件。place_keys・prefix_places・nearby_places の行のうち、答えに使う列 */
+export type Place = Pick<
+  Rows["places"],
+  | "place_id"
   /** 出典 (ID の元にした種類。station・overture など)。出典の表示に使う */
-  source: string;
+  | "source"
   /** 場所の区分。KINDS のどれか */
-  kind: string;
-  name: string;
-  /** 英語・中国語 (簡体字・繁体字)・韓国語の名前 (Wikidata)。列を足す前の索引には無い */
-  name_en?: string | null;
-  name_zh_hans?: string | null;
-  name_zh_hant?: string | null;
-  name_ko?: string | null;
-  address: string | null;
-  /** 所在地のローマ字。列を足す前の索引には無い */
-  address_en?: string | null;
-  longitude: number;
-  latitude: number;
-  primary_type: string;
-  importance: number;
-  /**
-   * 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。既定で返さない。
-   * 列を足す前の索引には無い
-   */
-  registry_unlisted?: boolean | null;
-};
+  | "kind"
+  | "name"
+  | (typeof OTHER_NAME_COLUMNS)[number]
+  | "address"
+  /** 所在地のローマ字 */
+  | "address_en"
+  | "longitude"
+  | "latitude"
+  | "primary_type"
+  | "importance"
+  /** 食品営業許可の台帳がある市区町村で、台帳に載っていない地図データだけの飲食店。既定で返さない */
+  | "registry_unlisted"
+>;
 
-/** 日本語でない名前の列 */
+/** 日本語でない名前の列。英語・中国語 (簡体字・繁体字)・韓国語 (Wikidata) */
 export const OTHER_NAME_COLUMNS = ["name_en", "name_zh_hans", "name_zh_hant", "name_ko"] as const;
 
-export type KeyRow = Place & { key: string; whole: boolean };
+type KeyRow = Rows["place_keys"];
 
 export type Query = {
   input: string;
@@ -145,16 +140,17 @@ const placeOf = (r: Place): Place => ({
   source: r.source,
   kind: r.kind,
   name: r.name,
-  name_en: r.name_en ?? null,
-  name_zh_hans: r.name_zh_hans ?? null,
-  name_zh_hant: r.name_zh_hant ?? null,
-  name_ko: r.name_ko ?? null,
+  name_en: r.name_en,
+  name_zh_hans: r.name_zh_hans,
+  name_zh_hant: r.name_zh_hant,
+  name_ko: r.name_ko,
   address: r.address,
-  address_en: r.address_en ?? null,
+  address_en: r.address_en,
   longitude: r.longitude,
   latitude: r.latitude,
   primary_type: r.primary_type,
   importance: r.importance,
+  registry_unlisted: r.registry_unlisted,
 });
 
 const headOf = (term: string): string => Array.from(term).slice(0, KEY_LENGTH).join("");
