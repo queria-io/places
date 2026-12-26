@@ -257,6 +257,15 @@ describe("/v1/places", () => {
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("not_found");
   });
 
+  it("batch の本文が無いか、JSON として送っていなければ 400", async () => {
+    const body = JSON.stringify({ place_ids: [station] });
+    for (const init of [{}, { body }]) {
+      const res = await app.request("/v1/places/batch", { method: "POST", ...init }, env);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: "invalid_request" } });
+    }
+  });
+
   it("batch の未定義の JSON キーは 400", async () => {
     const res = await post("/v1/places/batch", { place_ids: ["nope-1"], langauge: "ja" });
     expect(res.status).toBe(400);

@@ -788,6 +788,7 @@ export const makeApp = (load: Load) => {
               .openapi("PlacesBatchRequest"),
           },
         },
+        required: true,
       },
     },
     responses: {
