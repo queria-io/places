@@ -68,12 +68,13 @@ Worker は DuckDB もデータベースも使わず、[Static Database Builder](
 
 ## データモデル
 
-- 場所の ID は UUID です。Overture の施設は GERS ID をそのまま使い、ほかは国・出典の種類・出典のコード（`jp-station-003766`）から UUID v5 で作ります。施設の出典のコードは、公的な一覧のコード（学校コード・事業所番号・医療情報ネットの ID・避難場所の共通 ID）> 一覧の市区町村コードと名前 > Overture の GERS ID > poi の `poi_id`（台帳・公式の店舗一覧だけにある店）の順に採ります。作り直しても同じ場所は同じ ID になり、ID を引き継ぐ台帳を持ちません。v5 の規則は `macros/place_uuid.sql`・`places/place_id.py`・`worker/src/place-id.ts` の 3 か所にあり、`cases/place_id.json` で試験します。名前空間と元にする文字列の形は変えません
-- 元のデータに識別子の無い場所（バス停・湖沼など）は、名前か市区町村が変われば別の ID になります。名称変更か別の場所かは元のデータの管理者にしか判断できないので、前のバージョンとの突き合わせや転送表で ID を引き継ぎません。識別子のある出典に替えられるものは替えます
+- 場所の ID は UUID です。Overture の施設は GERS ID をそのまま使い、ほかは国・出典の種類・出典のコード（`jp-station-003766`）から UUID v5 で作ります。施設の出典のコードは、公的な一覧のコード（学校コード・事業所番号・医療情報ネットの ID・避難場所の共通 ID）> 一覧の市区町村コードと名前 > Overture の GERS ID > poi の `poi_id`（台帳・公式の店舗一覧だけにある店）の順に採ります。出典のコードが変わらない限り、作り直しても同じ場所は同じ ID になります。v5 の規則は `macros/place_uuid.sql`・`places/place_id.py`・`worker/src/place-id.ts` の 3 か所にあり、`cases/place_id.json` で試験します。名前空間と元にする文字列の形は変えません
+- 出典のコードが変わって無くなった ID は、`place_id_successors` に今の ID との組を持ちます。公開中（前のビルド）の `places` と比べ、poi の `poi_id`（変わったときは poi の `place_id_successors` の後継）か、出典の ID（Overture の GERS ID・Wikidata の項目）が同じ場所にだけ結び付けます。名前と位置では結び付けず、今の場所が 1 つに決まらない ID は載せません。今の ID がまた変わったら付け替えます。規則は `places/successors.py` にあります
+- 元のデータに識別子の無い場所（バス停・湖沼など）は、名前か市区町村が変われば別の ID になります。名称変更か別の場所かは元のデータの管理者にしか判断できないので、`place_id_successors` にも載せません。識別子のある出典に替えられるものは替えます
 - UUID にする前の ID（`station-003766`・`poi-<GERS ID>`）は、Worker が受けたときに今の ID に直して引きます（`worker/src/place-id.ts` の `currentPlaceId`）。前の ID は出典のコードをそのまま含むので、台帳なしで直せます
 - 出典の表示は ID ではなく `source` 列から作ります。`places` は国を `country`、出典のコードを `source_id` に持ちます
 - 1 件の場所は `places` の 1 行です。`place_keys`・`prefix_places`・`prefix_type_places`・`nearby_places` は `places` から作る索引で、答えに使う列を持ちます（1 回の読み込みで答えられるように）
-- 表は毎回まるごと作り直します（`materialized='table'`）。incremental にすると DuckLake が削除ファイルを持ち、Parquet だけを読む Worker が消したはずの行まで返します
+- 表は毎回まるごと作り直します（`materialized='table'`）。`place_id_successors` も、公開中の表を読んで全行を書き直します。incremental にすると DuckLake が削除ファイルを持ち、Parquet だけを読む Worker が消したはずの行まで返します
 - 索引は、データセットの作り直しが終わるたびに `.github/workflows/index.yml` が丸ごと作り直します。索引のバージョンは、元にしたデータセットのバージョンの ID です。答えの `source.version` にはこのバージョンの日付と ID の頭を出します
 - Worker は R2 にある使用中のバージョンの索引を読みます。リクエストには今わかっているバージョンで答え、使用中のバージョンは 1 分ごとに裏で確かめ直します。索引が新しくなれば、デプロイなしで読む先が切り替わります
 - 索引を開いている途中の Promise は、リクエストの間で使い回しません。Workers では、作ったリクエストが先に終わると（入力途中の autocomplete の取り消しなど）決着しないためです
