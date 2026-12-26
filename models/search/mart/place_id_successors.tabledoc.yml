@@ -12,7 +12,6 @@ description:
 
     A previous place is linked to the place with the same poi_id in poi (or, for a store whose poi_id changed, its successor in poi.places.place_id_successors), or to the place that has the previous place's Overture GERS ID or Wikidata item among its source IDs. Names and positions are not used. IDs that match more than one current place and IDs with no current place (closed stores, and places such as bus stops and lakes whose IDs are made from names) are not included. When the current ID changes again, the row is updated to the new ID. Only some of the IDs that changed before this table was first built are included.
 sources: [overture, poi, mhlw]
-primary_key: [previous_place_id]
 columns:
   - name: previous_place_id
     title: 前の場所の ID
