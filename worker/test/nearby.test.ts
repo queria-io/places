@@ -12,6 +12,17 @@ describe("cellsAround", () => {
     expect(cellsAround(q).some((c) => c >= 0)).toBe(true);
   });
 
+  it("場所の無い、極に近い緯度では何も読まない", () => {
+    for (const latitude of [90, 89.95, 85.1, -90]) {
+      expect(cellsAround({ center: { latitude, longitude: 0 }, radius: 1000, limit: 5 })).toEqual(
+        [],
+      );
+    }
+    expect(
+      cellsAround({ center: { latitude: 85, longitude: 0 }, radius: 1000, limit: 5 }).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("飲食店などを含めば POI も読む", () => {
     expect(withPoi(["cafe"])).toBe(true);
     expect(withPoi(["evacuation_site", "hospital"])).toBe(false);

@@ -492,6 +492,12 @@ describe("GET /v1/nearby", () => {
     expect((await get("/v1/nearby?latitude=35.69&longitude=139.70&cursor=1")).status).toBe(400);
   });
 
+  it("緯度の上限と下限でも 0 件を返す", async () => {
+    expect((await near("latitude=90&longitude=0")).results).toEqual([]);
+    expect((await near("latitude=-90&longitude=0")).results).toEqual([]);
+    expect((await near("bbox=-180,89.999,180,90")).results).toEqual([]);
+  });
+
   it("POI を含む半径の上限を超えると 400", async () => {
     expect((await get("/v1/nearby?latitude=35.69&longitude=139.70&radius=5000")).status).toBe(400);
     expect(

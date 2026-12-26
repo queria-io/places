@@ -72,9 +72,13 @@ const tileY = (zoom: number, latitude: number) => {
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
+/** nearby_places が持つ場所の緯度の範囲 (models/search/mart/nearby_places.sql)。タイルの番号は極に近いほど細かくなり、極では作れない */
+const MAX_LATITUDE = 85;
+
 /** 中心から半径 radius (m) の円を囲む四角にかかる、ズーム zoom のタイルの番号 */
 const tilesAround = (zoom: number, { center, radius }: NearbyQuery): number[] => {
   const dLat = radius / 111_320;
+  if (Math.abs(center.latitude) - dLat > MAX_LATITUDE) return [];
   const dLng = dLat / Math.cos((center.latitude * Math.PI) / 180);
   const xs = range(tileX(zoom, center.longitude - dLng), tileX(zoom, center.longitude + dLng));
   const ys = range(tileY(zoom, center.latitude + dLat), tileY(zoom, center.latitude - dLat));
