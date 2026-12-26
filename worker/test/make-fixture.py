@@ -61,7 +61,7 @@ IDENTIFIERS = [
     ("city-131041", "geonames", "1852083"),
     ("public-131041-0123456789ab", "foursquare", "000000000000000000000001"),
     ("station-003766", "foursquare", "000000000000000000000001"),
-    ("station-003766", "jp.station", "003766"),
+    ("station-003766", "jp.station_group_code", "003766"),
 ]
 
 # 英語・中国語 (簡体字・繁体字)・韓国語の名前 (本番は Wikidata の名前)

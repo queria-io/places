@@ -153,9 +153,9 @@ export const ID_TYPES = [
   "geonames",
   "iso_3166_2",
   "jp.local_government_code",
-  "jp.school",
-  "jp.station",
-  "osm.relation",
+  "jp.school_code",
+  "jp.station_group_code",
+  "osm_relation",
   "overture",
   "wikidata",
 ] as const;

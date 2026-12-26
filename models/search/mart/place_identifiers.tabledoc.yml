@@ -28,11 +28,11 @@ columns:
       - foursquare: Foursquare の場所の ID
       - alltheplaces: AllThePlaces の ID
       - wikidata: Wikidata の項目（Q1490）
-      - osm.relation: OpenStreetMap のリレーションの番号
+      - osm_relation: OpenStreetMap のリレーションの番号
       - geonames: GeoNames の番号
       - iso_3166_2: ISO 3166-2 のコード（JP-13）
       - jp.local_government_code: 全国地方公共団体コード（6 桁）
-      - jp.station: 国土数値情報の駅のグループコード
-      - jp.school: 文部科学省の学校コード
+      - jp.station_group_code: 国土数値情報の駅のグループコード
+      - jp.school_code: 文部科学省の学校コード
   - name: id_value
     title: ID
