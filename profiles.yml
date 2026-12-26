@@ -37,6 +37,14 @@ places:
             # 既定のままだと小さいテーブルがカタログの中に収まり parquet が
             # 1 つも生成されない。fdl commit はインライン化された行を断るので、常に切る
             DATA_INLINING_ROW_LIMIT: 0
+        # 公開中 (前のビルド) の places。place_id_successors が、無くなった場所の ID を調べるために読む
+        - path: "ducklake:{{ env_var('UPSTREAM_PLACES', 'https://data.queria.io/datasets/queria/places/metadata.db') }}"
+          alias: places_published
+          is_ducklake: true
+          read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/places/tables/"
+            OVERRIDE_DATA_PATH: true
         # 元にする Queria の公開データセット。読むだけ。
         # scripts/pin-upstream.sh が UPSTREAM_<エイリアス> に、ビルドを始めたときのバージョンのメタデータを入れる
         - path: "ducklake:{{ env_var('UPSTREAM_ADDRESS_BR', 'https://data.queria.io/datasets/queria/address_br/metadata.db') }}"

@@ -1,0 +1,25 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 前の場所の ID と今の ID
+  en: Previous and current place IDs
+description:
+  ja: |-
+    places から無くなった place_id と、同じ場所の今の place_id の組です。1 行が前の ID 1 つです。店に公的な一覧のコードが付いたときや、Overture が ID を付け直したときに、場所の ID が変わります。保存しておいた ID が places に無いときに、この表で今の ID を引けます。
+
+    前の場所と poi の poi_id が同じ場所（poi_id が変わった店は poi.places.place_id_successors の後継）か、前の場所の Overture の GERS ID・Wikidata の項目を出典の ID に持つ場所に結び付けます。名前と位置では結び付けません。今の場所が 1 つに決まらない ID と、相手の場所が無い ID（閉店した店、名前から ID を作るバス停・湖沼など）は載せません。今の ID がまた変わったときは、新しい ID に付け替えます。この表を初めて作ったビルドより前に変わった ID は、一部しか載りません。
+  en: |-
+    Pairs of a place_id that is no longer in places and the current place_id of the same place. One row is one previous ID. A place ID changes when, for example, a store gets a code from a public list or Overture reassigns its ID. When an ID you saved is not in places, look up its current ID here.
+
+    A previous place is linked to the place with the same poi_id in poi (or, for a store whose poi_id changed, its successor in poi.places.place_id_successors), or to the place that has the previous place's Overture GERS ID or Wikidata item among its source IDs. Names and positions are not used. IDs that match more than one current place and IDs with no current place (closed stores, and places such as bus stops and lakes whose IDs are made from names) are not included. When the current ID changes again, the row is updated to the new ID. Only some of the IDs that changed before this table was first built are included.
+sources: [overture, poi, mhlw]
+primary_key: [previous_place_id]
+columns:
+  - name: previous_place_id
+    title: 前の場所の ID
+    description: "places に無い place_id"
+  - name: place_id
+    title: 今の場所の ID
+    description: "places の place_id"
+  - name: changed_at
+    title: 変わった日時
+    description: "前の ID が places から無くなったビルドの日時"
