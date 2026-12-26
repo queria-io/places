@@ -251,6 +251,67 @@ describe("/v1/places", () => {
     expect(body.results.map((r) => r.place.name)).toEqual(["東京都", "スターバックス 新宿南口店"]);
   });
 
+  it("出典のコードが変わる前の ID では、今の場所を今の ID で返す", async () => {
+    const previous = "00000000-0000-4000-8000-0000000000a1";
+    const { place } = (await (await get(`/v1/places/${previous}`)).json()) as {
+      place: { place_id: string; name: string };
+    };
+    expect(place.name).toBe("新宿区役所");
+    expect(place.place_id).not.toBe(previous);
+    const res = await post("/v1/places/batch", {
+      place_ids: [previous, "00000000-0000-5000-8000-000000000000", place.place_id],
+    });
+    const { results } = (await res.json()) as { results: { place?: { place_id: string } }[] };
+    expect(results.map((r) => r.place?.place_id)).toEqual([
+      place.place_id,
+      undefined,
+      place.place_id,
+    ]);
+  });
+
+  it("ほかのデータの ID から場所を引き、その場所のほかの ID も返す", async () => {
+    const res = await get(
+      "/v1/places/lookup?id_type=wikidata&id_value=Q179645&include=identifiers",
+    );
+    expect(await res.json()).toMatchObject({
+      results: [
+        {
+          name: "新宿区",
+          identifiers: [
+            { id_type: "geonames", id_value: "1852083" },
+            { id_type: "jp.local_government_code", id_value: "131041" },
+            { id_type: "wikidata", id_value: "Q179645" },
+          ],
+        },
+      ],
+      source: { attribution: expect.any(String) },
+    });
+  });
+
+  it("1 つの ID が付く場所を全部返し、該当なしは空の配列を返す", async () => {
+    const lookup = async (query: string) =>
+      (await (await get(`/v1/places/lookup?${query}`)).json()) as {
+        results: { place_id: string }[];
+      };
+    const { results } = await lookup("id_type=foursquare&id_value=000000000000000000000001");
+    expect(results).toHaveLength(2);
+    expect(results[0]).not.toHaveProperty("identifiers");
+    // 種類が違えば、同じ値でも引かない
+    expect((await lookup("id_type=geonames&id_value=Q179645")).results).toEqual([]);
+  });
+
+  it.each(["id_type=unknown&id_value=1", "id_type=wikidata", "id_value=Q179645"])(
+    "lookup の %s は 400",
+    async (query) => {
+      expect((await get(`/v1/places/lookup?${query}`)).status).toBe(400);
+    },
+  );
+
+  it("ほかの ID が無い場所の identifiers は null", async () => {
+    const res = await get(`/v1/places/${cafe}?include=identifiers`);
+    expect(await res.json()).toMatchObject({ place: { identifiers: null } });
+  });
+
   it("無い ID は 404", async () => {
     const res = await get("/v1/places/00000000-0000-5000-8000-000000000000");
     expect(res.status).toBe(404);
@@ -265,7 +326,7 @@ describe("/v1/places", () => {
     });
   });
 
-  it.each(["", "?include=contact,photos&language=en"])(
+  it.each(["", "?include=contact,photos&language=en", "?include=identifiers"])(
     "batch%s は重複や存在しない ID も含め、単件取得と同じ応答を入力順に返す",
     async (query) => {
       const ids = [cafe, "nope-1", "station-003766", cafe];
@@ -355,6 +416,7 @@ it("仕様書を出す", async () => {
     "/v1/autocomplete",
     "/v1/nearby",
     "/v1/places/batch",
+    "/v1/places/lookup",
     "/v1/places/{place_id}",
     "/v1/search",
     "/v1/types",
