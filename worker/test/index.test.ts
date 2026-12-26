@@ -523,6 +523,18 @@ describe("GET /v1/search", () => {
     expect(body.results.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
   });
 
+  it("記号だけの入力は、範囲や産業分類で絞っても 0 件を返す", async () => {
+    for (const area of [
+      "",
+      "&bbox=139.695,35.685,139.705,35.695",
+      "&latitude=35.69&longitude=139.70&industry=76",
+    ]) {
+      const res = await get(`/v1/search?q=ー${area}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ results: [] });
+    }
+  });
+
   it("bbox を渡すとその範囲の中から引く", async () => {
     const names = async (bbox: string) =>
       (
