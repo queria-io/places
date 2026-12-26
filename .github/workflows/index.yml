@@ -1,0 +1,52 @@
+name: Index
+
+# Worker が読む SDB の索引 (worker/sdb.config.ts) を、公開中の places データセットから作って R2 に置く。
+# main では stg と本番のバケットの両方に、ほかのブランチでは stg のバケットだけに置く。
+# Worker は使用中の索引を 1 分ごとに確かめるので、デプロイしなくても読む先が切り替わる
+on:
+  workflow_run:
+    workflows: [Apply]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        bucket: ${{ fromJSON(github.ref == 'refs/heads/main' && '["places-index-stg", "places-index"]' || '["places-index-stg"]') }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      # データの写し・並べ替えの一時ファイル・索引に、合わせて 20 GB ほど使う
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: worker/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: worker/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm mirror
+      - run: pnpm index && pnpm index:prune
+        env:
+          R2_INDEX_BUCKET: ${{ matrix.bucket }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      # 宣言が変わっていれば、デプロイ済みの Worker は新しい索引を読まない。コミットし忘れをここで見つける
+      - run: git diff --exit-code src/sdb.generated.ts

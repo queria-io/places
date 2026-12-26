@@ -29,7 +29,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Data could not be read (data.queria.io is down, the dataset is frozen, a file is missing). Answered as `internal` */
+/** Data could not be read (R2 is down, the index is missing). Answered as `internal` */
 export class Unavailable extends Error {}
 
 export const errorBody = (code: string, message: string) => ({ error: { code, message } });

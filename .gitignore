@@ -11,6 +11,8 @@ package-lock.yml
 .fdl/
 # テストの索引 (worker/test/make-fixture.py が作る) はリポジトリに入れる
 !worker/test/fixture/**/*.parquet
+!worker/test/index/out/
+!worker/test/index/out/**/*.parquet
 
 # 共通のスクリプト (git clone https://github.com/queria-io/dataset-shared.git shared)
 shared/

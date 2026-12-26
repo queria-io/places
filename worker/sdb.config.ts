@@ -1,0 +1,19 @@
+// Worker が読む索引。手元に写した places データセット (pnpm mirror) から作り、R2 に置く (pnpm index)
+import type { Config } from "static-db-builder/config";
+import { r2 } from "static-db-builder/host/r2";
+import { views } from "static-db-builder/source/views";
+
+import { mirrorSource } from "./scripts/mirror-source.ts";
+import { expect } from "./sdb.check.ts";
+import { indexes, queries } from "./sdb.tables.ts";
+
+export default {
+  source: views(mirrorSource("mirror"), queries),
+  indexes,
+  check: { expect },
+  host: r2({
+    accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
+    bucket: process.env.R2_INDEX_BUCKET ?? "places-index-stg",
+  }),
+  output: "./src/sdb.generated.ts",
+} satisfies Config;
