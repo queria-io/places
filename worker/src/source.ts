@@ -44,6 +44,19 @@ const immutable = (path: string): boolean => !path.startsWith("current/");
 /** 変わらないファイルを拠点のキャッシュに置く期限 (1 日) */
 const TTL = 86_400;
 
+/** 置いた中身のバイト数。書き込みの途中で切れたものを、読むときに見分ける */
+const SIZE = "x-size";
+
+/** 拠点のキャッシュから中身を読む。無いか、途中で切れていれば undefined */
+const hitOf = async (
+  cache: Pick<Cache, "match">,
+  url: string,
+): Promise<ArrayBuffer | undefined> => {
+  const hit = await cache.match(url).catch(() => undefined);
+  const data = await hit?.arrayBuffer().catch(() => undefined);
+  return data && hit?.headers.get(SIZE) === String(data.byteLength) ? data : undefined;
+};
+
 /**
  * 変わらないファイルを拠点のキャッシュ (Cache API) に置き、新しい isolate が R2 から読み直さないようにする。
  * キャッシュは読みを減らすだけで、読み書きに失敗したら R2 から読む
@@ -61,11 +74,14 @@ export const cachedFiles = (
   ): Promise<T | ArrayBuffer> => {
     if (!immutable(path)) return read();
     const url = `https://index.invalid/${path}${part}`;
-    const hit = await cache.match(url).catch(() => undefined);
-    if (hit) return hit.arrayBuffer();
+    const hit = await hitOf(cache, url);
+    if (hit) return hit;
     const body = await read();
     if (body) {
-      const headers = { "cache-control": `public, max-age=${TTL}` };
+      const headers = {
+        "cache-control": `public, max-age=${TTL}`,
+        [SIZE]: String(body.byteLength),
+      };
       await later(cache.put(url, new Response(body.slice(0), { headers })).catch(() => {}));
     }
     return body;

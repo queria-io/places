@@ -109,6 +109,20 @@ describe("cachedFiles", () => {
     ]);
   });
 
+  it("途中で切れて置かれた中身は使わず、読み直して置き直す", async () => {
+    const bytes = new Uint8Array([1, 2]).buffer;
+    const range = vi.fn<Files["range"]>(async () => bytes);
+    const broken = cache();
+    const cut = (url: RequestInfo | URL, res: Response) =>
+      broken.put(url, new Response(new ArrayBuffer(0), res));
+    const io = { files: async () => null, range };
+    await cachedFiles(io, { ...broken, put: cut }).range("builds/a", 0, 2);
+    const files = cachedFiles(io, broken);
+    expect(await files.range("builds/a", 0, 2)).toEqual(bytes);
+    expect(await files.range("builds/a", 0, 2)).toEqual(bytes);
+    expect(range).toHaveBeenCalledTimes(2);
+  });
+
   it("キャッシュが失敗しても読める", async () => {
     const down = {
       match: () => Promise.reject(new Error()),
