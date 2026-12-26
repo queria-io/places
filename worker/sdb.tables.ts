@@ -67,6 +67,9 @@ export const queries = {
       photo_license_url, photo_source_url
     FROM places`,
   place_id_successors: "SELECT previous_place_id, place_id FROM place_id_successors",
+  // 種類の名前は空白を含まないので、種類と ID を空白でつなげば組ごとに 1 つの値になる
+  place_identifiers: `
+    SELECT id_type || ' ' || id_value AS identifier, place_id, id_type, id_value FROM place_identifiers`,
   place_keys: `SELECT ${keyColumns} FROM place_keys`,
   prefix_places: "SELECT * EXCLUDE (reading) FROM prefix_places",
   prefix_type_places: prefixTypePlaces(MAX_RANGE_ROWS),
@@ -98,4 +101,8 @@ export const indexes = {
   nearby_places: { byCell: exact("cell", { order: ["place_id"] }) },
   places: { byId: exact("place_id") },
   place_id_successors: { byPreviousId: exact("previous_place_id") },
+  place_identifiers: {
+    byIdentifier: exact("identifier", { order: ["place_id"] }),
+    byPlaceId: exact("place_id", { order: ["identifier"] }),
+  },
 } satisfies Config["indexes"];

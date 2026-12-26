@@ -20,6 +20,7 @@ curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/
 | `GET /v1/search` | `/v1/autocomplete` と同じ索引で検索する。`latitude`・`longitude` を渡すと近さを重視して並べる（「病院」「公園」を地図の中心の近くから）。`industry` で日本標準産業分類（2〜4 桁）を絞るときは `latitude`・`longitude` が要り、中心から 1,000m の場所のうち名前か所在地に語を含むものを返す。`bbox` を渡すとその範囲の中から引く |
 | `GET /v1/nearby` | 座標の周りの場所を近い順に返す。各場所の `distance` は検索の中心（`bbox` の場合は範囲の中央）からの距離をメートル単位の整数で表す。`latitude`・`longitude`・`radius` の代わりに `bbox`（西,南,東,北）で地図の表示範囲を渡せる。`type` で種類を、`industry` で日本標準産業分類（2〜4 桁）を絞り、`exclude_type` で種類を除く。続きは応答の `next_cursor` を `cursor` に渡して取得する |
 | `GET /v1/types` | 場所の種類（`type`）の一覧と表示名を返す。一覧は [`reference/types.json`](reference/types.json) |
+| `GET /v1/places/lookup` | Wikidata や Overture など、ほかのデータの ID から場所を引く |
 | `GET /v1/places/{place_id}` | ID から場所の詳細を返す。追加の項目は `include` で指定する |
 | `POST /v1/places/batch` | ID から詳細を 100 件までまとめて返す |
 
@@ -46,6 +47,7 @@ curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/
 | 組 | 追加する項目 |
 | --- | --- |
 | `contact` | `phone`、`websites`、`opening_hours` |
+| `identifiers` | `identifiers`（同じ場所の、ほかのデータでの ID の一覧） |
 | `industry` | `brand`、`industry_code`、`industry_detail_code`、`industry_detail_name` |
 | `lines` | `lines`（駅の路線） |
 | `photos` | `photos`（写真がない場合は `null`） |
@@ -54,6 +56,25 @@ curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/
 たとえば、駅の路線を取得するには `GET /v1/places/9e393e15-cdb7-576e-8f7a-667184a7e349?include=lines` を呼びます。`POST /v1/places/batch?include=lines` では、本文の `place_ids` に指定したすべての場所に同じ組を適用します。
 
 `POST /v1/places/batch` は、`place_ids` の順に単件取得と同じ応答を `results` 配列に並べます。各要素には `place` と `source` が入り、該当する場所がない場合は `error` が入ります。応答全体の `source` には取得できた場所の出典をまとめます。
+
+## ほかのデータの ID から引く
+
+`GET /v1/places/lookup?id_type=wikidata&id_value=Q179645&include=identifiers` のように ID の種類と ID を渡すと、同じ場所を `results` 配列で返します。`include=identifiers` を付けると、その場所のほかの ID も `identifiers` に入ります。1 つの ID が 2 つ以上の場所に付くことがあります。該当する場所がなければ、`results` は空の配列です。
+
+| `id_type` | ID | 付く場所 |
+| --- | --- | --- |
+| `overture` | Overture の GERS ID | 店・施設 |
+| `foursquare` | Foursquare の場所の ID | 店・施設 |
+| `alltheplaces` | AllThePlaces の ID | 公式の店舗一覧にある店 |
+| `wikidata` | Wikidata の項目（`Q179645`） | 都道府県・市区町村・駅・施設 |
+| `osm.relation` | OpenStreetMap のリレーションの番号 | 都道府県・市区町村 |
+| `geonames` | GeoNames の番号 | 都道府県・市区町村 |
+| `iso_3166_2` | ISO 3166-2 のコード（`JP-13`） | 都道府県 |
+| `jp.local_government_code` | 全国地方公共団体コード（6 桁） | 都道府県・市区町村 |
+| `jp.station` | 国土数値情報の駅のグループコード | 駅 |
+| `jp.school` | 文部科学省の学校コード | 学校 |
+
+全部の対応は、Queria のデータセット `places` の表 `search.place_identifiers` にあります。大量の ID をまとめて変換するときは、この表を使ってください。
 
 ## 利用条件
 

@@ -134,11 +134,45 @@ const photos = (p: PlaceRow) =>
       ]
     : null;
 
-export const DETAIL_GROUPS = ["contact", "industry", "lines", "photos", "wikidata"] as const;
-type DetailGroup = (typeof DETAIL_GROUPS)[number];
+export const DETAIL_GROUPS = [
+  "contact",
+  "identifiers",
+  "industry",
+  "lines",
+  "photos",
+  "wikidata",
+] as const;
+export type DetailGroup = (typeof DETAIL_GROUPS)[number];
+
+/** ほかのデータでの ID の種類。models/search/mart/place_identifiers.sql の id_type と同じ */
+export const ID_TYPES = [
+  "alltheplaces",
+  "foursquare",
+  "geonames",
+  "iso_3166_2",
+  "jp.local_government_code",
+  "jp.school",
+  "jp.station",
+  "osm.relation",
+  "overture",
+  "wikidata",
+] as const;
+
+type Identifier = Pick<Rows["place_identifiers"], "id_type" | "id_value">;
+
+/** 場所の ID ごとの、ほかのデータでの ID */
+export type Identifiers = ReadonlyMap<string, readonly Identifier[]>;
+
+const identifiersOf = (p: PlaceRow, identifiers: Identifiers) =>
+  identifiers.get(p.place_id)?.map(({ id_type, id_value }) => ({ id_type, id_value })) ?? null;
 
 /** 1 件の詳細 */
-const detail = (p: PlaceRow, language: Language, include: readonly DetailGroup[]) => ({
+export const detail = (
+  p: PlaceRow,
+  language: Language,
+  include: readonly DetailGroup[],
+  identifiers: Identifiers,
+) => ({
   ...suggestion(p, language),
   country: p.country,
   source_type: p.source,
@@ -150,6 +184,7 @@ const detail = (p: PlaceRow, language: Language, include: readonly DetailGroup[]
     websites: p.websites ? p.websites.split(" ") : null,
     opening_hours: p.opening_hours,
   }),
+  ...(include.includes("identifiers") && { identifiers: identifiersOf(p, identifiers) }),
   ...(include.includes("industry") && {
     brand: p.brand,
     industry_code: p.industry_code,
@@ -165,9 +200,10 @@ export const placeResponse = (
   p: PlaceRow,
   language: Language,
   version: string,
-  include: readonly DetailGroup[] = [],
+  include: readonly DetailGroup[],
+  identifiers: Identifiers,
 ) => ({
-  place: detail(p, language, include),
+  place: detail(p, language, include, identifiers),
   source: sourceOf(version, [p]),
 });
 

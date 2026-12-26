@@ -26,7 +26,7 @@
 
 単件取得と batch は同じクエリ定義と応答の組み立て処理を使います。`place` は検索候補の項目（`place_id`、名前、住所、座標、種類）に、読み、地方公共団体コード、国と出典の情報を加えたものです。旧 ID で取得した場合も、`place_id` には現在の UUID を返します。
 
-`include` で連絡先と営業時間（`contact`）、ブランドと産業分類（`industry`）、路線（`lines`）、写真（`photos`）、Wikidata の ID（`wikidata`）を個別に選べます。指定した組だけを加え、値がない項目は配列も含めて `null` にします。未知の組は索引を読む前に 400（`invalid_request`）で拒否します。
+`include` で連絡先と営業時間（`contact`）、ほかのデータの ID（`identifiers`）、ブランドと産業分類（`industry`）、路線（`lines`）、写真（`photos`）、Wikidata の ID（`wikidata`）を個別に選べます。指定した組だけを加え、値がない項目は配列も含めて `null` にします。未知の組は索引を読む前に 400（`invalid_request`）で拒否します。
 
 ## 住所の候補
 
@@ -55,6 +55,7 @@ Worker は DuckDB もデータベースも使わず、[Static Database Builder](
 | `whole_keys` | `key` の完全一致 | 前方一致が多い入力と、キーがちょうど同じ場所（チェーンの店など）を引く |
 | `nearby_places` | `cell` の完全一致 | 座標の周りの場所を引く |
 | `places` | `place_id` の完全一致 | 詳細を引く |
+| `place_identifiers` | 種類と ID の組の完全一致、`place_id` の完全一致 | `/v1/places/lookup` でほかのデータの ID から場所を引く。`include=identifiers` で場所の ID の一覧を返す |
 | `place_id_successors` | `previous_place_id` の完全一致 | `places` に無い ID を渡されたときに、今の ID を引く |
 
 - isolate は、索引の目録と `broad_prefixes` を最初に 1 回読んで覚えます。`place_keys` のファイルの一覧も、一度使った部分を覚えます。入力の前方一致の行数がその場で分かるので、読む量の多い `place_keys` を読む前に、どの表で答えるかを決めます

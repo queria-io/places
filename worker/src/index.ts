@@ -17,6 +17,10 @@ import {
   DETAIL_GROUPS,
   LANGUAGES,
   notFoundItem,
+  detail,
+  type DetailGroup,
+  ID_TYPES,
+  type Identifiers,
   placeResponse,
   type PlaceRow,
   sourceOf,
@@ -142,6 +146,22 @@ export const makeApp = (load: Load) => {
         "営業時間。各社の公式の店舗一覧 (AllThePlaces) と対応の付いた店だけ。OpenStreetMap の opening_hours の書式",
       example: "Mo-Su 07:00-22:00",
     }),
+    identifiers: z
+      .array(
+        z.object({
+          id_type: z
+            .string()
+            .openapi({ description: "ID の種類。/v1/places/lookup の id_type と同じ" }),
+          id_value: z.string().openapi({ description: "ID" }),
+        }),
+      )
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "同じ場所の、ほかのデータでの ID。同じ種類の ID が 2 つ以上のこともある。無いときは null",
+        example: [{ id_type: "wikidata", id_value: "Q179645" }],
+      }),
     wikidata_id: z.string().nullable().optional().openapi({
       description: "Wikidata の項目の ID。対応する項目のある施設だけ",
       example: "Q733748",
@@ -677,6 +697,19 @@ export const makeApp = (load: Load) => {
     ]);
   };
 
+  /** include に identifiers があるときだけ、ほかのデータでの ID を引く */
+  const readIdentifiers = async (
+    { db }: Index,
+    places: Iterable<PlaceRow>,
+    include: readonly DetailGroup[],
+  ): Promise<Identifiers> => {
+    const ids = include.includes("identifiers")
+      ? [...new Set([...places].map((p) => p.place_id))]
+      : [];
+    if (!ids.length) return new Map();
+    return Map.groupBy(await db.place_identifiers.byPlaceId.many(ids), (i) => i.place_id);
+  };
+
   const PlaceTypeSchema = z
     .object({
       type: z.string().openapi({ example: "train_station" }),
@@ -730,6 +763,7 @@ export const makeApp = (load: Load) => {
       .transform((value) => value.split(","))
       .pipe(z.array(z.enum(DETAIL_GROUPS)))
       .optional()
+      .transform((value) => value ?? [])
       .openapi({
         param: {
           name: "include",
@@ -737,6 +771,7 @@ export const makeApp = (load: Load) => {
           description: [
             "追加する項目の組をカンマ区切りで指定する。指定した組の値がない項目は null。未知の組は 400 invalid_request。",
             "- contact: phone, websites, opening_hours",
+            "- identifiers: identifiers",
             "- industry: brand, industry_code, industry_detail_code, industry_detail_name",
             "- lines: lines",
             "- photos: photos",
@@ -749,6 +784,75 @@ export const makeApp = (load: Load) => {
   });
 
   const PlaceResponse = z.object({ place: Place, source: Source }).openapi("PlaceResponse");
+
+  const lookupRoute = createRoute({
+    method: "get",
+    path: "/v1/places/lookup",
+    summary: "ほかのデータの ID から場所を引く",
+    description:
+      "Wikidata や Overture などの ID を渡すと、同じ場所の詳細を返す。1 つの ID が 2 つ以上の場所に付くことがあるので、results は配列で返す。該当する場所がなければ空の配列を返す。include=identifiers を付けると、その場所のほかの ID も返す",
+    request: {
+      query: detailQuery.extend({
+        id_type: z.enum(ID_TYPES).openapi({
+          param: { name: "id_type", in: "query" },
+          description: [
+            "渡す ID の種類",
+            "- alltheplaces: AllThePlaces の ID",
+            "- foursquare: Foursquare の場所の ID",
+            "- geonames: GeoNames の番号",
+            "- iso_3166_2: ISO 3166-2 のコード（都道府県。JP-13）",
+            "- jp.local_government_code: 全国地方公共団体コード（6 桁）",
+            "- jp.school: 文部科学省の学校コード",
+            "- jp.station: 国土数値情報の駅のグループコード",
+            "- osm.relation: OpenStreetMap のリレーションの番号（都道府県と市区町村）",
+            "- overture: Overture の GERS ID",
+            "- wikidata: Wikidata の項目",
+          ].join("\n"),
+          example: "wikidata",
+        }),
+        id_value: z
+          .string()
+          .min(1)
+          .max(200)
+          .openapi({
+            param: { name: "id_value", in: "query" },
+            description: "渡す ID",
+            example: "Q179645",
+          }),
+      }),
+    },
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            schema: z
+              .object({ results: z.array(Place), source: Source })
+              .openapi("PlacesLookupResponse"),
+          },
+        },
+        description: "ID の付いた場所",
+      },
+      ...errors([400, 429, 500]),
+    },
+  });
+
+  // {place_id} より先に登録する
+  app.openapi(lookupRoute, async (c) => {
+    const { id_type, id_value, language, include } = c.req.valid("query");
+    const index = await indexOf(c.env, waitUntilOf(c));
+    const matched = await index.db.place_identifiers.byIdentifier.many([`${id_type} ${id_value}`]);
+    const found = await readPlaces(index, [...new Set(matched.map((m) => m.place_id))]);
+    const places = [...found.values()].sort((a, b) => b.importance - a.importance);
+    const identifiers = await readIdentifiers(index, places, include);
+    return c.json(
+      {
+        results: places.map((p) => detail(p, language, include, identifiers)),
+        source: sourceOf(index.version, places),
+      },
+      200,
+      CACHED,
+    );
+  });
 
   const placeRoute = createRoute({
     method: "get",
@@ -786,7 +890,8 @@ export const makeApp = (load: Load) => {
     const index = await indexOf(c.env, waitUntilOf(c));
     const p = (await readPlaces(index, [id])).get(id);
     if (!p) return reject("not_found", "No place has this ID");
-    return c.json(placeResponse(p, language, index.version, include), 200, CACHED);
+    const identifiers = await readIdentifiers(index, [p], include);
+    return c.json(placeResponse(p, language, index.version, include, identifiers), 200, CACHED);
   });
 
   const batchRoute = createRoute({
@@ -829,11 +934,14 @@ export const makeApp = (load: Load) => {
     const { language, include } = c.req.valid("query");
     const index = await indexOf(c.env, waitUntilOf(c));
     const found = await readPlaces(index, [...new Set(ids)]);
+    const identifiers = await readIdentifiers(index, found.values(), include);
     return c.json(
       {
         results: ids.map((id) => {
           const p = found.get(id);
-          return p ? placeResponse(p, language, index.version, include) : notFoundItem();
+          return p
+            ? placeResponse(p, language, index.version, include, identifiers)
+            : notFoundItem();
         }),
         source: sourceOf(index.version, [...found.values()]),
       },
