@@ -658,8 +658,24 @@ export const makeApp = (load: Load) => {
     );
   });
 
-  const readPlaces = async ({ db }: Index, ids: string[]): Promise<Map<string, PlaceRow>> =>
-    new Map((await db.places.byId.many(ids)).map((p) => [p.place_id, p]));
+  /** 渡された ID から場所を引く。places に無い ID は、出典のコードが変わる前の ID として今の場所を引く */
+  const readPlaces = async ({ db }: Index, ids: string[]): Promise<Map<string, PlaceRow>> => {
+    const read = async (placeIds: string[]) =>
+      new Map((await db.places.byId.many(placeIds)).map((p) => [p.place_id, p]));
+    const found = await read(ids);
+    const missing = ids.filter((id) => !found.has(id));
+    if (!missing.length) return found;
+    const moved = await db.place_id_successors.byPreviousId.many(missing);
+    if (!moved.length) return found;
+    const current = await read([...new Set(moved.map((m) => m.place_id))]);
+    return new Map([
+      ...found,
+      ...moved.flatMap((m) => {
+        const p = current.get(m.place_id);
+        return p ? [[m.previous_place_id, p] as const] : [];
+      }),
+    ]);
+  };
 
   const PlaceTypeSchema = z
     .object({

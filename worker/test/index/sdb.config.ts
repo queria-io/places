@@ -17,6 +17,7 @@ const tables = views(
     prefix_places: `${files}/prefix_places.parquet`,
     nearby_places: `${files}/nearby_places.parquet`,
     places: `${files}/places.parquet`,
+    place_id_successors: `${files}/place_id_successors.parquet`,
   }),
   {
     ...queries,

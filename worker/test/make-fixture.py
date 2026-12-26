@@ -51,6 +51,9 @@ PLACES = [
     ("overture-00000000-0000-4000-8000-000000000004", "poi", "新宿区役所", "東京都新宿区", None, 139.7037, 35.6939, "government_office", 0.9),
 ]
 
+# 無くなった場所の ID と、今の場所の source_key。新宿区役所は、公的な一覧に載る前の ID でも引ける
+PREVIOUS_IDS = {"00000000-0000-4000-8000-0000000000a1": "public-131041-0123456789ab"}
+
 # 英語・中国語 (簡体字・繁体字)・韓国語の名前 (本番は Wikidata の名前)
 OTHER_NAMES = {
     "city-131041": ("Shinjuku", "新宿区", "新宿區", "신주쿠구"),
@@ -141,6 +144,11 @@ def main():
         FROM place_base
     """)
     con.execute("CREATE TABLE same_places AS SELECT * FROM (VALUES " + ", ".join(f"('{a}', '{b}')" for a, b in same) + ") AS t(place_id, same_as)")
+    con.execute(
+        "CREATE TABLE place_id_successors AS SELECT * FROM (VALUES "
+        + ", ".join(f"('{previous}', '{place_uuid(f'jp-{key}')}')" for previous, key in PREVIOUS_IDS.items())
+        + ") AS t(previous_place_id, place_id)"
+    )
     # nearby_places は本番の nearby_places.sql と同じ式で cell を作る
     sql = (
         (ROOT / "models/search/mart/nearby_places.sql")
@@ -158,6 +166,7 @@ def main():
     for table, order in (
         ("prefix_places", "prefix, score DESC"),
         ("places", "place_id"),
+        ("place_id_successors", "previous_place_id"),
         ("nearby_places", "cell, place_id"),
     ):
         con.execute(

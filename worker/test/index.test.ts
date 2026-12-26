@@ -251,6 +251,24 @@ describe("/v1/places", () => {
     expect(body.results.map((r) => r.place.name)).toEqual(["東京都", "スターバックス 新宿南口店"]);
   });
 
+  it("出典のコードが変わる前の ID では、今の場所を今の ID で返す", async () => {
+    const previous = "00000000-0000-4000-8000-0000000000a1";
+    const { place } = (await (await get(`/v1/places/${previous}`)).json()) as {
+      place: { place_id: string; name: string };
+    };
+    expect(place.name).toBe("新宿区役所");
+    expect(place.place_id).not.toBe(previous);
+    const res = await post("/v1/places/batch", {
+      place_ids: [previous, "00000000-0000-5000-8000-000000000000", place.place_id],
+    });
+    const { results } = (await res.json()) as { results: { place?: { place_id: string } }[] };
+    expect(results.map((r) => r.place?.place_id)).toEqual([
+      place.place_id,
+      undefined,
+      place.place_id,
+    ]);
+  });
+
   it("無い ID は 404", async () => {
     const res = await get("/v1/places/00000000-0000-5000-8000-000000000000");
     expect(res.status).toBe(404);

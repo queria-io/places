@@ -55,6 +55,7 @@ Worker は DuckDB もデータベースも使わず、[Static Database Builder](
 | `whole_keys` | `key` の完全一致 | 前方一致が多い入力と、キーがちょうど同じ場所（チェーンの店など）を引く |
 | `nearby_places` | `cell` の完全一致 | 座標の周りの場所を引く |
 | `places` | `place_id` の完全一致 | 詳細を引く |
+| `place_id_successors` | `previous_place_id` の完全一致 | `places` に無い ID を渡されたときに、今の ID を引く |
 
 - isolate は、索引の目録と `broad_prefixes` を最初に 1 回読んで覚えます。`place_keys` のファイルの一覧も、一度使った部分を覚えます。入力の前方一致の行数がその場で分かるので、読む量の多い `place_keys` を読む前に、どの表で答えるかを決めます
 - 前方一致が 12,288 行を超える短い入力（「シ」「新宿」）は、種類の指定が無ければ `prefix_places`、あれば `prefix_type_places` で答えます。どちらにも場所が無い入力（自動販売機や ATM だけに当たる「セブン銀行」など）は、`place_keys` を読まずに 0 件を返します。`/v1/search` に中心があるときは 40,960 行まで `place_keys` を読みます
