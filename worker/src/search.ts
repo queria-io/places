@@ -190,9 +190,11 @@ export const splits = async (index: Index, input: string): Promise<Split[]> => {
 export const tooBroad = ([first]: Split[], mode: Mode): boolean =>
   first !== undefined && first.matches > mode.maxRangeRows;
 
-/** 名前か所在地に入力の語がすべて含まれる */
-export const containsAll = (place: Place, input: string): boolean =>
-  matchesRest(place, terms(input));
+/** 名前か所在地に入力の語がすべて含まれる。記号だけの入力 (「ー」など) は語が無いので、どの場所も当たらない */
+export const containsAll = (place: Place, input: string): boolean => {
+  const words = terms(input);
+  return words.length > 0 && matchesRest(place, words);
+};
 
 /** 1 つの語でキーを引き、残りの語で絞って点の高い順に返す */
 const lookup = async ({ db }: Index, q: Query, mode: Mode, split: Split): Promise<Place[]> => {
