@@ -24,7 +24,7 @@ columns:
     title: ID の種類
     dimension: categorical
     description: |-
-      - overture: Overture の GERS ID
+      - gers: Overture Maps の GERS ID
       - foursquare: Foursquare の場所の ID
       - alltheplaces: AllThePlaces の ID
       - wikidata: Wikidata の項目（Q1490）

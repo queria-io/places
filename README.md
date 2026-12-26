@@ -63,7 +63,7 @@ curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/
 
 | `id_type` | ID | 付く場所 |
 | --- | --- | --- |
-| `overture` | Overture の GERS ID | 店・施設 |
+| `gers` | Overture Maps の GERS ID | 店・施設 |
 | `foursquare` | Foursquare の場所の ID | 店・施設 |
 | `alltheplaces` | AllThePlaces の ID | 公式の店舗一覧にある店 |
 | `wikidata` | Wikidata の項目（`Q179645`） | 都道府県・市区町村・駅・施設 |

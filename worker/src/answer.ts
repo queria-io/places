@@ -156,7 +156,7 @@ export const ID_TYPES = [
   "jp.school_code",
   "jp.station_group_code",
   "osm_relation",
-  "overture",
+  "gers",
   "wikidata",
 ] as const;
 

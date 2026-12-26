@@ -11,10 +11,10 @@ WITH area AS (
 ),
 
 identifier AS (
-    SELECT place_id, 'overture' AS id_type, source_id AS id_value
+    SELECT place_id, 'gers' AS id_type, source_id AS id_value
     FROM {{ ref('places') }} WHERE source = 'overture'
     UNION
-    SELECT p.place_id, i.source, i.source_id
+    SELECT p.place_id, if(i.source = 'overture', 'gers', i.source), i.source_id
     FROM {{ ref('places') }} AS p
     JOIN {{ ref('stg_poi_place_source_id') }} AS i USING (poi_id)
     WHERE i.source IN ('overture', 'foursquare', 'alltheplaces')

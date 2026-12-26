@@ -808,7 +808,7 @@ export const makeApp = (load: Load) => {
             "- jp.school_code: 文部科学省の学校コード",
             "- jp.station_group_code: 国土数値情報の駅のグループコード",
             "- osm_relation: OpenStreetMap のリレーションの番号（都道府県と市区町村）",
-            "- overture: Overture の GERS ID",
+            "- gers: Overture Maps の GERS ID",
             "- wikidata: Wikidata の項目",
           ].join("\n"),
           example: "wikidata",
