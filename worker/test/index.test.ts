@@ -278,7 +278,7 @@ describe("/v1/places", () => {
         {
           name: "新宿区",
           identifiers: [
-            { id_type: "geonames", id_value: "1852083" },
+            { id_type: "geonameid", id_value: "1852083" },
             { id_type: "jp.local_government_code", id_value: "131041" },
             { id_type: "wikidata", id_value: "Q179645" },
           ],
@@ -293,11 +293,11 @@ describe("/v1/places", () => {
       (await (await get(`/v1/places/lookup?${query}`)).json()) as {
         results: { place_id: string }[];
       };
-    const { results } = await lookup("id_type=foursquare&id_value=000000000000000000000001");
+    const { results } = await lookup("id_type=fsq_place_id&id_value=000000000000000000000001");
     expect(results).toHaveLength(2);
     expect(results[0]).not.toHaveProperty("identifiers");
     // 種類が違えば、同じ値でも引かない
-    expect((await lookup("id_type=geonames&id_value=Q179645")).results).toEqual([]);
+    expect((await lookup("id_type=geonameid&id_value=Q179645")).results).toEqual([]);
   });
 
   it.each(["id_type=unknown&id_value=1", "id_type=wikidata", "id_value=Q179645"])(

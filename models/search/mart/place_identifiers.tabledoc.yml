@@ -25,11 +25,11 @@ columns:
     dimension: categorical
     description: |-
       - gers: Overture Maps の GERS ID
-      - foursquare: Foursquare の場所の ID
+      - fsq_place_id: Foursquare の場所の ID
       - alltheplaces: AllThePlaces の ID
       - wikidata: Wikidata の項目（Q1490）
       - osm_relation: OpenStreetMap のリレーションの番号
-      - geonames: GeoNames の番号
+      - geonameid: GeoNames の番号
       - iso_3166_2: ISO 3166-2 のコード（JP-13）
       - jp.local_government_code: 全国地方公共団体コード（6 桁）
       - jp.station_group_code: 国土数値情報の駅のグループコード

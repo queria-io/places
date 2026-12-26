@@ -801,8 +801,8 @@ export const makeApp = (load: Load) => {
           description: [
             "渡す ID の種類",
             "- alltheplaces: AllThePlaces の ID",
-            "- foursquare: Foursquare の場所の ID",
-            "- geonames: GeoNames の番号",
+            "- fsq_place_id: Foursquare の場所の ID",
+            "- geonameid: GeoNames の番号",
             "- iso_3166_2: ISO 3166-2 のコード（都道府県。JP-13）",
             "- jp.local_government_code: 全国地方公共団体コード（6 桁）",
             "- jp.school_code: 文部科学省の学校コード",

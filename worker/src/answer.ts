@@ -149,8 +149,8 @@ export type DetailGroup = (typeof DETAIL_GROUPS)[number];
 /** ほかのデータでの ID の種類。models/search/mart/place_identifiers.sql の id_type と同じ */
 export const ID_TYPES = [
   "alltheplaces",
-  "foursquare",
-  "geonames",
+  "fsq_place_id",
+  "geonameid",
   "iso_3166_2",
   "jp.local_government_code",
   "jp.school_code",

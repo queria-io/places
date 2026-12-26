@@ -3,18 +3,20 @@
 -- 店は poi の出典の ID (重複としてまとめた Overture の行も入る)、都道府県と市区町村は area_profile の ID を使う。
 -- id_type は番号の名前。日本だけのコードは jp. を付ける
 WITH area AS (
-    SELECT code.id_value AS local_government_code, other.id_type, other.id_value
+    SELECT code.id_value AS local_government_code,
+        -- area_profile の前の名前 geonames も受ける
+        if(other.id_type = 'geonames', 'geonameid', other.id_type) AS id_type, other.id_value
     FROM {{ ref('stg_area_identifier') }} AS code
     JOIN {{ ref('stg_area_identifier') }} AS other USING (country, area_id_type, area_id)
     WHERE code.country = 'JP' AND code.id_type = 'jp.local_government_code'
-        AND other.id_type IN ('geonames', 'iso_3166_2', 'osm_relation', 'wikidata')
+        AND other.id_type IN ('geonameid', 'geonames', 'iso_3166_2', 'osm_relation', 'wikidata')
 ),
 
 identifier AS (
     SELECT place_id, 'gers' AS id_type, source_id AS id_value
     FROM {{ ref('places') }} WHERE source = 'overture'
     UNION
-    SELECT p.place_id, if(i.source = 'overture', 'gers', i.source), i.source_id
+    SELECT p.place_id, CASE i.source WHEN 'overture' THEN 'gers' WHEN 'foursquare' THEN 'fsq_place_id' ELSE i.source END, i.source_id
     FROM {{ ref('places') }} AS p
     JOIN {{ ref('stg_poi_place_source_id') }} AS i USING (poi_id)
     WHERE i.source IN ('overture', 'foursquare', 'alltheplaces')

@@ -64,11 +64,11 @@ curl -s -H "Authorization: Bearer $QUERIA_API_KEY" "https://places.queria.io/v1/
 | `id_type` | ID | 付く場所 |
 | --- | --- | --- |
 | `gers` | Overture Maps の GERS ID | 店・施設 |
-| `foursquare` | Foursquare の場所の ID | 店・施設 |
+| `fsq_place_id` | Foursquare の場所の ID | 店・施設 |
 | `alltheplaces` | AllThePlaces の ID | 公式の店舗一覧にある店 |
 | `wikidata` | Wikidata の項目（`Q179645`） | 都道府県・市区町村・駅・施設 |
 | `osm_relation` | OpenStreetMap のリレーションの番号 | 都道府県・市区町村 |
-| `geonames` | GeoNames の番号 | 都道府県・市区町村 |
+| `geonameid` | GeoNames の番号 | 都道府県・市区町村 |
 | `iso_3166_2` | ISO 3166-2 のコード（`JP-13`） | 都道府県 |
 | `jp.local_government_code` | 全国地方公共団体コード（6 桁） | 都道府県・市区町村 |
 | `jp.station_group_code` | 国土数値情報の駅のグループコード | 駅 |

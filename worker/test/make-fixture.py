@@ -58,9 +58,9 @@ PREVIOUS_IDS = {"00000000-0000-4000-8000-0000000000a1": "public-131041-012345678
 IDENTIFIERS = [
     ("city-131041", "wikidata", "Q179645"),
     ("city-131041", "jp.local_government_code", "131041"),
-    ("city-131041", "geonames", "1852083"),
-    ("public-131041-0123456789ab", "foursquare", "000000000000000000000001"),
-    ("station-003766", "foursquare", "000000000000000000000001"),
+    ("city-131041", "geonameid", "1852083"),
+    ("public-131041-0123456789ab", "fsq_place_id", "000000000000000000000001"),
+    ("station-003766", "fsq_place_id", "000000000000000000000001"),
     ("station-003766", "jp.station_group_code", "003766"),
 ]
 
