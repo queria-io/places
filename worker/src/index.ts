@@ -25,7 +25,7 @@ import {
 import { type Bbox, bboxCircle, MAX_RADIUS, MAX_RADIUS_WITH_POI, nearby, withPoi } from "./nearby";
 import { currentPlaceId } from "./place-id";
 import { autocomplete, containsAll, KINDS, searchMode, splits, tooBroad } from "./search";
-import { bucketFiles, cachedFiles, type Index, indexOpener } from "./source";
+import { type Index, indexOpener } from "./source";
 import { PLACE_TYPES } from "./types";
 
 export type Env = ApiBindings & {
@@ -55,7 +55,7 @@ export type Load = (env: Env, waitUntil?: (p: Promise<unknown>) => void) => Prom
 
 const openIndex = indexOpener();
 const fromBucket: Load = ({ INDEX }, waitUntil) =>
-  openIndex(cachedFiles(bucketFiles(INDEX), caches.default, waitUntil), waitUntil);
+  openIndex({ from: INDEX, cache: caches.default, waitUntil });
 
 export const makeApp = (load: Load) => {
   const indexOf: Load = async (env, waitUntil) => {
