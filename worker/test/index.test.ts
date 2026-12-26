@@ -562,10 +562,14 @@ describe("GET /v1/search", () => {
     expect((await get("/v1/search?q=スターバックス&industry=7671")).status).toBe(400);
   });
 
-  it("別のメソッドは 405", async () => {
-    const res = await app.request("/v1/search?q=a", { method: "POST" }, env);
+  it.each([
+    ["POST", "/v1/search?q=a", "GET"],
+    ["POST", "/v1/types", "GET"],
+    ["GET", "/v1/places/batch", "POST"],
+  ])("別のメソッド (%s %s) は 405", async (method, path, allow) => {
+    const res = await app.request(path, { method }, env);
     expect(res.status).toBe(405);
-    expect(res.headers.get("Allow")).toBe("GET");
+    expect(res.headers.get("Allow")).toBe(allow);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
       "method_not_allowed",
     );

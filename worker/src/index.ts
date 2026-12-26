@@ -57,6 +57,9 @@ const openIndex = indexOpener();
 const fromBucket: Load = ({ INDEX }, waitUntil) =>
   openIndex(cachedFiles(bucketFiles(INDEX), caches.default, waitUntil), waitUntil);
 
+const methodNotAllowed = (allow: string) => () =>
+  errorResponse(new ApiError("method_not_allowed", `Use ${allow}`, 405, { Allow: allow }));
+
 export const makeApp = (load: Load) => {
   const indexOf: Load = async (env, waitUntil) => {
     try {
@@ -764,6 +767,8 @@ export const makeApp = (load: Load) => {
     },
   });
 
+  // batch を場所の ID として引かない
+  app.get("/v1/places/batch", methodNotAllowed("POST"));
   app.openapi(placeRoute, async (c) => {
     const id = await currentPlaceId(c.req.valid("param").place_id);
     const { language, include } = c.req.valid("query");
@@ -881,12 +886,11 @@ export const makeApp = (load: Load) => {
     ["/v1/autocomplete", "GET"],
     ["/v1/search", "GET"],
     ["/v1/nearby", "GET"],
+    ["/v1/types", "GET"],
     ["/v1/places/batch", "POST"],
     ["/v1/places/:place_id", "GET"],
   ] as const) {
-    app.all(path, () =>
-      errorResponse(new ApiError("method_not_allowed", `Use ${allow}`, 405, { Allow: allow })),
-    );
+    app.all(path, methodNotAllowed(allow));
   }
 
   return app;
