@@ -96,3 +96,10 @@ places:
           options:
             DATA_PATH: "https://data.queria.io/datasets/queria/codh/tables/"
             OVERRIDE_DATA_PATH: true
+        - path: "ducklake:{{ env_var('UPSTREAM_AREA_PROFILE', 'https://data.queria.io/datasets/queria/area_profile/metadata.db') }}"
+          alias: area_profile
+          is_ducklake: true
+          read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/area_profile/tables/"
+            OVERRIDE_DATA_PATH: true

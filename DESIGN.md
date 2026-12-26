@@ -72,6 +72,7 @@ Worker は DuckDB もデータベースも使わず、[Static Database Builder](
 - 出典のコードが変わって無くなった ID は、`place_id_successors` に今の ID との組を持ちます。公開中（前のビルド）の `places` と比べ、poi の `poi_id`（変わったときは poi の `place_id_successors` の後継）か、出典の ID（Overture の GERS ID・Wikidata の項目）が同じ場所にだけ結び付けます。名前と位置では結び付けず、今の場所が 1 つに決まらない ID は載せません。今の ID がまた変わったら付け替えます。規則は `places/successors.py` にあります
 - 元のデータに識別子の無い場所（バス停・湖沼など）は、名前か市区町村が変われば別の ID になります。名称変更か別の場所かは元のデータの管理者にしか判断できないので、`place_id_successors` にも載せません。識別子のある出典に替えられるものは替えます
 - UUID にする前の ID（`station-003766`・`poi-<GERS ID>`）は、Worker が受けたときに今の ID に直して引きます（`worker/src/place-id.ts` の `currentPlaceId`）。前の ID は出典のコードをそのまま含むので、台帳なしで直せます
+- ほかのデータの ID（Overture・Foursquare・AllThePlaces・Wikidata・OpenStreetMap・GeoNames・ISO 3166-2 と、日本の団体コード・駅・学校のコード）は `place_identifiers` に 1 行 1 つで持ちます。poi と area_profile にある対応だけを使い、places では新しく突き合わせません。種類の名前は、国をまたぐ ID はそのまま、日本だけのコードは `jp.` を付けます
 - 出典の表示は ID ではなく `source` 列から作ります。`places` は国を `country`、出典のコードを `source_id` に持ちます
 - 1 件の場所は `places` の 1 行です。`place_keys`・`prefix_places`・`prefix_type_places`・`nearby_places` は `places` から作る索引で、答えに使う列を持ちます（1 回の読み込みで答えられるように）
 - 表は毎回まるごと作り直します（`materialized='table'`）。`place_id_successors` も、公開中の表を読んで全行を書き直します。incremental にすると DuckLake が削除ファイルを持ち、Parquet だけを読む Worker が消したはずの行まで返します
