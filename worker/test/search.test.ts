@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { autocomplete, score, splits, terms } from "../src/search";
-import { fixture, fixtureFiles } from "./fixture";
+import { fixture, fixtureBucket } from "./fixture";
 
 const index = await fixture();
 const names = async (input: string, extra: object = {}) =>
@@ -97,7 +97,7 @@ describe("前方一致が多い語", () => {
   const read = (table: string) => reads.some((path) => path.includes(`/${table}`));
 
   it("place_keys を読まず、prefix_places の上位で答える", async () => {
-    const opened = await fixture(fixtureFiles(reads));
+    const opened = await fixture(fixtureBucket(reads));
     const broad = { ...opened, broad: new Map([["シ", { matches: 50_000, same: 0 }]]) };
     reads.length = 0;
     expect((await autocomplete(broad, { input: "し", limit: 5 }))[0]?.name).toBe("新宿駅");
@@ -106,7 +106,7 @@ describe("前方一致が多い語", () => {
   });
 
   it("種類で絞ると、全体の上位ではなく、種類ごとの上位で答える", async () => {
-    const opened = await fixture(fixtureFiles(reads));
+    const opened = await fixture(fixtureBucket(reads));
     const broad = { ...opened, broad: new Map([["シ", { matches: 50_000, same: 0 }]]) };
     reads.length = 0;
     const found = await autocomplete(broad, {
@@ -122,7 +122,7 @@ describe("前方一致が多い語", () => {
   });
 
   it("返せる場所が無い語では、place_keys を読まずに 0 件を返す", async () => {
-    const opened = await fixture(fixtureFiles(reads));
+    const opened = await fixture(fixtureBucket(reads));
     const broad = { ...opened, broad: new Map([["セフン銀行", { matches: 50_000, same: 0 }]]) };
     reads.length = 0;
     expect(await autocomplete(broad, { input: "セブン銀行", limit: 5 })).toEqual([]);

@@ -65,6 +65,8 @@ spatial_coverage: [JP]
 update_frequency: monthly
 schemas:
   - name: search
-    title: 検索
+    title:
+      ja: 検索
+      en: Search
 
 synonyms: [場所検索, 地名検索, Places, Places Search]

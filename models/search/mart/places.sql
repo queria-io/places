@@ -261,6 +261,7 @@ store AS (
             WHEN s.overture_id IS NOT NULL THEN 'overture-' || s.overture_id
             ELSE 'poi-' || s.poi_id
         END AS source_key,
+        s.poi_id,
         'poi' AS kind,
         s.name,
         c.prefecture || coalesce(c.county, '') || c.city || coalesce(c.ward, '') AS address,

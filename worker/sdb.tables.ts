@@ -84,6 +84,8 @@ export const queries = {
 export const indexes = {
   place_keys: {
     byPrefix: prefix("key", {
+      // キーと入力は src/fold.ts と places/fold.py が正規化する
+      normalize: [],
       order: ["importance desc", "place_id"],
       // 1 ファイルを 1,200 行ほどにする。既定の 190 行ほどでは、前方一致が多い入力で 60 個を超えるファイルを読む
       layout: { buckets: 16_384 },

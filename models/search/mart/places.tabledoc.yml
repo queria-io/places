@@ -23,6 +23,9 @@ columns:
   - name: source_id
     title: 出典のコード
     description: "都道府県コード、市区町村コード、町字 (市区町村コード-大字町丁目コード)、駅のグループコード、学校コード、避難場所の共通 ID、歴史的行政区域の ID、Overture の GERS ID など"
+  - name: poi_id
+    title: 店の ID
+    description: "Queria の「営業中の店（統合 POI）」(poi.places.places) の poi_id。店と公的な一覧の施設に付き、ほかの場所は NULL。poi.places.place_source_ids と結合すると、出典ごとの ID を引けます"
   - name: kind
     title: 大きな種類
     description: "prefecture・city・former_city・town・station・poi のどれか"

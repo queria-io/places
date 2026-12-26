@@ -10,7 +10,7 @@ Queria Places。地名・駅・施設を入力の途中と座標から引く API
 - 正規化は `places/fold.py` と `worker/src/fold.ts` を同じ規則に保つ。`cases/fold.json` に例を足して両方で試験する
 - 表の列と `worker/sdb.tables.ts`・`worker/src/` の読み方は、片方だけ変えない。`KEY_LENGTH`（`place_keys.py` と `search.ts`）、cell の式（`sdb.tables.ts` と `nearby.ts`）も同じ
 - `worker/sdb.tables.ts` を変えたら、`pnpm index:test --update` で `src/sdb.generated.ts` とテストの索引を作り直す。マージする前に、PR のブランチで Index を手動で実行する
-- 表は毎回まるごと作り直す（incremental にしない）
+- 表は毎回まるごと作り直す（incremental にしない）。前のビルドを読むのは `place_id_successors`（無くなった場所の ID と今の ID の組、`places/successors.py`）だけ
 - 場所の ID（`places.sql` の place_id）は外に保存される。作り方を変えない。変えるときは旧 ID を引けるようにする
 - 改修では DESIGN.md の観点で影響を確認し、PR に書く
 - `main` への直接コミットはしない。PR にして出し、マージは人間が行う。コミットメッセージは Conventional Commits

@@ -98,6 +98,8 @@ export R2_SECRET_ACCESS_KEY=…
 export R2_INDEX_BUCKET=places-index
 ```
 
+データセットのコピーに [`fdl` コマンド](https://github.com/queria-io/fdl/releases/tag/cli-v2.0.0-alpha.5)（2.0.0-alpha.5 以降、Linux x86_64 と Apple シリコンの Mac）を使います。ダウンロードして展開し、PATH の通ったフォルダに置きます。
+
 データセットをコピーして索引を作り、デプロイします。
 
 ```bash

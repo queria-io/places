@@ -257,6 +257,15 @@ describe("/v1/places", () => {
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("not_found");
   });
 
+  it("batch の本文が無いか、JSON として送っていなければ 400", async () => {
+    const body = JSON.stringify({ place_ids: [station] });
+    for (const init of [{}, { body }]) {
+      const res = await app.request("/v1/places/batch", { method: "POST", ...init }, env);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: "invalid_request" } });
+    }
+  });
+
   it("batch の未定義の JSON キーは 400", async () => {
     const res = await post("/v1/places/batch", { place_ids: ["nope-1"], langauge: "ja" });
     expect(res.status).toBe(400);
@@ -492,6 +501,12 @@ describe("GET /v1/nearby", () => {
     expect((await get("/v1/nearby?latitude=35.69&longitude=139.70&cursor=1")).status).toBe(400);
   });
 
+  it("緯度の上限と下限でも 0 件を返す", async () => {
+    expect((await near("latitude=90&longitude=0")).results).toEqual([]);
+    expect((await near("latitude=-90&longitude=0")).results).toEqual([]);
+    expect((await near("bbox=-180,89.999,180,90")).results).toEqual([]);
+  });
+
   it("POI を含む半径の上限を超えると 400", async () => {
     expect((await get("/v1/nearby?latitude=35.69&longitude=139.70&radius=5000")).status).toBe(400);
     expect(
@@ -506,6 +521,18 @@ describe("GET /v1/search", () => {
     const res = await get("/v1/search?q=新宿南口");
     const body = (await res.json()) as { results: { name: string }[] };
     expect(body.results.map((p) => p.name)).toEqual(["スターバックス 新宿南口店"]);
+  });
+
+  it("記号だけの入力は、範囲や産業分類で絞っても 0 件を返す", async () => {
+    for (const area of [
+      "",
+      "&bbox=139.695,35.685,139.705,35.695",
+      "&latitude=35.69&longitude=139.70&industry=76",
+    ]) {
+      const res = await get(`/v1/search?q=ー${area}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ results: [] });
+    }
   });
 
   it("bbox を渡すとその範囲の中から引く", async () => {
@@ -535,10 +562,14 @@ describe("GET /v1/search", () => {
     expect((await get("/v1/search?q=スターバックス&industry=7671")).status).toBe(400);
   });
 
-  it("別のメソッドは 405", async () => {
-    const res = await app.request("/v1/search?q=a", { method: "POST" }, env);
+  it.each([
+    ["POST", "/v1/search?q=a", "GET"],
+    ["POST", "/v1/types", "GET"],
+    ["GET", "/v1/places/batch", "POST"],
+  ])("別のメソッド (%s %s) は 405", async (method, path, allow) => {
+    const res = await app.request(path, { method }, env);
     expect(res.status).toBe(405);
-    expect(res.headers.get("Allow")).toBe("GET");
+    expect(res.headers.get("Allow")).toBe(allow);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
       "method_not_allowed",
     );
