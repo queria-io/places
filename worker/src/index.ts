@@ -55,7 +55,7 @@ export type Load = (env: Env, waitUntil?: (p: Promise<unknown>) => void) => Prom
 
 const openIndex = indexOpener();
 const fromBucket: Load = ({ INDEX }, waitUntil) =>
-  openIndex(cachedFiles(bucketFiles(INDEX), caches.default), waitUntil);
+  openIndex(cachedFiles(bucketFiles(INDEX), caches.default, waitUntil), waitUntil);
 
 export const makeApp = (load: Load) => {
   const indexOf: Load = async (env, waitUntil) => {

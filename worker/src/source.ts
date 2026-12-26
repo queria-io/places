@@ -51,6 +51,8 @@ const TTL = 86_400;
 export const cachedFiles = (
   { files, range }: Files,
   cache: Pick<Cache, "match" | "put">,
+  /** キャッシュに書く処理を渡す (ctx.waitUntil)。返した Promise は読み取りが待つので、応答を待たせないときは何も返さない */
+  later: (p: Promise<unknown>) => unknown = (p) => p,
 ): Files => {
   const through = async <T extends ArrayBuffer | null>(
     path: string,
@@ -64,7 +66,7 @@ export const cachedFiles = (
     const body = await read();
     if (body) {
       const headers = { "cache-control": `public, max-age=${TTL}` };
-      await cache.put(url, new Response(body.slice(0), { headers })).catch(() => {});
+      await later(cache.put(url, new Response(body.slice(0), { headers })).catch(() => {}));
     }
     return body;
   };

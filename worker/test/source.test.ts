@@ -64,6 +64,18 @@ describe("indexOpener", () => {
 });
 
 describe("cachedFiles", () => {
+  it("later を渡すと、キャッシュへの書き込みを待たずに返す", async () => {
+    const bytes = new Uint8Array([1]).buffer;
+    const writes: Promise<unknown>[] = [];
+    const files = cachedFiles(
+      { files: async () => bytes, range: async () => bytes },
+      { match: async () => undefined, put: () => new Promise<void>(() => {}) },
+      (p) => void writes.push(p),
+    );
+    expect(await files.range("builds/a", 0, 1)).toBe(bytes);
+    expect(writes).toHaveLength(1);
+  });
+
   const cache = () => {
     const kept = new Map<string, Response>();
     return {
