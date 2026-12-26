@@ -1,0 +1,38 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 場所とほかのデータの ID
+  en: Place identifiers
+description:
+  ja: |-
+    場所の ID と、同じ場所を指すほかのデータの ID の組です。1 行が 1 つの場所の 1 つの ID です。Wikidata や Overture の ID から場所を引くとき、ある場所のほかの ID を調べるときに使います。
+
+    店の Overture・Foursquare・AllThePlaces の ID は poi.places.place_source_ids、都道府県と市区町村の OpenStreetMap・GeoNames・ISO 3166-2 の ID は area_profile.profile.area_identifiers にあるものです。OpenStreetMap の ID は、Wikidata に登録されたものです。どれも付いていない場所の行はありません。
+
+    1 つの場所に同じ種類の ID が 2 つ以上あることも、1 つの ID が 2 つ以上の場所に付くこともあります。前の場合は、出典で重複していた行をまとめた店などです。
+  en: |-
+    Pairs of a place ID and an ID of the same place in other data. One row is one ID of one place. Use it to find a place from a Wikidata or Overture ID, or to find the other IDs of a place.
+
+    The Overture, Foursquare and AllThePlaces IDs of stores come from poi.places.place_source_ids. The OpenStreetMap, GeoNames and ISO 3166-2 IDs of prefectures and municipalities come from area_profile.profile.area_identifiers. The OpenStreetMap IDs are those registered in Wikidata. Places without any of these IDs have no rows.
+
+    A place can have more than one ID of the same type, for example a store merged from duplicate rows of a source. One ID can also belong to more than one place.
+sources: [address-br, nlftp, mhlw, overture, poi, wikidata]
+columns:
+  - name: place_id
+    title: 場所の ID
+    description: "places の place_id"
+  - name: id_type
+    title: ID の種類
+    dimension: categorical
+    description: |-
+      - overture: Overture の GERS ID
+      - foursquare: Foursquare の場所の ID
+      - alltheplaces: AllThePlaces の ID
+      - wikidata: Wikidata の項目（Q1490）
+      - osm.relation: OpenStreetMap のリレーションの番号
+      - geonames: GeoNames の番号
+      - iso_3166_2: ISO 3166-2 のコード（JP-13）
+      - jp.local_government_code: 全国地方公共団体コード（6 桁）
+      - jp.station: 国土数値情報の駅のグループコード
+      - jp.school: 文部科学省の学校コード
+  - name: id_value
+    title: ID
