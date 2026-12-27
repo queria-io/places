@@ -410,8 +410,8 @@ poi AS (
         FROM (SELECT * FROM store UNION ALL BY NAME SELECT * FROM landmark) AS p
         LEFT JOIN photo USING (wikidata_id)
     )
-    -- 公的な一覧のある種類 (types.json の listed: 駅・学校・病院と診療所・公民館など) は、一覧に載らない行を載せない
-    WHERE NOT ((source_key LIKE 'overture-%' OR source_key LIKE 'poi-%')
+    -- 名前が空の行は載せない。公的な一覧のある種類 (types.json の listed: 駅・学校・病院と診療所・公民館など) は、一覧に載らない行を載せない
+    WHERE trim(name) <> '' AND NOT ((source_key LIKE 'overture-%' OR source_key LIKE 'poi-%')
         AND primary_type IN (SELECT type FROM read_json('reference/types.json') WHERE listed))
 ),
 
