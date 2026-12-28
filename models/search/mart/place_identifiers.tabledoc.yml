@@ -15,6 +15,7 @@ description:
     The Overture, Foursquare and AllThePlaces IDs of stores come from poi.places.place_source_ids. The OpenStreetMap, GeoNames and ISO 3166-2 IDs of prefectures and municipalities come from area_profile.profile.area_identifiers. The OpenStreetMap IDs are those registered in Wikidata. Places without any of these IDs have no rows.
 
     A place can have more than one ID of the same type, for example a store merged from duplicate rows of a source. One ID can also belong to more than one place.
+primary_key: [place_id, id_type, id_value]
 sources: [address-br, nlftp, mhlw, overture, poi, wikidata]
 columns:
   - name: place_id
