@@ -15,5 +15,7 @@ export default {
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
     bucket: process.env.R2_INDEX_BUCKET ?? "places-index-stg",
   }),
+  // 接頭辞と種類ごとの上位を求める集計は、既定の 2 GiB では足りずに止まることがある
+  limits: { buildMemoryBytes: 8 * 1024 ** 3 },
   output: "./src/sdb.generated.ts",
 } satisfies Config;
