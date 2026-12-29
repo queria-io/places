@@ -1,4 +1,4 @@
-// fdl mirror で手元に写した places データセットを、索引の元にする。
+// pnpm mirror で手元に写した places データセットを、索引の元にする。
 // data.queria.io から直接読むと、1 分あたりの回数の上限を超えるため、先に写す (pnpm mirror)
 import { open, tableFiles, type Version } from "@queria-io/fdl";
 import { fileStore } from "@queria-io/fdl/node";
