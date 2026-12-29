@@ -121,7 +121,56 @@ export const apiApp = <E extends Env & { Bindings: ApiBindings }>(
     const checked = await checkKey(c.env.KEYS, api, c.req.raw, count);
     if (checked.ok) {
       tiers.set(c.req.raw, checked.tier);
-      return next();
+      await next();
+      const { accountId } = checked;
+      const keys = c.env.KEYS;
+      if (!accountId || !keys || c.req.method === "HEAD" || !c.res.ok || !c.res.body) return;
+      // Count the outgoing body, including cache hits. Do not buffer or clone the response.
+      const wait = waitUntilOf(c);
+      const reader = c.res.body.getReader();
+      let bytes = 0;
+      const finish = () => {
+        if (!bytes) return;
+        const event = { accountId, channel: "api" as const, bytes };
+        bytes = 0;
+        const send = async () => {
+          try {
+            await keys.recordDataUsage?.(event);
+          } catch {
+            console.warn("data usage recording failed");
+          }
+        };
+        const sent = send();
+        wait?.(sent);
+      };
+      c.res = new Response(
+        new ReadableStream<Uint8Array>(
+          {
+            async pull(controller) {
+              try {
+                const part = await reader.read();
+                if (part.done) {
+                  finish();
+                  controller.close();
+                } else {
+                  controller.enqueue(part.value);
+                  bytes += part.value.byteLength;
+                }
+              } catch (error) {
+                finish();
+                controller.error(error);
+              }
+            },
+            cancel(reason) {
+              finish();
+              return reader.cancel(reason);
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+        c.res,
+      );
+      return;
     }
     const headers: Record<string, string> =
       checked.retryAfter === undefined ? {} : { "Retry-After": String(checked.retryAfter) };
