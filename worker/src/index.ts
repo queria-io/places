@@ -205,10 +205,10 @@ export const makeApp = (load: Load) => {
           content: { "application/json": { schema: ErrorSchema } },
           description: {
             400: "パラメータが不正 (unknown parameters を含む)",
-            401: "API キーがないか、正しくない (invalid_key)",
-            403: "キーが止められている (key_suspended) か、キーに登録していない Origin から呼んだ (origin_not_allowed)",
+            401: "API キーがないか、正しくない (invalid_key)。有効期限が切れている (key_expired)",
+            403: "キーが止められている (key_suspended)、キーに登録していない Origin から呼んだ (origin_not_allowed)、キーでこの API を許可していない (api_not_allowed)",
             404: "その ID の場所が無い",
-            429: `リクエストの回数が上限 (${RATE_LIMIT}) を超えた`,
+            429: `リクエストの回数が上限 (${RATE_LIMIT}) を超えた (rate_limited)。アカウントの月間枠を使い切ったときは quota_exceeded。Retry-After に次に呼べるまでの秒数`,
             500: "索引を読めない (internal)",
           }[code],
         },
