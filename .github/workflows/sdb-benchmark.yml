@@ -1,0 +1,51 @@
+name: SDB posting rows
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: SDB commit or tag to evaluate
+        required: false
+  schedule:
+    - cron: '23 18 * * 0'
+  pull_request:
+    paths:
+      - 'benchmarks/**'
+      - '.github/workflows/sdb-benchmark.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: udus122/static-db-builder
+          ref: ${{ inputs.revision || 'dced76839a805dd39b9f7e892ef7d0e28c620cb8' }}
+          path: sdb
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: sdb/package-lock.json
+      - run: git -C sdb rev-parse HEAD > revision.txt
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: sdb
+      - name: Measure station, school and medical facility names
+        env:
+          NLFTP_DATA: ${{ runner.temp }}/nlftp
+        run: |
+          bash benchmarks/download.sh
+          node sdb/benchmarks/posting-rows.mjs benchmarks/posting-rows.mjs report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: posting-rows
+          path: |
+            revision.txt
+            report.json
