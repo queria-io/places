@@ -27,9 +27,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261014.1
         version: 5.20261129.1
-      '@queria-io/fdl-files':
-        specifier: github:queria-io/fdl-js#b2f291fa18f61d5a624dfcd2745e4bf780774d04&path:/packages/files
-        version: https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04#path:/packages/files
+      '@duckdb/node-api':
+        specifier: 2.0.0-r.1
+        version: 2.0.0-r.1
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -735,10 +735,6 @@ packages:
 
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
-
-  '@queria-io/fdl-files@https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04#path:/packages/files':
-    resolution: {path: /packages/files, tarball: https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04}
-    version: 0.0.0
 
   '@queria-io/fdl@0.37.0':
     resolution: {integrity: sha512-bH6ogZWOsgdXYAgu6BjMoawCVOhENkiQSn8gzHqNZgIi5njgRsWxu7gb+pcA5O5B0XtpHNiTLptPUOW88uhGyw==}
@@ -1806,15 +1802,6 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@queria-io/fdl-files@https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04#path:/packages/files':
-    dependencies:
-      '@queria-io/fdl': 0.37.0
-      fzstd: 0.1.1
-      hyparquet: 1.35.4
-      icebird: 0.10.10
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
-
   '@queria-io/fdl@0.37.0':
     dependencies:
       hyparquet: 1.35.4
@@ -1823,6 +1810,7 @@ snapshots:
       squirreling: 0.17.17
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
+    optional: true
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true
@@ -2019,14 +2007,17 @@ snapshots:
     dependencies:
       fzstd: 0.1.1
       hysnappy: 1.1.2
+    optional: true
 
   hyparquet-writer@0.18.13:
     dependencies:
       hyparquet: 1.35.4
+    optional: true
 
   hyparquet@1.35.4: {}
 
-  hysnappy@1.1.2: {}
+  hysnappy@1.1.2:
+    optional: true
 
   icebird@0.10.10:
     dependencies:
@@ -2034,6 +2025,7 @@ snapshots:
       hyparquet-compressors: 1.1.6
       hyparquet-writer: 0.18.13
       squirreling: 0.17.17
+    optional: true
 
   kleur@4.1.5: {}
 
@@ -2236,7 +2228,8 @@ snapshots:
 
   source-map-js@1.3.0: {}
 
-  squirreling@0.17.17: {}
+  squirreling@0.17.17:
+    optional: true
 
   stackback@0.0.2: {}
 

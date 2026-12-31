@@ -124,6 +124,7 @@ export R2_INDEX_BUCKET=places-index
 データセットをコピーして索引を作り、デプロイします。
 
 ```bash
+# 先に「FDL のミラーを更新するとき」の手順で FDL CLI をインストールする
 pnpm mirror
 pnpm index
 pnpm self-host
@@ -173,6 +174,12 @@ stg では、stg の Queria で発行した API キーが要ります。キー�
 
 ## FDL のミラーを更新するとき
 
-ファイル読み取り用の `@queria-io/fdl-files` は Git のコミットに固定しています。初回の `pnpm install` はビルドスクリプトを有効にして実行してください。索引の作成には static-db-builder 0.27.0 を使い、配信元への要求回数を抑えるため、ミラー内の Parquet と削除位置から表を読みます。
+`fdl mirror` を含む FDL CLI と DuckDB の Iceberg 拡張を使います。以下のコマンドで CLI をインストールし、`fdl` を PATH に通してください。
 
-旧目録のファイル一覧と、同じコミットの Iceberg から一覧を取得する新形式に対応しています。新形式のミラーには Parquet に加えて表の REST 応答、Avro、削除行がある場合は Puffin が必要です。既存のミラーは付属のスクリプトで更新してください。ミラーが取得するのは実行時点の最新版です。単一の保存先で同時に複数の更新を実行しないでください。
+```bash
+uv tool install 'fdl-cli @ git+https://github.com/queria-io/fdl.git@ee045ce784e34872b55b1565a13239f0cc4ee710'
+```
+
+`pnpm mirror` で公開中のバージョンのファイルと削除情報を取得します。初回は空の保存先を使い、以降は同じフォルダに差分を取得してください。別のツールで取得した既存のフォルダは先に退避してください。ローカルの Iceberg メタデータは絶対パスを含みます。保存先を移動したら、もう一度ミラーを更新してから索引を作成してください。
+
+SDB 0.27.0 の索引作成時には、手元の Iceberg を DuckDB で開き、削除行を除外して読み取ります。Iceberg 拡張の初回インストールにはネットワーク接続が必要です。
