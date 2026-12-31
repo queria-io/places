@@ -20,7 +20,7 @@ it.each(["old", "new"] as const)("mirror %s", async (kind) => {
     const rows = await readTable<{ id: bigint }>(store, version, "search.pin");
     expect(rows.map((r) => Number(r.id))).toEqual([1, 3]);
     const sql = parquetRelation(folder, tableFiles(version, "search.pin") ?? []);
-    expect(sql).toContain("file_row_number NOT IN");
+    expect(sql).toContain("QUALIFY row_number() OVER () - 1 NOT IN");
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
