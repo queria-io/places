@@ -13,11 +13,18 @@ description:
 
     Source: "Address Base Registry" (Digital Agency), "National Land Numerical Information" (Ministry of Land, Infrastructure, Transport and Tourism), "Population Census" (Statistics Bureau of Japan, Ministry of Internal Affairs and Communications), "Designated Emergency Evacuation Sites Data" (Geospatial Information Authority of Japan), "Medical Information Net Open Data", "Long-Term Care Service Information Publication System", and "Disability Welfare Service Information Publication System" (Ministry of Health, Labour and Welfare), "Historical Administrative Boundaries Dataset beta version" (Center for Open Data in the Humanities, ROIS-DS), Places of the Overture Maps Foundation, Queria "operating stores (integrated POI)" (a combination of public health center business license registers and AllThePlaces), Wikidata, and Wikimedia Commons (photos; the license of each photo is in the photo_license column). Processed by Queria.
 topics:
-  - 地名
-  - 駅
-  - 施設
-  - 場所検索
-  - オートコンプリート
+  ja:
+    - 地名
+    - 駅
+    - 施設
+    - 場所検索
+    - オートコンプリート
+  en:
+    - place names
+    - stations
+    - facilities
+    - place search
+    - autocomplete
 language: ja
 licenses:
   - JP-DIGITAL-ADDRESS-BR

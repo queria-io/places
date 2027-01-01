@@ -121,11 +121,10 @@ export R2_SECRET_ACCESS_KEY=…
 export R2_INDEX_BUCKET=places-index
 ```
 
-データセットのコピーに [`fdl` コマンド](https://github.com/queria-io/fdl/releases/tag/cli-v2.0.0-alpha.5)（2.0.0-alpha.5 以降、Linux x86_64 と Apple シリコンの Mac）を使います。ダウンロードして展開し、PATH の通ったフォルダに置きます。
-
 データセットをコピーして索引を作り、デプロイします。
 
 ```bash
+# 先に「FDL のミラーを更新するとき」の手順で FDL CLI をインストールする
 pnpm mirror
 pnpm index
 pnpm self-host
@@ -133,7 +132,7 @@ pnpm self-host
 
 `https://places.<アカウントのサブドメイン>.workers.dev` で API が動きます。設定は [`worker/cloudflare.config.ts`](worker/cloudflare.config.ts) の `self-host` にあります。
 
-- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `worker/mirror/` にコピーします。data.queria.io への要求は 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます
+- `pnpm mirror` は、`https://data.queria.io/datasets/queria/places/` の今のバージョンを `worker/mirror/` にコピーします。data.queria.io への要求は 1 分に 240 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできます
 - `pnpm index` は [Static Database Builder](https://github.com/queria-io/static-db-builder) で索引を作り、R2 に置きます。空きディスクは 25GB を見込んでください。4 コアのマシンで 15 分ほどかかり、約 6.8 万のファイル（2.7GB）になります
 - バケット名を変えるときは、`R2_INDEX_BUCKET` と `worker/cloudflare.config.ts` の `self-host` の R2 バケット名を合わせます
 - データセットは毎月更新されます。最新のデータにするときは `pnpm mirror` と `pnpm index` をもう一度実行します。Worker をデプロイし直さなくても、1 分ほどで新しい索引に切り替わります。`pnpm index:prune` で、新しい 3 つを残して古い索引をバケットから消せます
@@ -172,3 +171,15 @@ stg では、stg の Queria で発行した API キーが要ります。キー�
 ## ライセンス
 
 ライセンスは [FSL-1.1-MIT](LICENSE.md) です。自分や自社のために使う・動かす・直すのは自由で、同じものを他社向けのサービスとして提供することだけを禁じます。各バージョンは公開から 2 年たつと MIT License になります。データの利用条件は各出典に従います。
+
+## FDL のミラーを更新するとき
+
+`fdl mirror` を含む FDL CLI と DuckDB の Iceberg 拡張を使います。以下のコマンドで CLI をインストールし、`fdl` を PATH に通してください。
+
+```bash
+uv tool install 'fdl-cli==0.54.0'
+```
+
+`pnpm mirror` で公開中のバージョンのファイルと削除情報を取得します。初回は空の保存先を使い、以降は同じフォルダに差分を取得してください。別のツールで取得した既存のフォルダは先に退避してください。ローカルの Iceberg メタデータは絶対パスを含みます。保存先を移動したら、もう一度ミラーを更新してから索引を作成してください。
+
+SDB 0.27.0 の索引作成時には、手元の Iceberg を DuckDB で開き、削除行を除外して読み取ります。Iceberg 拡張の初回インストールにはネットワーク接続が必要です。
