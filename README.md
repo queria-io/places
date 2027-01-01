@@ -177,7 +177,7 @@ stg では、stg の Queria で発行した API キーが要ります。キー�
 `fdl mirror` を含む FDL CLI と DuckDB の Iceberg 拡張を使います。以下のコマンドで CLI をインストールし、`fdl` を PATH に通してください。
 
 ```bash
-uv tool install 'fdl-cli @ git+https://github.com/queria-io/fdl.git@ee045ce784e34872b55b1565a13239f0cc4ee710'
+uv tool install 'fdl-cli==0.54.0'
 ```
 
 `pnpm mirror` で公開中のバージョンのファイルと削除情報を取得します。初回は空の保存先を使い、以降は同じフォルダに差分を取得してください。別のツールで取得した既存のフォルダは先に退避してください。ローカルの Iceberg メタデータは絶対パスを含みます。保存先を移動したら、もう一度ミラーを更新してから索引を作成してください。

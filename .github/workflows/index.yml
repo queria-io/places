@@ -40,7 +40,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: worker/pnpm-lock.yaml
       - uses: astral-sh/setup-uv@v6
-      - run: uv tool install --python 3.13 'fdl-cli @ git+https://github.com/queria-io/fdl.git@ee045ce784e34872b55b1565a13239f0cc4ee710'
+      - run: uv tool install --python 3.13 'fdl-cli==0.54.0'
       - run: pnpm install --frozen-lockfile
       - run: pnpm mirror
       - run: pnpm index && pnpm index:prune
