@@ -1,4 +1,5 @@
-$schema: https://tabledoc.queria.io/schemas/table/v1.json
+$schema: https://fdl.queria.io/schemas/table/v1.json
+table: search.nearby_places
 title:
   ja: 座標で引く場所
   en: Places by coordinates
