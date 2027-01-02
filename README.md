@@ -141,6 +141,7 @@ pnpm self-host
 
 ## 構成
 
+- [benchmarks/](benchmarks/README.md) で駅名・学校名・医療機関名の部分一致検索を計測します。API が使う索引とは別に、比較用の索引を作ります。
 - 直下: 索引の元になる dbt のデータセット（Queria の `places`）。Queria の公開データセットを読み、毎月 `.github/workflows/sync.yml` が作り直します
 - `worker/`: Cloudflare Workers の API と、API が読む索引の設定（`sdb.config.ts`・`sdb.tables.ts`）。`.github/workflows/index.yml` が、公開中のデータセットから索引を作って R2 に置きます。API は R2 の索引を読みます
 
