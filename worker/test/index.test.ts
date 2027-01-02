@@ -663,11 +663,11 @@ describe("API キー", () => {
     expect(await res.json()).toMatchObject({ error: { code: "invalid_key" } });
   });
 
-  it("入力補助の session を照合に渡し、既存のキャッシュヘッダーを返す", async () => {
+  it("入力補助の session を照合に渡し、ブラウザに保存させない", async () => {
     const KEYS = { check: check() };
     const res = await app.request("/v1/autocomplete?q=新宿&session=abc-1234", {}, { ...env, KEYS });
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("Vary")).toBeNull();
     expect(KEYS.check).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ api: "places", session: "abc-1234" }),
