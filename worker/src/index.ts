@@ -315,6 +315,7 @@ export const makeApp = (load: Load) => {
         "ja のほかは Wikidata の名前で、その言語の名前が無い場所は日本語の名前を返す。入力はどの言語でも引ける",
     } as never);
 
+  const PRIVATE = { "Cache-Control": "no-store" };
   const CACHED = { "Cache-Control": "public, max-age=300" };
 
   const limitParam = (fallback: number) =>
@@ -422,7 +423,7 @@ export const makeApp = (load: Load) => {
         source: sourceOf(index.version, found),
       },
       200,
-      CACHED,
+      PRIVATE,
     );
   });
 
@@ -518,7 +519,7 @@ export const makeApp = (load: Load) => {
           source: sourceOf(index.version, places),
         },
         200,
-        CACHED,
+        PRIVATE,
       );
     }
     const mode = searchMode(near !== undefined);
@@ -560,7 +561,7 @@ export const makeApp = (load: Load) => {
         source: sourceOf(index.version, places),
       },
       200,
-      CACHED,
+      PRIVATE,
     );
   });
 
@@ -677,7 +678,7 @@ export const makeApp = (load: Load) => {
         source: sourceOf(index.version, places),
       },
       200,
-      CACHED,
+      PRIVATE,
     );
   });
 
@@ -853,7 +854,7 @@ export const makeApp = (load: Load) => {
         source: sourceOf(index.version, places),
       },
       200,
-      CACHED,
+      PRIVATE,
     );
   });
 

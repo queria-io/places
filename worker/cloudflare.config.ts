@@ -13,6 +13,7 @@ const STG_INDEX = "places-index-stg";
 const observability = {
   enabled: true,
   headSamplingRate: 1,
+  redactQueryString: true,
   logs: { invocationLogs: false },
   issues: { enabled: true },
 };
